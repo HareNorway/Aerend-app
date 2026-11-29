@@ -17,6 +17,10 @@ import 'package:share_plus/share_plus.dart';
 import '../onboarding/onb_status.dart';
 
 import '../../../data/ops/tracking_models.dart';
+import '../../../data/ops/tracking_snapshot.dart';
+import '../../../services/tracking/tracking_sync.dart';
+import 'sporing_live.dart';
+import 'sporing_tid.dart';
 import '../../../data/points/points_rules.dart';
 import '../../../networking/ops/ops_butikk_api.dart';
 import '../../../networking/ops/cus_api.dart';
@@ -108,7 +112,7 @@ class SporingScreen extends StatefulWidget {
   State<SporingScreen> createState() => _SporingScreenState();
 }
 
-class _SporingScreenState extends State<SporingScreen> {
+class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserver {
   bool _routeRead = false;
   int _id = 0;
   OpsTracking? _t;
@@ -164,6 +168,70 @@ class _SporingScreenState extends State<SporingScreen> {
 
   OpsCustomerApi get _api => widget.api ?? OpsCustomerApi();
 
+  // ── Live Tracking Step 6 (v1.1 §4): with `tracking.snapshot_v2` the payload is the order's numbered snapshot, and
+  // the screen is drawn from it (and from nothing else): TrackingSync replaces the 10 s poll with the socket, the tick
+  // watchdog, the refetch and the ETag poll. Null on the old payload (flag off: today's screen, untouched).
+  TrackingSync? _sync;
+  TrackingSnapshot? _snap;
+  final SpRoligKlokke _rolig = SpRoligKlokke();
+  Timer? _sekund;
+  String? _tikkSist;
+
+  /// The server's clock offset for a preloaded snapshot (tests, the harness); the sync keeps its own.
+  Duration _forskyvning = Duration.zero;
+
+  /// The server's clock now (T16: «om N min» is right on a phone whose clock is wrong).
+  DateTime get _naa => _sync?.serverNow ?? DateTime.now().add(_forskyvning);
+
+  SpLive? _live(OpsTracking t) {
+    final s = _snap;
+    if (s == null) return null;
+    _rolig
+      ..senereMin = s.config.laterLineMin
+      ..senereS = s.config.laterLineS;
+    return SpLive(t: t, s: s, naa: _naa, rolig: _rolig);
+  }
+
+  /// One 1 Hz ticker (v1.1 §4.2): it only recomputes the texts the clock drives, and redraws when one of them changed.
+  void _startSekund() {
+    _sekund ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      final t = _t;
+      final l = t == null ? null : _live(t);
+      if (!mounted || l == null) return;
+      final k = l.tikkNokkel;
+      if (k != _tikkSist) setState(() => _tikkSist = k);
+    });
+  }
+
+  void _startV2(Map<String, dynamic> json) {
+    _timer?.cancel();
+    _timer = null;
+    _sync ??= TrackingSync(
+      orderId: _id,
+      api: _api,
+      onApplied: (j, snap, {required full}) {
+        if (mounted) _anvend(j, snap: snap);
+      },
+      onOffline: (off) {
+        if (mounted && !_forceOffline && off != _offline) setState(() => _offline = off);
+      },
+    );
+    _sync!.start(first: json);
+    _startSekund();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final sync = _sync;
+    if (sync == null) return;
+    // Everything stops when the screen is not visible (v1.1 §11); back in front it refetches at once (path 3).
+    if (state == AppLifecycleState.resumed) {
+      sync.start();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      sync.stop();
+    }
+  }
+
   /// 2026-11-14: the real «På vei» map (store, door, courier, road) — read while the order is on its way.
   AeKartData? _kart;
   DateTime? _kartLest;
@@ -191,8 +259,25 @@ class _SporingScreenState extends State<SporingScreen> {
     final args = BergenRoutes.argsOf(context);
     _id = widget.orderId ?? int.tryParse(args['id'] ?? '') ?? 0;
     _fersk = widget.fersk || args['fersk'] == '1';
+    WidgetsBinding.instance.addObserver(this);
+    final harnessSnap = kDebugMode && widget.preloaded == null && HjemHarness.sporingSnapshot != null ? _harnessPayload(HjemHarness.sporingSnapshot!) : null;
+    if (harnessSnap != null) {
+      _t = OpsTracking.fromJson(harnessSnap);
+      _snap = TrackingSnapshot.fromJson(harnessSnap);
+      _forskyvning = Duration.zero;
+      _lastStage = _t!.stage;
+      _startSekund();
+      _registerDemo();
+      _harnessStart();
+      return;
+    }
     if (widget.preloaded != null) {
       _t = widget.preloaded;
+      if (TrackingSnapshot.isSnapshot(_t!.raw)) {
+        _snap = TrackingSnapshot.fromJson(_t!.raw);
+        _forskyvning = Duration(milliseconds: _snap!.serverMs - DateTime.now().millisecondsSinceEpoch);
+        _startSekund();
+      }
       _lastStage = _t!.stage;
       if (_t!.stage == 3) _etterLevert(_t!);
     } else {
@@ -216,6 +301,9 @@ class _SporingScreenState extends State<SporingScreen> {
   @override
   void dispose() {
     OnbTips.instance.sett('sporing', null);
+    WidgetsBinding.instance.removeObserver(this);
+    _sync?.dispose();
+    _sekund?.cancel();
     _timer?.cancel();
     _conn?.cancel();
     _panelRull.dispose();
@@ -226,11 +314,33 @@ class _SporingScreenState extends State<SporingScreen> {
 
   Future<void> _refresh() async {
     if (_forceOffline) return;
+    if (_sync != null) return _sync!.refetch();
     try {
       final json = await _api.tracking(_id);
       if (!mounted || _forceOffline) return;
+      if (widget.poll && TrackingSnapshot.isSnapshot(json)) {
+        _startV2(json);
+        return;
+      }
+      _anvend(json);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_t == null) _missing = true;
+        _offline = true;
+      });
+    }
+  }
+
+  /// One payload on the screen: the old one from the poll, or (v2) a snapshot TrackingSync applied — then the stage
+  /// follows the snapshot's `customer_status` (a socket snapshot is merged over the last GET's old fields).
+  void _anvend(Map<String, dynamic> json, {TrackingSnapshot? snap}) {
+    {
       // Design 21 Nov plan Steps 5–6 (debug harness `sporingSpill`): a played session on the snapshot for the gate.
-      if (kDebugMode && HjemHarness.sporingSpill != null) json['game'] = HjemHarness.sporingSpill;
+      if (kDebugMode && HjemHarness.sporingSpill != null) json = {...json, 'game': HjemHarness.sporingSpill};
+      if (snap != null && '${json['mode'] ?? 'delivery'}' != OpsTracking.modePickup) {
+        json = {...json, 'state': snap.state, 'stage': SpLive.steg(snap, fallback: (json['stage'] as num?)?.toInt() ?? 0)};
+      }
       final next = OpsTracking.fromJson(json);
       // Points plan Step 7: the order snapshot's Fjordløpet session drives every entry point (LopetPort).
       LopetPort.fraSporing(_id, next.raw['game']);
@@ -239,6 +349,7 @@ class _SporingScreenState extends State<SporingScreen> {
       final changed = _lastStage != null && next.stage != _lastStage;
       setState(() {
         _t = next;
+        if (snap != null) _snap = snap;
         _offline = false;
         _missing = false;
         final iw = next.raw['issue_window'];
@@ -266,12 +377,6 @@ class _SporingScreenState extends State<SporingScreen> {
         unawaited(NtfLiveCard.start(_id));
       }
       _lastStage = next.stage;
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        if (_t == null) _missing = true;
-        _offline = true;
-      });
     }
   }
 
@@ -532,6 +637,26 @@ class _SporingScreenState extends State<SporingScreen> {
   }
 
   // ── harness (debug only) ────────────────────────────────────────────────
+
+  /// `sporingSnapshot` (design gate): times relative to now, so the frame reads «om 4 min» whenever it is shot.
+  static Map<String, dynamic> _harnessPayload(Map<String, dynamic> m) {
+    final now = DateTime.now().toUtc();
+    final j = Map<String, dynamic>.from(m);
+    j['v'] ??= 2;
+    j['seq'] ??= 1;
+    j['server_ms'] = now.millisecondsSinceEpoch;
+    final eta = Map<String, dynamic>.from((j['eta'] as Map?) ?? const {});
+    if (eta['at_in_s'] is num) eta['at'] = now.add(Duration(seconds: (eta['at_in_s'] as num).toInt())).toIso8601String();
+    if (eta['from_in_s'] is num) eta['from'] = now.add(Duration(seconds: (eta['from_in_s'] as num).toInt())).toIso8601String();
+    if (eta['to_in_s'] is num) eta['to'] = now.add(Duration(seconds: (eta['to_in_s'] as num).toInt())).toIso8601String();
+    j['eta'] = eta;
+    final pos = (j['position'] as Map?)?.cast<String, dynamic>();
+    if (pos != null && pos['fix_age_s'] is num) j['position'] = {...pos, 'fix_ts': now.subtract(Duration(seconds: (pos['fix_age_s'] as num).toInt())).toIso8601String()};
+    final times = Map<String, dynamic>.from((j['times'] as Map?) ?? const {});
+    times['picked_up_at'] ??= now.subtract(const Duration(minutes: 4)).toIso8601String();
+    j['times'] = times;
+    return j;
+  }
 
   void _harnessStart() {
     if (!kDebugMode || _harness || HjemHarness.sporing == null) return;
@@ -876,6 +1001,15 @@ class _SporingScreenState extends State<SporingScreen> {
         : lines[s];
     final minutes = t.minutesLeft(DateTime.now());
     final klarLev = !hent && t.state == 'ready' && !t.isCancelled;
+    // Live Tracking Step 6: with the snapshot every time, name and line on the screen is the snapshot's.
+    final live = _live(t);
+    final liveLinje = live?.linje(linje) ?? linje;
+    final liveMin = live?.minutter();
+    final liveChips = <Widget>[
+      if (live?.stoppChip() case final c?) SpLiveChip(key: const Key('sp-live-stopp'), tekst: c, prikk: kSpGull),
+      if (live?.alderChip() case final c?) SpLiveChip(key: const Key('sp-live-alder'), tekst: c, klokke: true),
+      if (live?.nyTid() case final c?) SpLiveChip(key: const Key('sp-live-ny-tid'), tekst: c),
+    ];
     // Bug-7a / Bug-8 (TestFlight feedback 2026-11-13/14): the bottom panel covered the map's arrival card, the river and
     // the boat at Bekreftet, the house at Levert. A first fix scaled each scene down to fit above the measured panel —
     // and on the Vivo that left bare strips of sky at both sides of the pictures. Every scene now stays at full width:
@@ -947,7 +1081,7 @@ class _SporingScreenState extends State<SporingScreen> {
         ? SporingCopy.a1_sporing_avbestilt
         : t.findingCourier
         ? SporingCopy.order_status_finding_courier
-        : t.stageLabel;
+        : live?.pille(t.stageLabel) ?? t.stageLabel;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -984,7 +1118,7 @@ class _SporingScreenState extends State<SporingScreen> {
                 ),
                 2 => KeyedSubtree(
                   key: const Key('a1_sporing_kort_paavei'),
-                  child: SpSceneKart(info: info, linje: linje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart),
+                  child: SpSceneKart(info: info, linje: liveLinje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart, utenNedtelling: live != null),
                 ),
                 _ => KeyedSubtree(
                   key: const Key('a1_sporing_kort_levert'),
@@ -1027,8 +1161,22 @@ class _SporingScreenState extends State<SporingScreen> {
           top: 58 + topp,
           child: Column(
             children: [
-              _EtaBlokk(label: _etaLabel(t), tid: _etaBig(t), stor: s == 3 ? 28 : 40),
-              if (minutes != null && s < 3 && !hent && !t.isCancelled) ...[
+              _EtaBlokk(
+                label: live?.etaLabel() ?? _etaLabel(t),
+                tid: live?.etaTid() ?? _etaBig(t),
+                stor: live?.etaStorrelse() ?? (s == 3 ? 28 : 40),
+              ),
+              if (live != null && (liveMin != null || liveChips.isNotEmpty)) ...[
+                const SizedBox(height: 7),
+                Row(
+                  key: const Key('sp-live-minuttrad'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (liveMin != null) _MinuttPille(key: ValueKey('min-$liveMin'), tekst: liveMin),
+                    for (final c in liveChips) ...[const SizedBox(width: 6), c],
+                  ],
+                ),
+              ] else if (live == null && minutes != null && s < 3 && !hent && !t.isCancelled) ...[
                 const SizedBox(height: 7),
                 SpEtaPopp(
                   key: ValueKey('min-$minutes'),
@@ -1066,7 +1214,7 @@ class _SporingScreenState extends State<SporingScreen> {
             left: 16,
             right: 16,
             top: 62 + topp,
-            child: const Center(child: BergenOfflineBanner(key: Key('a1_sporing_offline'))),
+            child: Center(child: BergenOfflineBanner(key: const Key('a1_sporing_offline'), tekst: live == null ? null : SporingCopy.live_offline)),
           ),
         if (gift.isNotEmpty && s < 3)
           Positioned(
@@ -1135,7 +1283,8 @@ class _SporingScreenState extends State<SporingScreen> {
                 child: SpPanel(
                 pilleOppe: visBud && s >= 3,
                 tracking: t,
-                linje: linje,
+                linje: liveLinje,
+                stegNavn: live?.stegNavn(),
                 offline: _offline,
                 slotKode: slotKode,
                 slotVerv: slotVerv,
@@ -1258,6 +1407,38 @@ class _SporingScreenState extends State<SporingScreen> {
       ),
     );
   }
+}
+
+/// The minute pill (step plan §3.2): white gradient, padding 4/11, 11 dp w800 #1B4A57, a 5 dp #3F8F5F pulsing dot;
+/// pops in with `etaPopp` when its text changes.
+class _MinuttPille extends StatelessWidget {
+  const _MinuttPille({super.key, required this.tekst});
+
+  final String tekst;
+
+  @override
+  Widget build(BuildContext context) => SpEtaPopp(
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(11, 4, 11, 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFEFF3F4)]),
+        boxShadow: [
+          BoxShadow(color: rgba(255, 255, 255, .9), spreadRadius: 1),
+          const BoxShadow(color: Color(0xFFCFDADD), offset: Offset(0, 2)),
+          BoxShadow(color: rgba(10, 40, 50, .6), offset: const Offset(0, 4), blurRadius: 8, spreadRadius: -4),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tekst, key: const Key('a1_sporing_om_min'), style: inter(11, weight: FontWeight.w800, color: const Color(0xFF1B4A57))),
+          const SizedBox(width: 5),
+          const SpPuls(size: 5, color: Color(0xFF3F8F5F), dur: 2400),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The LIVE pill in the header: the flat Æ disc, «LIVE» with its pulse,

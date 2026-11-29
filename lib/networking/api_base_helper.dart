@@ -130,6 +130,36 @@ class ApiBaseHelper {
     }
   }
 
+  /// Live Tracking Step 6 (v1.1 §4.2 path 4): a GET with request headers (`If-None-Match`) that answers 304 instead of
+  /// throwing, with the response's `ETag`. 4xx bodies come back as with [getAllowClientError]; 5xx and network fail.
+  Future<({int status, dynamic data, String? etag})> getWithHeaders(String url, Map<String, String> headers) async {
+    _syncBaseUrl();
+    try {
+      final response = await _dio.get(
+        url,
+        options: Options(headers: headers, validateStatus: (s) => s != null && s >= 200 && s < 500),
+      );
+      return (status: response.statusCode ?? 0, data: response.statusCode == 304 ? null : _normalizeResponseData(response.data), etag: response.headers.value('etag'));
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  /// A POST with request headers (`Idempotency-Key`), answering 4xx bodies with their status as [postAllowClientError].
+  Future<ApiClientResult> postWithHeaders(String url, Map<String, String> headers, {dynamic body}) async {
+    _syncBaseUrl();
+    try {
+      final response = await _dio.post(
+        url,
+        data: jsonEncode(body),
+        options: Options(headers: headers, validateStatus: (s) => s != null && s >= 200 && s < 500),
+      );
+      return ApiClientResult(response.statusCode ?? 0, _normalizeResponseData(response.data));
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<dynamic> postFormData(String url, {dynamic body, onProgress}) async {
     _syncBaseUrl();
     print('[API] POST-FORM ${_dio.options.baseUrl}$url');

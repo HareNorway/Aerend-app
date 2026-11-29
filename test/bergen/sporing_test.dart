@@ -932,4 +932,90 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.byKey(const Key('a1_sporing_lopet_levert')), findsNothing);
   });
+
+  // ── Live Tracking Step 6 (v1.1 §4.5, T1): the screen drawn from the snapshot ─────────────────────────────────
+
+  /// The old payload with a v2 snapshot over it, as GET tracking answers with `tracking.snapshot_v2` on.
+  Map<String, dynamic> v2({required String state, required String status, bool near = false, Map<String, dynamic>? arrival, int stops = 0, Map<String, dynamic>? position, String? progress}) {
+    final now = DateTime.now().toUtc();
+    final stage = switch (status) { 'placed' => 0, 'preparing' => 1, 'on_the_way' || 'at_door' => 2, _ => 3 };
+    return {
+      ...payload(state: state, stage: stage, label: const ['Bekreftet', 'Tilberedes', 'På vei', 'Levert'][stage]),
+      'v': 2,
+      'seq': 9,
+      'server_ms': now.millisecondsSinceEpoch,
+      'customer_status': status,
+      'near': near,
+      'courier_progress': progress,
+      'times': {'picked_up_at': now.subtract(const Duration(minutes: 3)).toIso8601String()},
+      'eta': stage == 2
+          ? {'kind': 'point', 'at': now.add(const Duration(minutes: 6, seconds: 10)).toIso8601String(), 'confidence': 'high'}
+          : {'kind': 'window', 'from': now.add(const Duration(minutes: 20)).toIso8601String(), 'to': now.add(const Duration(minutes: 34)).toIso8601String()},
+      'courier': {'id': 19, 'first_name': 'Kari', 'verified': true, 'vehicle': 'sykkel', 'vehicle_kind': 'ebike'},
+      'stops_before': stops,
+      'arrival': arrival,
+      'tracking_mode': 'live',
+      'address': {'label': 'Nygårdsgaten 5', 'place': 'Hjem'},
+      'position': position ?? {'pos_seq': 3, 'lat': 60.39, 'lng': 5.32, 'fix_ts': now.subtract(const Duration(seconds: 3)).toIso8601String(), 'moving': true},
+      'config': {'stale_after_s': 20, 'lost_after_s': 120, 'arrival_far_m': 150},
+      'flags': {'snapshot_v2': true},
+    };
+  }
+
+  testWidgets('T1: «Ved døra» in the pill, the time block and the stepper — and no «om … min» anywhere', (tester) async {
+    await _pumpSporing(tester, v2(state: 'arrived_customer', status: 'at_door', arrival: {'by': 'geofence', 'distance_m': 12}));
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'Ved døra');
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_eta_label'))).data, 'NYGÅRDSGATEN 5');
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_eta'))).data, 'BUDET ER HER');
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_eta'))).style!.fontSize, 27);
+    expect(find.descendant(of: find.byKey(const Key('a1_sporing_stepper')), matching: find.text('Ved døra')), findsOneWidget);
+    expect(find.byKey(const Key('a1_sporing_om_min')), findsNothing);
+    expect(find.textContaining(RegExp(r'om (ca\. )?\d+ min')), findsNothing);
+    expect(find.byKey(const Key('a1_sporing_nedtelling')), findsNothing, reason: 'the mm:ss countdown is gone');
+    expect(find.textContaining('Jeg står utenfor Nygårdsgaten 5.'), findsWidgets);
+  });
+
+  testWidgets('arrival by override far away: «Budet melder at det er framme» at 17 dp', (tester) async {
+    await _pumpSporing(tester, v2(state: 'arrived_customer', status: 'at_door', arrival: {'by': 'override', 'distance_m': 6400, 'reason': 'gps_wrong'}));
+    final tid = tester.widget<Text>(find.byKey(const Key('a1_sporing_eta')));
+    expect(tid.data, 'Budet melder at det er framme');
+    expect(tid.style!.fontSize, 17);
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'Ved døra');
+    expect(find.textContaining('Budet melder at det er framme. Jeg ser etter det.'), findsWidgets);
+  });
+
+  testWidgets('På vei: one time from the snapshot, whole minutes, no countdown; «Like ved» from the server\'s near', (tester) async {
+    await _pumpSporing(tester, v2(state: 'picked_up', status: 'on_the_way'));
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'På vei');
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, 'om 7 min');
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_eta'))).data, matches(RegExp(r'^\d\d:\d\d$')));
+    expect(find.byKey(const Key('a1_sporing_nedtelling')), findsNothing);
+    expect(find.textContaining('Jeg sykler fra Sandviken Bakeri nå. 7 minutter til Nygårdsgaten 5.'), findsWidgets);
+
+    await _pumpSporing(tester, v2(state: 'picked_up', status: 'on_the_way', near: true));
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'Like ved');
+    expect(find.descendant(of: find.byKey(const Key('a1_sporing_stepper')), matching: find.text('På vei')), findsOneWidget, reason: '«Like ved» is not a stage');
+    expect(find.textContaining('Jeg er like ved.'), findsWidgets);
+  });
+
+  testWidgets('an old position: «ca.» at 34 dp, «om ca.», the age chip; a stop first: the chip and the line', (tester) async {
+    final old = DateTime.now().toUtc().subtract(const Duration(seconds: 37)).toIso8601String();
+    await _pumpSporing(tester, v2(state: 'picked_up', status: 'on_the_way', position: {'pos_seq': 3, 'lat': 60.39, 'lng': 5.32, 'fix_ts': old}));
+    final tid = tester.widget<Text>(find.byKey(const Key('a1_sporing_eta')));
+    expect(tid.data, startsWith('ca. '));
+    expect(tid.style!.fontSize, 34);
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, startsWith('om ca.'));
+    expect(find.descendant(of: find.byKey(const Key('sp-live-alder')), matching: find.text('Sist oppdatert for 35 s siden')), findsOneWidget);
+
+    await _pumpSporing(tester, v2(state: 'picked_up', status: 'on_the_way', stops: 1));
+    expect(find.descendant(of: find.byKey(const Key('sp-live-stopp')), matching: find.text('Ett stopp før deg')), findsOneWidget);
+    expect(find.textContaining('Jeg leverer ett ærende på veien.'), findsWidgets);
+  });
+
+  testWidgets('before pickup: the window and Ægil\'s line from courier_progress (T22)', (tester) async {
+    await _pumpSporing(tester, v2(state: 'seen', status: 'preparing', progress: 'en_route_pickup', position: const {}));
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_eta'))).data, matches(RegExp(r'^\d\d:\d\d–\d\d:\d\d$')));
+    expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, 'om ca. 25 min');
+    expect(find.textContaining('Budet er på vei til Sandviken Bakeri.'), findsWidgets);
+  });
 }

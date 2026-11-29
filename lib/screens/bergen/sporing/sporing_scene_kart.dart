@@ -27,7 +27,11 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 /// (anchored 50 % 92 %), and the card's inner rim. Ægil's line sits under
 /// the card. 390 × 450; the card is left 14 → right 14, top 10, 420 tall.
 class SpSceneKart extends StatelessWidget {
-  const SpSceneKart({super.key, required this.info, required this.linje, this.ankommerTopp = ankommerDesign, this.ankommerKey, this.kart});
+  const SpSceneKart({super.key, required this.info, required this.linje, this.ankommerTopp = ankommerDesign, this.ankommerKey, this.kart, this.utenNedtelling = false});
+
+  /// Live Tracking Step 6 (v1.1 §2, §5): no countdown in minutes and seconds — with the snapshot the «Ankommer om» card
+  /// is gone; the time block and the minute pill are the one time.
+  final bool utenNedtelling;
 
   final SpSceneInfo info;
   final String linje;
@@ -78,11 +82,11 @@ class SpSceneKart extends StatelessWidget {
                 // The route ahead of Ægil and Ægil himself share the `kjor`
                 // clock: kept moving in `lite`, resting halfway in `still`.
                 child: kart != null && AeKart.aktiv
-                    ? _EkteKart(kart: kart!, info: info, ankommerTopp: ankommerTopp, ankommerKey: ankommerKey)
+                    ? _EkteKart(kart: kart!, info: info, ankommerTopp: ankommerTopp, ankommerKey: ankommerKey, utenNedtelling: utenNedtelling)
                     : LfLoop(
                   essential: true,
                   frozenMs: 7000,
-                  child: _Over(info: info, ankommerTopp: ankommerTopp, ankommerKey: ankommerKey),
+                  child: _Over(info: info, ankommerTopp: ankommerTopp, ankommerKey: ankommerKey, utenNedtelling: utenNedtelling),
                   builder: (context, t, over) {
                     final p = (t / 14000) % 1.0;
                     return Stack(
@@ -154,12 +158,13 @@ class SpSceneKart extends StatelessWidget {
 
 /// The real map under the card's own marks: the «Ankommer om» card and the rim stay as drawn.
 class _EkteKart extends StatelessWidget {
-  const _EkteKart({required this.kart, required this.info, required this.ankommerTopp, this.ankommerKey});
+  const _EkteKart({required this.kart, required this.info, required this.ankommerTopp, this.ankommerKey, this.utenNedtelling = false});
 
   final AeKartData kart;
   final SpSceneInfo info;
   final double ankommerTopp;
   final Key? ankommerKey;
+  final bool utenNedtelling;
 
   @override
   Widget build(BuildContext context) {
@@ -181,11 +186,12 @@ class _EkteKart extends StatelessWidget {
             bunn: .4,
           ),
         ),
-        Positioned(
-          left: 238,
-          top: ankommerTopp,
-          child: SpBobleInn(delay: 300, child: KeyedSubtree(key: ankommerKey, child: _Ankommer(info: info))),
-        ),
+        if (!utenNedtelling)
+          Positioned(
+            left: 238,
+            top: ankommerTopp,
+            child: SpBobleInn(delay: 300, child: KeyedSubtree(key: ankommerKey, child: _Ankommer(info: info))),
+          ),
         Positioned.fill(
           child: IgnorePointer(
             child: CssBox(
@@ -201,11 +207,12 @@ class _EkteKart extends StatelessWidget {
 
 /// What sits on the map in the prototype's WebGL branch (L6779–6795).
 class _Over extends StatelessWidget {
-  const _Over({required this.info, required this.ankommerTopp, this.ankommerKey});
+  const _Over({required this.info, required this.ankommerTopp, this.ankommerKey, this.utenNedtelling = false});
 
   final SpSceneInfo info;
   final double ankommerTopp;
   final Key? ankommerKey;
+  final bool utenNedtelling;
 
   static Widget _etikett(double x, double y, String tekst, {Color bg = const Color(0xE0FFFFFF), Color fg = kSpInk, double skygge = .5}) => Positioned(
     left: x,
@@ -302,11 +309,12 @@ class _Over extends StatelessWidget {
         ),
       ),
       // «Ankommer om» (left 238, top 290, 110 wide) — higher over a tall panel (SpSceneKart.ankommerTopp).
-      Positioned(
-        left: 238,
-        top: ankommerTopp,
-        child: SpBobleInn(delay: 300, child: KeyedSubtree(key: ankommerKey, child: _Ankommer(info: info))),
-      ),
+      if (!utenNedtelling)
+        Positioned(
+          left: 238,
+          top: ankommerTopp,
+          child: SpBobleInn(delay: 300, child: KeyedSubtree(key: ankommerKey, child: _Ankommer(info: info))),
+        ),
     ],
   );
 }

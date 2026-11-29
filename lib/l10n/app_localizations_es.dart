@@ -9127,4 +9127,244 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get lop_levert_3 => 'points';
+
+  @override
+  String ops_sporing_live_line_to_store(String store) {
+    return 'The courier is on the way to $store.';
+  }
+
+  @override
+  String ops_sporing_live_line_at_store(String store) {
+    return 'The courier is at $store, waiting for the food.';
+  }
+
+  @override
+  String ops_sporing_live_line_on_way_bike(
+    String store,
+    String min,
+    String address,
+  ) {
+    return 'I am cycling from $store now. $min to $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_on_way_car(
+    String store,
+    String min,
+    String address,
+  ) {
+    return 'I am driving from $store now. $min to $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_on_way_foot(
+    String store,
+    String min,
+    String address,
+  ) {
+    return 'I am walking from $store now. $min to $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_waiting(String min, String address) {
+    return 'I am waiting a moment. $min to $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_stop_first(String min) {
+    return 'I have one delivery on the way. $min to you.';
+  }
+
+  @override
+  String get ops_sporing_live_line_near => 'I am close.';
+
+  @override
+  String ops_sporing_live_line_at_door(String address) {
+    return 'I am outside $address.';
+  }
+
+  @override
+  String get ops_sporing_live_line_override =>
+      'The courier reports having arrived. I am looking.';
+
+  @override
+  String get ops_sporing_live_line_lost =>
+      'We have lost contact with the courier for a moment. Your order is still on its way.';
+
+  @override
+  String get ops_sporing_live_line_status =>
+      'The store delivers this itself. You can follow the status here.';
+
+  @override
+  String get ops_sporing_live_line_globe_tip =>
+      'Zoom out once more to see me from space.';
+
+  @override
+  String ops_sporing_live_line_globe(String distance) {
+    return 'I am down here. $distance to go.';
+  }
+
+  @override
+  String ops_sporing_live_min_words_n(int n) {
+    return '$n minutes';
+  }
+
+  @override
+  String get ops_sporing_live_min_words_one => '1 minute';
+
+  @override
+  String get ops_sporing_live_min_words_under => 'Under a minute';
+
+  @override
+  String get ops_sporing_live_stage_near => 'Close by';
+
+  @override
+  String get ops_sporing_live_stage_door => 'At the door';
+
+  @override
+  String get ops_sporing_live_time_door => 'THE COURIER IS HERE';
+
+  @override
+  String get ops_sporing_live_time_override =>
+      'The courier reports having arrived';
+
+  @override
+  String ops_sporing_live_time_ca(String time) {
+    return 'about $time';
+  }
+
+  @override
+  String ops_sporing_live_min_ca(int n) {
+    return 'in about $n min';
+  }
+
+  @override
+  String get ops_sporing_live_min_under => 'under 1 min';
+
+  @override
+  String get ops_sporing_live_min_straks => 'any moment';
+
+  @override
+  String ops_sporing_live_new_time(String time) {
+    return 'New time $time';
+  }
+
+  @override
+  String ops_sporing_live_stale_s(int s) {
+    return 'Last updated $s s ago';
+  }
+
+  @override
+  String ops_sporing_live_stale_min(int min) {
+    return 'Last updated $min min ago';
+  }
+
+  @override
+  String get ops_sporing_live_stop_chip => 'One stop before you';
+
+  @override
+  String ops_sporing_live_box_km(String km) {
+    return '$km km to go';
+  }
+
+  @override
+  String ops_sporing_live_box_m(int m) {
+    return '$m m to go';
+  }
+
+  @override
+  String get ops_sporing_live_box_corner => 'Just around the corner';
+
+  @override
+  String get ops_sporing_live_box_outside => 'Right outside';
+
+  @override
+  String ops_sporing_live_box_min(int n) {
+    return 'about $n min';
+  }
+
+  @override
+  String get ops_sporing_live_box_under => 'under 1 min';
+
+  @override
+  String get ops_sporing_live_offline =>
+      'You are offline. Showing the last known.';
+
+  @override
+  String get ops_sporing_live_door_title => 'The courier is here!';
+
+  @override
+  String ops_sporing_live_door_text(String name, String address) {
+    return '$name is outside $address with your food.';
+  }
+
+  @override
+  String get ops_sporing_live_door_title_far =>
+      'The courier reports having arrived';
+
+  @override
+  String ops_sporing_live_door_text_far(String name) {
+    return 'We cannot see the courier at the door yet. Look for $name outside.';
+  }
+
+  @override
+  String get ops_sporing_live_door_button => 'I am coming down';
+
+  @override
+  String ops_sporing_live_door_done_title(String name) {
+    return '$name knows you are coming';
+  }
+
+  @override
+  String ops_sporing_live_door_done_text(String name, String address) {
+    return '$name is waiting outside $address.';
+  }
+
+  @override
+  String ops_sporing_live_coming_down_toast(String name) {
+    return '$name has been told: you are coming down';
+  }
+
+  @override
+  String get ops_sporing_live_coming_down_error => 'Could not send. Try again.';
+
+  @override
+  String ops_sporing_live_full_pill(String time, String distance) {
+    return 'Arriving $time · $distance';
+  }
+
+  @override
+  String ops_sporing_live_full_pill_ca(String time, String distance) {
+    return 'Arriving about $time · $distance';
+  }
+
+  @override
+  String get ops_sporing_live_full_pill_door => 'The courier is here';
+
+  @override
+  String get ops_sporing_live_full_pill_status => 'The store delivers';
+
+  @override
+  String ops_sporing_live_full_live(String stage) {
+    return 'LIVE · $stage';
+  }
+
+  @override
+  String get ops_sporing_live_a11y_full_open => 'Show the map full screen';
+
+  @override
+  String get ops_sporing_live_a11y_full_close => 'Close full screen';
+
+  @override
+  String get ops_sporing_live_a11y_recenter => 'Centre the map';
+
+  @override
+  String get ops_sporing_live_a11y_globe_aegil =>
+      'Ægil on the globe. Tap to ring the bell';
+
+  @override
+  String get ops_sporing_live_a11y_map => 'The map';
+
+  @override
+  String get ops_sporing_live_map_data => 'Map data';
 }

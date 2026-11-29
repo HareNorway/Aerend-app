@@ -218,6 +218,11 @@ abstract final class HjemHarness {
 
   /// With `sporing`: this map replaces the snapshot's `game` (the Fjordløpet row and the overlay on test data).
   static Map<String, dynamic>? sporingSpill;
+
+  /// Live Tracking (step plan §3.4, the design gate): with `sporing`, the screen shows this payload (a v2 snapshot
+  /// over the old fields) and reads nothing — each reference frame's state, exactly. Times are written relative to
+  /// now: `eta.at_in_s`, `position.fix_age_s`.
+  static Map<String, dynamic>? sporingSnapshot;
   static String? sporingArk, sporingHjelp, levertArk;
   static bool sporingSkifte = false, sporingFersk = false;
 
@@ -554,6 +559,7 @@ abstract final class HjemHarness {
         sporing = levert = null;
         kreditert = null;
         sporingSpill = null;
+        sporingSnapshot = null;
         sporingArk = sporingHjelp = levertArk = null;
         sporingSkifte = sporingFersk = liveApne = sporingKvittering = false;
         sporingKode = null;
@@ -773,6 +779,7 @@ abstract final class HjemHarness {
       sporing = m['sporing'] as int?;
       kreditert = m['kreditert'] as String?;
       sporingSpill = (m['sporingSpill'] as Map?)?.cast<String, dynamic>();
+      sporingSnapshot = (m['sporingSnapshot'] as Map?)?.cast<String, dynamic>();
       levert = m['levert'] as int?;
       sporingArk = m['sporingArk'] as String?;
       sporingHjelp = m['sporingHjelp'] as String?;

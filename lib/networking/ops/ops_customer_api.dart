@@ -97,6 +97,41 @@ class OpsCustomerApi {
     return json;
   }
 
+  /// Live Tracking Step 6 (v1.1 §4.2): the snapshot read with its ETag. `status` 304 means nothing new (`json` null).
+  /// Throws on failure (offline), as [tracking] does.
+  Future<({int status, Map<String, dynamic>? json, String? etag})> trackingWithEtag(int orderId, {String? etag}) async {
+    final auth = authParams();
+    if (auth == null || !networkEnabled) throw UnauthorisedException('Ikke innlogget');
+    final r = await _helper.getWithHeaders('${_base}orders/$orderId/tracking?${_qs(auth)}', {if (etag != null) 'If-None-Match': etag});
+    if (r.status == 304) return (status: 304, json: null, etag: r.etag ?? etag);
+    final data = r.data;
+    if (data is! Map<String, dynamic> || data['status'] == 0 || r.status >= 400) throw UnauthorisedException('Ikke innlogget');
+    return (status: r.status, json: data, etag: r.etag);
+  }
+
+  /// `POST ops/customer/realtime/auth` (P3): the Pusher signature for `private-order.{id}` of the customer's own order.
+  Future<String?> realtimeAuth(String socketId, String channelName) async {
+    final j = await _guarded(() => _post('${_base}realtime/auth', {'socket_id': socketId, 'channel_name': channelName}));
+    final auth = j?['auth'];
+    return auth is String && auth.isNotEmpty ? auth : null;
+  }
+
+  /// Step 10 (v1.1 §6.1): the tracking screen is open — Bud reports faster while somebody watches.
+  Future<bool> trackingWatch(int orderId) async => (await _guarded(() => _post('${_base}orders/$orderId/tracking/watch', const {}))) != null;
+
+  /// Step 18 (MSA §9.3): «Jeg kommer ned», once per order. `status` 200 on success, 409 when not allowed; throws offline.
+  Future<({int status, Map<String, dynamic>? json})> comingDown(int orderId, String idempotencyKey) async {
+    final auth = authParams();
+    if (auth == null || !networkEnabled) throw UnauthorisedException('Ikke innlogget');
+    final r = await _helper.postWithHeaders('${_base}orders/$orderId/tracking/coming_down?${_qs(auth)}', {'Idempotency-Key': idempotencyKey}, body: {'idempotency_key': idempotencyKey});
+    return (status: r.statusCode, json: r.data is Map<String, dynamic> ? r.data as Map<String, dynamic> : null);
+  }
+
+  /// Step 22: the globe's opening (per order) or the zoom tip (per customer) was shown — the server remembers.
+  Future<void> trackingSeen(int orderId, String what) async {
+    await _guarded(() => _post('${_base}orders/$orderId/tracking/seen', {'what': what}));
+  }
+
   /// `ops.customer.order_map` (2026-11-14): the store, the door, the courier and the road between — Sporing's real
   /// «På vei» map. Null when it cannot be read (the drawn scene stays).
   Future<AeKartData?> orderMap(int orderId) async {
