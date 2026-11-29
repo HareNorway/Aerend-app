@@ -14,7 +14,10 @@ import '../sporing_bits.dart';
 import '../sporing_copy.dart';
 import '../sporing_live.dart';
 import '../sporing_tid.dart';
+import 'globe/klode_geo.dart';
+import 'globe/sp_klode.dart';
 import 'sp_doer.dart';
+import 'sp_lyd.dart';
 import 'sp_kamera.dart';
 import 'sp_live_bilder.dart';
 import 'sp_live_tokens.dart';
@@ -63,7 +66,20 @@ class SpLiveKart extends StatefulWidget {
     this.budBrikkeFull,
     this.arkKey,
     this.bunnLuft = 0,
+    this.onLinje,
+    this.onSett,
+    this.klodeTvang = false,
   });
+
+  /// Debug harness (`sporingKlode`): open the globe 3 s after the map shows (the design's tweak «Zoom → Klode»).
+  final bool klodeTvang;
+
+  /// Step 22: Ægil's line from the map — the zoom tip once per customer, «Jeg er her nede. {avstand} igjen.» on the
+  /// globe; null gives the line back to the snapshot's.
+  final ValueChanged<String?>? onLinje;
+
+  /// Step 22: what was shown once (`globe_intro` per order, `globe_tip` per customer) — the server remembers.
+  final void Function(String what)? onSett;
 
   /// The system's bottom inset (the navigation bar) in the frame: in fullscreen it stands in for the sheet's cover.
   final double bunnLuft;
@@ -177,6 +193,22 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   final Map<int, Offset> _pekere = {};
   double? _sistNed;
   Offset? _sistNedPos;
+
+  // ── Step 22: the world map and the globe (MSA §11) ───────────────────────────────────────────────────────────
+  final KlodeStyring _klode = KlodeStyring();
+  final GlobalKey<SpKlodeState> _klodeKey = GlobalKey<SpKlodeState>();
+  double _klodeA = 0, _klodeSist = 0;
+  bool _verdenMeldt = false, _tipsVist = false, _apningSjekket = false, _tvangGjort = false;
+  double? _pinchD0;
+  String? _linjeSist;
+
+  bool get _verdensZoom => _s.flags.worldZoom;
+  bool get _globus => _s.flags.globe && _verdensZoom;
+
+  /// Not at the door, not for self-delivery or pickup (MSA §11.4).
+  bool get _kanApne => _globus && _l.paaVei && !_status && !_l.likeVed;
+
+  double get _minZoom => _verdensZoom ? _kp.mapMinZoom : math.max(_kp.mapMinZoom, _kp.ladderMin - 1);
 
   final GlobalKey _doerKey = GlobalKey();
   double? _doerH;
@@ -487,6 +519,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   }
 
   void _ramme(MotionFrame f, double dt) {
+    _klodeRamme(f, dt);
+    // While the globe is open the map's markers rest (snapshots and positions are still taken).
+    if (_klode.apen && _klodeA >= 1) return;
     final v = vindu;
     final hjem = _hjem;
     if (v == null || hjem == null) return;
@@ -771,10 +806,105 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     }
   }
 
+  // ── Step 22: the globe ────────────────────────────────────────────────────────────────────────────────────────
+
+  void _klodeRamme(MotionFrame f, double dt) {
+    final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
+    // The world map's first visit (`tracking_world_zoom`) and the tip, once per customer.
+    if (_verdensZoom && zoom <= _minZoom * 1.03 + .01) {
+      if (!_verdenMeldt) {
+        _verdenMeldt = true;
+        widget.onHendelse?.call('tracking_world_zoom', {'order_id': _s.orderId});
+      }
+      if (_globus && !_tipsVist && !_klode.apen && !_folger.folger && _s.seen['globe_tip'] != true) {
+        _tipsVist = true;
+        widget.onSett?.call('globe_tip');
+      }
+    }
+    // The opening (MSA §11.5): once per order, when the card first shows «På vei»; held ≥ 1.4 s.
+    if (!_apningSjekket) {
+      _apningSjekket = true;
+      if (_s.flags.globeIntro && _kanApne && !widget.reduserBevegelse && !widget.apnetIStanden && _s.seen['globe_intro'] != true) {
+        _klode.apne(_t, 'apning');
+        _klode.apning = (t0: _t, hold: 1.4);
+        _klodeA = 1;
+        widget.onSett?.call('globe_intro');
+        widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': 'apning'});
+      }
+    }
+    if (widget.klodeTvang && !_tvangGjort && _t > 3 && _ctl != null) {
+      _tvangGjort = true;
+      _klodeApne('tweak');
+    }
+    // «Like ved» or «Ved døra» close it at once (MSA §11.4).
+    if (_klode.apen && (_l.likeVed || _vedDora || !_l.paaVei)) _klodeLukk('levering');
+    final grunn = _klode.tikk(_t);
+    if (grunn != null) _klodeLukket(grunn);
+    final maal = _klode.apen ? 1.0 : 0.0;
+    if (_klodeA != maal) {
+      _klodeA = maal > _klodeA ? math.min(1.0, _klodeA + dt / .4) : math.max(0.0, _klodeA - dt / .4);
+      setState(() {});
+    }
+    // Ægil's line: the tip at the world map's floor, «Jeg er her nede. … igjen.» on the globe (refreshed each second).
+    String? linje;
+    if (_klode.apen) {
+      final igjen = (f.igjenM ?? _s.position?.remainingM?.toDouble() ?? 0).round();
+      linje = SporingCopy.live_line_globe(SporingCopy.live_distance(igjen));
+    } else if (_tipsVist && !_folger.folger && zoom <= _minZoom * 4) {
+      linje = SporingCopy.live_line_globe_tip;
+    }
+    if (linje != _linjeSist && (_t - _klodeSist >= 1 || linje == null || _linjeSist == null)) {
+      _klodeSist = _t;
+      _linjeSist = linje;
+      widget.onLinje?.call(linje);
+    }
+  }
+
+  void _klodeApne(String kilde) {
+    if (!_kanApne || _klode.apen) return;
+    if (_klode.apne(_t, kilde)) {
+      widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': kilde});
+      setState(() {});
+    }
+  }
+
+  void _klodeLukk(String grunn) {
+    final g = _klode.lukk(_t, grunn);
+    if (g != null) _klodeLukket(g);
+  }
+
+  /// The way back (MSA §11.4): the map flies to the follow frame in 600 ms + 70 ms per level below 14, ≤ 1.4 s.
+  void _klodeLukket(String grunn) {
+    widget.onHendelse?.call('tracking_globe_closed', {'order_id': _s.orderId, 'reason': grunn});
+    _folger.sentrer();
+    final ctl = _ctl;
+    final maal = _maal();
+    if (ctl != null && maal != null) {
+      final fra = (_cam ?? _startKamera)?.zoom ?? 14;
+      final ms = widget.reduserBevegelse ? 0 : _kp.tilbakeMs(fra);
+      _folger.vurder(now: _t, maal: maal, tilstand: 'klode-tilbake', felt: _felt);
+      unawaited(ctl.animateCamera(CameraUpdate.newCameraPosition(_kameraFor(maal)), duration: Duration(milliseconds: ms)));
+    }
+    setState(() {});
+  }
+
+  void _klodeTrykk(bool paaAegil) {
+    final r = _klode.trykk(_t, paaAegil: paaAegil);
+    if (r == 'bjelle') {
+      SpLyd.bjelle();
+      _klodeKey.currentState?.ring();
+      widget.onHendelse?.call('tracking_bell', {'order_id': _s.orderId});
+    } else if (r != null) {
+      _klodeLukket(r);
+    }
+  }
+
   // ── touch ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
   void _ned(PointerDownEvent e) {
     _pekere[e.pointer] = e.localPosition;
+    if (_pekere.length == 2) _pinchD0 = (_pekere.values.first - _pekere.values.last).distance;
+    _klode.rort(_t);
     final naa = _t;
     if (_pekere.length >= 2) {
       _rort();
@@ -790,15 +920,37 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (fra == null) return;
     final d = e.localPosition - fra;
     if (_pekere.length >= 2 || _folger.erDrag(d.dx, d.dy)) _rort();
+    final d0 = _pinchD0;
+    if (_pekere.length == 2 && d0 != null && d0 > 8) {
+      final pk = Map.of(_pekere)..[e.pointer] = e.localPosition;
+      final d1 = (pk.values.first - pk.values.last).distance;
+      if (_klode.apen) {
+        final g = _klode.knip(_t, d1 / d0);
+        if (g != null) _klodeLukket(g);
+      } else if (d1 / d0 < .92) {
+        final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
+        if (_klode.vedMin(t: _t, zoom: zoom, minZoom: _minZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
+          widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': 'zoom'});
+          setState(() {});
+        }
+      }
+    }
   }
 
-  void _opp(PointerEvent e) => _pekere.remove(e.pointer);
+  void _opp(PointerEvent e) {
+    _pekere.remove(e.pointer);
+    if (_pekere.length < 2) _pinchD0 = null;
+  }
 
   void _rort() {
     if (_folger.beroring(_t)) setState(() {});
   }
 
   void sentrer() {
+    if (_klode.apen) {
+      _klodeLukk('sentrer');
+      return;
+    }
     _folger.sentrer();
     widget.onHendelse?.call('tracking_recenter', {'order_id': _s.orderId});
     _vurdert = -1;
@@ -824,7 +976,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       final h = ro is RenderBox && ro.hasSize ? ro.size.height : null;
       if (mounted && h != _doerH && (h == null || (h - (_doerH ?? -99)).abs() > .5)) setState(() => _doerH = h);
     });
-    final visSentrer = _folger.visSentrer;
+    final visSentrer = _folger.visSentrer || _klode.apen;
     final knappBunn = _knappBunn;
     final logoBunn = 7 + _dekk + 2 + (_doerKort && _doerH != null ? _doerH! + 12 + 13 - 9 : 0);
     final r = _r, v = _v, fs = _fs;
@@ -872,7 +1024,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
                         buildingsEnabled: false,
                         indoorViewEnabled: false,
                         trafficEnabled: false,
-                        minMaxZoomPreference: MinMaxZoomPreference(_kp.mapMinZoom, 20),
+                        minMaxZoomPreference: MinMaxZoomPreference(_minZoom, 20),
                         gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
                         onMapCreated: (c) {
                           _ctl = c;
@@ -891,6 +1043,35 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
             child: Stack(
               clipBehavior: Clip.none,
               children: [
+          // Step 22: the globe (a 400 ms cross-fade; it starts at 116 % and leaves growing to 2.5× towards Norway).
+          if (_klodeA > 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !_klode.apen,
+                child: Opacity(
+                  opacity: _klodeA * _klodeA * (3 - 2 * _klodeA),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(SpLiveTokens.kortRadius * (1 - fs)),
+                    child: Transform.scale(
+                      scale: widget.reduserBevegelse ? 1 : (_klode.apen ? 1 + .16 * (1 - _klodeA) : 1 + 1.5 * math.pow(1 - _klodeA, 2)),
+                      alignment: Alignment(0, ((_h / 2 + 40 - 53) / _h) * 2 - 1),
+                      child: SpKlode(
+                        key: _klodeKey,
+                        bredde: _w,
+                        hoyde: _h,
+                        kjoretoy: _kjoretoy,
+                        fart: (_f?.v ?? 0) / math.max(.1, _f?.cruise ?? 1),
+                        gammel: _l.gammel,
+                        venstre: _pose.venstre,
+                        igjenM: _f?.igjenM ?? 3000,
+                        reduserBevegelse: widget.reduserBevegelse,
+                        onTrykk: _klodeTrykk,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // The door flash and rings (not for the far-away override, not after the reply).
           if (doerForm == SpDoerForm.her && _spiss != null) Positioned.fill(child: SpDoerRinger(key: ValueKey('ringer-$_arrivalSist'), spiss: _spiss!)),
           // The scale bar beside Google's logo (MSA §7.4): label 6.5 w800, bar 3 dp half bark half white, eased 300 ms.

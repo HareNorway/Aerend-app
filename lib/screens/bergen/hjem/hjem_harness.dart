@@ -223,6 +223,10 @@ abstract final class HjemHarness {
   /// over the old fields) and reads nothing — each reference frame's state, exactly. Times are written relative to
   /// now: `eta.at_in_s`, `position.fix_age_s`.
   static Map<String, dynamic>? sporingSnapshot;
+
+  /// Live Tracking Step 22 (the design's tweak «Zoom → Klode»): with `sporing`, the map opens the globe 3 s after it
+  /// shows — the design gate for the globe, which a pinch would open on a phone.
+  static bool sporingKlode = false;
   static String? sporingArk, sporingHjelp, levertArk;
   static bool sporingSkifte = false, sporingFersk = false;
 
@@ -780,6 +784,7 @@ abstract final class HjemHarness {
       kreditert = m['kreditert'] as String?;
       sporingSpill = (m['sporingSpill'] as Map?)?.cast<String, dynamic>();
       sporingSnapshot = (m['sporingSnapshot'] as Map?)?.cast<String, dynamic>();
+      sporingKlode = m['sporingKlode'] == true;
       levert = m['levert'] as int?;
       sporingArk = m['sporingArk'] as String?;
       sporingHjelp = m['sporingHjelp'] as String?;

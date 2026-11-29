@@ -151,6 +151,7 @@ flutter:
     - shaders/sp_kjokken.frag
     - shaders/sp_disk.frag
     - shaders/sp_kart.frag
+    - shaders/sp_klode.frag
     - shaders/sp_hus.frag
     - shaders/hjem_bryggen.frag
     - shaders/hjem_bryggen_stat.frag

@@ -192,6 +192,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       if (mounted) setState(() {});
     });
   bool _fullskjerm = false;
+
+  /// Step 22: Ægil's line from the map (the zoom tip, the globe's «Jeg er her nede.»); null = the snapshot's line.
+  String? _kartLinje;
   Animation<double>? _fsAnim;
   String? _fsModus;
 
@@ -1116,7 +1119,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final klarLev = !hent && t.state == 'ready' && !t.isCancelled;
     // Live Tracking Step 6: with the snapshot every time, name and line on the screen is the snapshot's.
     final live = _live(t);
-    final liveLinje = live?.linje(linje) ?? linje;
+    final liveLinje = (live != null ? _kartLinje : null) ?? live?.linje(linje) ?? linje;
     final liveMin = live?.minutter();
     final liveChips = <Widget>[
       if (live?.stoppChip() case final c?) SpLiveChip(key: const Key('sp-live-stopp'), tekst: c, prikk: kSpGull),
@@ -1224,6 +1227,11 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             budBrikkeFull: (12.0, 64 + topp, 190.0, 108 + topp),
             arkKey: _panelKey,
             bunnLuft: bunn,
+            onLinje: (l) {
+              if (mounted && l != _kartLinje) setState(() => _kartLinje = l);
+            },
+            onSett: (what) => unawaited(_api.trackingSeen(_id, what)),
+            klodeTvang: kDebugMode && HjemHarness.sporingKlode,
           )
         : null;
     // The moved elements' share (0 card → 1 fullscreen), curved as the clip.
