@@ -400,6 +400,9 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
 
   /// Gamification plan Step 0 (the shooter, debug/profile): the field's clock in ms instead of the wall clock.
   static double Function()? klokke;
+
+  /// Gamification Step 4: where the boat was drawn last (field px), for the texts and crates that start at it.
+  static Offset sistBaat = const Offset(195, 600);
   static int sistTegnekall = 0, sistFigurer = 0;
 
   double _w = 390, _h = 844, _t = 0, _m = 16.5, _k = 16.5 / 17, _px = .0165, _by = 650, _lw = 101.4, _tkf = 0;
@@ -548,6 +551,7 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
       if (u >= 0 && u < 1.6) tilt = -.075 * sg * math.sin(u * math.pi * 1.6) * math.exp(-u * 2.2);
     }
     final byy = by - .8 * m;
+    sistBaat = Offset(bx, byy);
 
     // The track for the wake: one point per 2.2 m.
     if (fx.trailD0.isNaN) {

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -34,6 +35,7 @@ import 'lopet_kart9.dart';
 import 'lopet_liste.dart';
 import 'lopet_vibrasjon.dart';
 import 'lopet_kai.dart';
+import 'lopet_hud_fx.dart';
 import '../kit/ae_primitiver.dart' show AeKnappPille, AeKollaps;
 import '../kit/ae_mynt.dart' show AeMynt;
 import 'lopet_data.dart';
@@ -115,9 +117,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   Timer? _kaiTimer;
   bool _overgang = false; // the ≤ 0.6 s move from the quay into play
   final ValueNotifier<LopetState?> _sVn = ValueNotifier<LopetState?>(null);
-  final ValueNotifier<bool> _vestMelding = ValueNotifier<bool>(false);
   final ValueNotifier<String> _perfTekst = ValueNotifier<String>('');
-  Timer? _vestTimer;
   Timer? _krasjTimer;
   String? _appVersion;
   String? _token;
@@ -136,12 +136,19 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   Timer? _ytelseHold;
 
   // Fjordløpet v1.3 plan Step 6 (spec §12.1, §4.6): flashes on the water, the near-miss zoom, the end screen's lines.
-  final ValueNotifier<String?> _flash = ValueNotifier<String?>(null);
+
+  // Gamification plan Step 4: the design's texts and flights in a run (pop, floating texts, crates to the gauge, Ægil),
+  // on the game's clock; the gauge's fields and the points' target are measured once at the start, as the design's
+  // `hudMaal`.
+  late final LopetHudFx _hud = LopetHudFx(naa: () => LopetScene9.klokke?.call() ?? DateTime.now().microsecondsSinceEpoch / 1000.0);
+  final GlobalKey _meterKey = GlobalKey(), _maalerKey = GlobalKey(), _feltKey = GlobalKey();
+  List<Offset> _maalerFelt = const [];
+  Offset _poengMaal = const Offset(60, 70);
+  ui.Image? _aegGlad, _aegLei;
   /// T3 Vivo: «Tap left or right to steer» on the first runs, until a run gets past the first obstacle.
   final ValueNotifier<bool> _styrHint = ValueNotifier(false);
   static const _styrHintPref = 'lopetStyrHintLaert';
   final ValueNotifier<double> _zoom = ValueNotifier<double>(1);
-  Timer? _flashTimer;
   Timer? _zoomTimer;
   int? _forBesteRun;
   bool _rekordVist = false;
@@ -224,7 +231,6 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (LopetUtboks.onSvar == _svar) LopetUtboks.onSvar = null;
     _poll?.cancel();
     _nedtelling?.cancel();
-    _vestTimer?.cancel();
     _krasjTimer?.cancel();
     _doraTimer?.cancel();
     // Leaving mid-run (the route replaced, the app closing the screen): the run is kept and its token spent.
@@ -237,8 +243,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (LopetSjokortStor.atlas == _atlas) LopetSjokortStor.atlas = null;
     _atlas?.dispose();
     _water?.dispose();
+    _aegGlad?.dispose();
+    _aegLei?.dispose();
     _sVn.dispose();
-    _vestMelding.dispose();
     _perfTekst.dispose();
     _ytelseHold?.cancel();
     BergenPerf.settKai(false);
@@ -246,9 +253,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       FjordLoop.autopilot = null;
       LopetScene9.klokke = null;
     }
-    _flashTimer?.cancel();
     _zoomTimer?.cancel();
-    _flash.dispose();
     _styrHint.dispose();
     unawaited(_lyder.dispose());
     // The shared instance outlives the screen: stopped, and free to play elsewhere.
@@ -367,6 +372,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         await w.makeLavTex();
       }
       if (mounted) unawaited(_varm(a, s));
+      if (_aegGlad == null) unawaited(_lastAegil(dpr));
       LopetSjokortStor.atlas = a;
       setState(() => _atlas = a);
       _harnessGo();
@@ -375,6 +381,33 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     } finally {
       _atlasLaster = false;
     }
+  }
+
+  /// Gamification plan Step 4: Ægil glad and sorry for the run (the design's `aegil-s/explore.png` and `sorry.png`), decoded
+  /// once at the quay at the size drawn (58 px wide).
+  Future<void> _lastAegil(double dpr) async {
+    Future<ui.Image?> last(String a) async {
+      try {
+        final data = await rootBundle.load(a);
+        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: (58 * dpr).round());
+        final img = (await codec.getNextFrame()).image;
+        codec.dispose();
+        return img;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final g = await last('assets/images/aegil/explore.png'), l = await last('assets/images/dashboard/sorry.png');
+    if (!mounted) {
+      g?.dispose();
+      l?.dispose();
+      return;
+    }
+    setState(() {
+      _aegGlad = g;
+      _aegLei = l;
+    });
   }
 
   /// Gamification Step 3 (design `glVarm`, H4): while the quay shows, one real frame of the field is drawn off screen at
@@ -453,20 +486,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   /// Design (9) 1:1 plan Step 5 («Fjordløpet · Slutt på seilas»): the end of the run over the frozen field, under the
   /// design's veil (rgba(8,26,33) .5 → .84 → .95).
   Widget _sluttOverFelt() {
-    final loop = _loop, atlas = _atlas, s = _s;
+    // The frozen field and the veil are drawn edge to edge behind (_feltLag).
     return Stack(
       children: [
-        if (loop != null && atlas != null && s != null)
-          Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _felt(loop, atlas, s, true))))),
-        const Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(8, 26, 33, .5), Color.fromRGBO(8, 26, 33, .84), Color.fromRGBO(8, 26, 33, .95)], stops: [0, .4, 1]),
-              ),
-            ),
-          ),
-        ),
         Positioned.fill(child: Padding(padding: const EdgeInsets.only(top: 58), child: _slutt())),
       ],
     );
@@ -563,7 +585,6 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _porterVist = 0;
     _rivalForbi = false;
     _ukeForbi = false;
-    _flash.value = null;
     loop.onTickEvents = LopetAB.noHap ? null : _hap.tickEvents;
     _hap.newRun();
     _styrHint.value = !_styrHintLaert();
@@ -586,7 +607,38 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _ticker.start();
     _hap.hold(false);
     _hap.play(HaptikkId.h14); // control starts
+    _hud.tom();
+    _hud.pop(LopetCopy.popSettSeil, Colors.white);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _hudMaal());
   }
+
+  /// The design's `hudMaal`: where the gauge's fields and the distance are, in the field's coordinates (read once).
+  void _hudMaal() {
+    final felt = _feltKey.currentContext?.findRenderObject() as RenderBox?;
+    if (felt == null || !felt.hasSize) return;
+    RenderBox? boks(GlobalKey k) {
+      final b = k.currentContext?.findRenderObject();
+      return b is RenderBox && b.hasSize ? b : null;
+    }
+
+    final m = boks(_meterKey);
+    if (m != null) {
+      final o = felt.globalToLocal(m.localToGlobal(Offset.zero));
+      _poengMaal = Offset(o.dx + 46, o.dy + m.size.height / 2);
+    }
+    final g = boks(_maalerKey);
+    final full = _loop?.sim.full ?? 8;
+    if (g != null) {
+      final o = felt.globalToLocal(g.localToGlobal(Offset.zero));
+      // _Maaler: 9 px padding, the 13 px crate, 7 px, then fields of 13 × 10 every 16 px.
+      _maalerFelt = [for (var i = 0; i < full; i++) Offset(o.dx + 9 + 13 + 7 + i * 16 + 6.5, o.dy + g.size.height / 2)];
+    }
+  }
+
+  Offset get _baat => LopetScene9.sistBaat;
+
+  /// The design's `flyt`: a text over the boat, rising 62 px in 933 ms.
+  void _flyt(String tx, Color c) => _hud.ftNy(tx, c, _baat.dx, _baat.dy - 50, -62, 933);
 
   void _onTick(Duration elapsed) {
     final loop = _loop;
@@ -663,15 +715,14 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     // and the picture.
     if (ev & FjordSim.evHit != 0) {
       _lyder.spill('treff');
+      _hud.aeg(false);
     } else if (ev & FjordSim.evVest != 0) {
       _lyder.spill('vest');
-      _vestMelding.value = true;
-      _vestTimer?.cancel();
-      _vestTimer = Timer(const Duration(milliseconds: 1500), () => _vestMelding.value = false);
+      _flyt(LopetCopy.vestTok, const Color(0xFF7FF0CB));
     } else if (ev & (FjordSim.evNearMiss | FjordSim.evMeterFull) != 0) {
       _lyder.spill(ev & FjordSim.evMeterFull != 0 ? 'full' : 'naer');
       if (ev & FjordSim.evNearMiss != 0) {
-        _vis(LopetCopy.naerePaa);
+        _flyt(LopetCopy.naerePaa, Colors.white);
         // A 3 % zoom for 0.2 s — not with reduce motion.
         if (!MediaQuery.of(context).disableAnimations) {
           _zoom.value = 1.03;
@@ -679,8 +730,13 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
           _zoomTimer = Timer(const Duration(milliseconds: 200), () => _zoom.value = 1);
         }
       }
-    } else if (ev & FjordSim.evCrate != 0) {
-      _lyder.kasse(_hap.rad); // the same row as H02 (DH6)
+    }
+    if (ev & FjordSim.evCrate != 0) {
+      if (ev & (FjordSim.evNearMiss | FjordSim.evMeterFull | FjordSim.evVest | FjordSim.evHit) == 0) _lyder.kasse(_hap.rad); // the same row as H02 (DH6)
+      // The design's crate: «+1 kasse» over the boat and the crate flying to its field in the gauge.
+      _flyt(LopetCopy.plussKasse, const Color(0xFFE7BE82));
+      final fi = ((_loop?.meter.value ?? 1) - 1).clamp(0, math.max(0, _maalerFelt.length - 1)).toInt();
+      if (_maalerFelt.isNotEmpty) _hud.kasse(_baat.dx, _baat.dy - 24, _maalerFelt[fi]);
     }
   }
 
@@ -694,7 +750,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (m >= 60 && !_styrHintLaert()) unawaited(prefSetBool(_styrHintPref, true));
     while (_porterVist < s.milestones.length && _porterVist < 3 && m >= s.milestones[_porterVist]) {
       final p = s.pointsFor(s.milestones.sublist(0, _porterVist + 1));
-      _vis(LopetCopy.portPoeng(LopetCopy.porter[_porterVist], p));
+      // The design's `portFeiring`: the gate's name and points fly to the distance; Ægil is glad.
+      final gull = s.milestones[_porterVist] >= 1000;
+      final w = (_feltKey.currentContext?.size?.width) ?? MediaQuery.sizeOf(context).width;
+      _hud.ftFly(LopetCopy.portPoeng(LopetCopy.porter[_porterVist], p), gull ? const Color(0xFFF2C14E) : const Color(0xFF7FF0CB), w / 2, _baat.dy - 54, _poengMaal);
+      _hud.aeg(true);
       _hap.play(const [HaptikkId.h06, HaptikkId.h07, HaptikkId.h08][_porterVist]);
       _lyder.spill('port');
       _porterVist++;
@@ -702,7 +762,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     final best = _forBesteRun;
     if (!_rekordVist && best != null && best > 0 && m > best) {
       _rekordVist = true;
-      _vis(LopetCopy.nyRekordKort);
+      _hud.pop(LopetCopy.nyRekordKort, const Color(0xFFF2C14E));
       _hap.play(HaptikkId.h10);
       _lyder.spill('rekord');
     }
@@ -712,6 +772,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (!_rivalForbi && rival != null && !rival.me && rival.distanceM > 0 && m > rival.distanceM) {
       _rivalForbi = true;
       _hap.play(HaptikkId.h11);
+      _flyt(LopetCopy.forbi(rival.name), const Color(0xFFF5F3EF));
     }
     final uke = s.weekBestM;
     if (!_ukeForbi && uke != null && uke > 0 && m > uke) {
@@ -825,11 +886,6 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (on) unawaited(_lyder.last());
   }
 
-  void _vis(String tekst) {
-    _flash.value = tekst;
-    _flashTimer?.cancel();
-    _flashTimer = Timer(const Duration(milliseconds: 1200), () => _flash.value = null);
-  }
 
   /// Whether the player has steered past the first obstacle once (prefs missing in tests: treat as learned).
   bool _styrHintLaert() {
@@ -1160,7 +1216,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       },
       child: Scaffold(
       backgroundColor: const Color(0xFF0C2A38),
-      body: SafeArea(
+      body: Stack(
+        children: [
+          Positioned.fill(child: _feltLag()),
+          SafeArea(
         // Design (9) 1:1 plan Step 4: the delivery strip floats over the scene, as the design's (46 px on the quay and
         // the end screen, the slim 28 px one in play).
         child: Stack(
@@ -1185,6 +1244,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
             ),
           ],
         ),
+      ),
+        ],
       ),
       ),
       ),
@@ -1413,13 +1474,33 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     return ledige.isNotEmpty && ledige.first == s.fullMeterToken;
   }
 
-  Widget _spill() {
-    final loop = _loop!;
-    final s = _s!;
+  /// Gamification plan Step 4: the field fills the whole screen, under the status bar and the home indicator, as the
+  /// design's (edge to edge); the HUD, the strip and the sheets stay inside the safe area. Over it, the design's texts
+  /// and flights ([LopetHudFx]), repainted with the field. Behind the end of a run, the frozen field under the veil.
+  Widget _feltLag() {
+    final loop = _loop, s = _s, atlas = _atlas;
+    if (loop == null || s == null) return const SizedBox.shrink();
+    if (_fase == _Fase.slutt) {
+      return Stack(
+        children: [
+          if (atlas != null) Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _felt(loop, atlas, s, true))))),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(8, 26, 33, .5), Color.fromRGBO(8, 26, 33, .84), Color.fromRGBO(8, 26, 33, .95)], stops: [0, .4, 1]),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    if (_fase != _Fase.spill && _fase != _Fase.pause) return const SizedBox.shrink();
     final rolig = MediaQuery.of(context).disableAnimations;
-    final atlas = _atlas;
+    final pad = MediaQuery.paddingOf(context);
     return Stack(
-      key: const Key('lopet-spill'),
+      key: _feltKey,
       children: [
         // The scene and the HUD are separate repaint boundaries (spec §12.2); the field reads raw pointers (§12.3).
         Positioned.fill(
@@ -1438,9 +1519,32 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
           ),
         ),
         if (!LopetAB.noHud)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  key: const Key('lopet-hud-fx'),
+                  // The design's pop at top 196 and Ægil at 98, from the top of its frame (the safe area here).
+                  painter: LopetHudFxMaler(_hud, repaint: loop, popTop: pad.top + 196, aegTop: pad.top + 98, aegil: _aegGlad, sorry: _aegLei),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _spill() {
+    final loop = _loop!;
+    final s = _s!;
+    return Stack(
+      key: const Key('lopet-spill'),
+      children: [
+        if (!LopetAB.noHud)
         Positioned(
           left: 12,
-          top: 42 - 6,
+          // Design: the HUD row at top 42, 8 px under the slim strip (top 6, 28 high).
+          top: 42,
           right: 12,
           child: RepaintBoundary(
             child: Row(
@@ -1469,16 +1573,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${LopetCopy.tallTekst(m)} m', key: const Key('lopet-meter'), style: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()])),
+                        KeyedSubtree(key: _meterKey, child: Text('${LopetCopy.tallTekst(m)} m', key: const Key('lopet-meter'), style: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()]))),
                         if (neste != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(neste, style: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
                         const SizedBox(height: 6),
-                        _Maaler(loop: loop),
-                        ValueListenableBuilder<bool>(
-                          valueListenable: _vestMelding,
-                          builder: (_, on, __) => on
-                              ? Text(LopetCopy.vestTok, style: BergenTokens.text(12.5, weight: FontWeight.w800, color: const Color(0xFFFF9C7A)))
-                              : const SizedBox.shrink(),
-                        ),
+                        _Maaler(key: _maalerKey, loop: loop),
                       ],
                     );
                   },
@@ -1490,12 +1588,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                   child: GestureDetector(
                     key: const Key('lopet-pause-knapp'),
                     onTap: () => _pause('manuell'),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: const Color.fromRGBO(10, 33, 40, .74), border: Border.all(color: const Color.fromRGBO(255, 255, 255, .2))),
-                      child: const Icon(Icons.pause_rounded, color: Color(0xFFF5F3EF), size: 22),
-                    ),
+                    // Design: 48 px, rgba(10,33,40,.74), 1 px .2, inset 0 1.5px 0 .16, two bars (5 × 16, r1.5) in an 18 px icon.
+                    child: const CustomPaint(size: Size(48, 48), painter: _PauseKnapp()),
                   ),
                 ),
               ],
@@ -1527,20 +1621,6 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                     ]),
                   ),
                 ),
-            ),
-          ),
-        ),
-        // One label at a time on the water: «Nære på», a gate with its points, «Ny rekord».
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 120,
-          child: IgnorePointer(
-            child: ValueListenableBuilder<String?>(
-              valueListenable: _flash,
-              builder: (_, t, __) => t == null
-                  ? const SizedBox.shrink()
-                  : Center(child: Text(t, key: const Key('lopet-flash'), style: BergenTokens.display(22, weight: FontWeight.w800, color: const Color(0xFFF7D57E)))),
             ),
           ),
         ),
@@ -1866,7 +1946,7 @@ class _Stat extends StatelessWidget {
 
 /// The redningsvest meter (spec §4.4): one field per crate or near miss, a life ring when full.
 class _Maaler extends StatelessWidget {
-  const _Maaler({required this.loop});
+  const _Maaler({super.key, required this.loop});
 
   final FjordLoop loop;
 
@@ -1881,6 +1961,8 @@ class _Maaler extends StatelessWidget {
             key: const Key('lopet-maaler'),
             padding: const EdgeInsets.fromLTRB(9, 5, 7, 5),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), color: const Color.fromRGBO(10, 33, 40, .76), border: Border.all(color: const Color.fromRGBO(255, 255, 255, .18))),
+            // Design: inset 0 1.5px 0 rgba(255,255,255,.1).
+            foregroundDecoration: const _InsetTopp(.1),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2207,4 +2289,56 @@ class _LopetHarnessApi extends LopetApi {
 
   @override
   Future<void> sound(bool on) async {}
+}
+
+/// Gamification plan Step 4: the design's pause key (48 px glass circle, 1 px border .2, an inset top highlight .16 and
+/// two bars 5 × 16 r1.5 at x 5 and 14 of a 24 px box drawn 18 px).
+class _PauseKnapp extends CustomPainter {
+  const _PauseKnapp();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide / 2;
+    canvas.drawCircle(c, r, Paint()..color = const Color.fromRGBO(10, 33, 40, .74));
+    final sirkel = Path()..addOval(Rect.fromCircle(center: c, radius: r));
+    canvas.drawPath(Path.combine(PathOperation.difference, sirkel, sirkel.shift(const Offset(0, 1.5))), Paint()..color = const Color.fromRGBO(255, 255, 255, .16));
+    canvas.drawCircle(c, r - .5, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = const Color.fromRGBO(255, 255, 255, .2));
+    const k = 18 / 24;
+    final o = c - const Offset(9, 9);
+    final p = Paint()..color = const Color(0xFFF5F3EF);
+    for (final x in const [5.0, 14.0]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(o.dx + x * k, o.dy + 4 * k, 5 * k, 16 * k), const Radius.circular(1.5 * k)), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PauseKnapp old) => false;
+}
+
+/// An inset top highlight (CSS `inset 0 1.5px 0 rgba(255,255,255,a)`) for a pill.
+class _InsetTopp extends Decoration {
+  const _InsetTopp(this.a);
+
+  final double a;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _InsetToppMaler(a);
+}
+
+class _InsetToppMaler extends BoxPainter {
+  _InsetToppMaler(this.a);
+
+  final double a;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null) return;
+    final rr = RRect.fromRectAndRadius(offset & size, Radius.circular(size.height / 2));
+    final p = Path()..addRRect(rr);
+    canvas.drawPath(Path.combine(PathOperation.difference, p, p.shift(const Offset(0, 1.5))), Paint()..color = Color.fromRGBO(255, 255, 255, a));
+  }
 }

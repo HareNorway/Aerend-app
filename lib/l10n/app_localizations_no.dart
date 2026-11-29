@@ -8924,6 +8924,17 @@ class AppLocalizationsNo extends AppLocalizations {
   String get lop_ytelse_av => 'Ytelsesmåler av';
 
   @override
+  String get lop_pop_sett_seil => 'Sett seil!';
+
+  @override
+  String lop_forbi(Object p0) {
+    return 'Forbi $p0!';
+  }
+
+  @override
+  String get lop_pluss_kasse => '+1 kasse';
+
+  @override
   String lop_kai_uke(Object p0) {
     return 'Uke $p0 · samme løp for alle til søndag';
   }

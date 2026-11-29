@@ -15770,6 +15770,24 @@ abstract class AppLocalizations {
   /// **'Performance meter off'**
   String get lop_ytelse_av;
 
+  /// No description provided for @lop_pop_sett_seil.
+  ///
+  /// In en, this message translates to:
+  /// **'Set sail!'**
+  String get lop_pop_sett_seil;
+
+  /// No description provided for @lop_forbi.
+  ///
+  /// In en, this message translates to:
+  /// **'Past {p0}!'**
+  String lop_forbi(Object p0);
+
+  /// No description provided for @lop_pluss_kasse.
+  ///
+  /// In en, this message translates to:
+  /// **'+1 crate'**
+  String get lop_pluss_kasse;
+
   /// No description provided for @lop_kai_uke.
   ///
   /// In en, this message translates to:

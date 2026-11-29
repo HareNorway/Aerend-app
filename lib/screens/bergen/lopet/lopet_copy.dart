@@ -64,6 +64,10 @@ abstract final class LopetCopy {
   // Fjordløpet v1.3 plan Step 6 (spec §4.6, §5.4–5.7, §12.1, §15).
   static String get naerePaa => languages.lop_naere_paa;
   static String get nyRekordKort => languages.lop_ny_rekord_kort;
+  // Gamification plan Step 4: the design's texts in a run (game page `pop` / `flyt`).
+  static String get popSettSeil => languages.lop_pop_sett_seil;
+  static String forbi(String navn) => languages.lop_forbi(navn);
+  static String get plussKasse => languages.lop_pluss_kasse;
   static String portPoeng(String port, int p) => p > 0 ? '$port · +$p ${languages.lop_port_poeng}' : port;
   static String hindring(String? t) => switch (t) {
         'boye' => languages.lop_hindring,

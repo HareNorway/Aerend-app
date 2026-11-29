@@ -8933,6 +8933,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lop_ytelse_av => 'Performance meter off';
 
   @override
+  String get lop_pop_sett_seil => 'Set sail!';
+
+  @override
+  String lop_forbi(Object p0) {
+    return 'Past $p0!';
+  }
+
+  @override
+  String get lop_pluss_kasse => '+1 crate';
+
+  @override
   String lop_kai_uke(Object p0) {
     return 'Week $p0 · the same course for everyone until Sunday';
   }
