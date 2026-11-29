@@ -39,9 +39,10 @@ extension LopetNivaaX on LopetNivaa {
 /// `game.quality_low_models`, and Lav for the session when the water shader fails to load. A forced level (the
 /// shooter, a test) never moves and is never stored. The simulation never reads this (T31).
 class LopetQuality {
-  LopetQuality({LopetNivaa? stored, this.policyMax = LopetNivaa.high, this.lowModel = false, this.tvungen, Map<String, int>? feil, this.lagre = true})
+  LopetQuality({LopetNivaa? stored, this.policyMax = LopetNivaa.high, this.lowModel = false, this.tvungen, Map<String, int>? feil, this.lagre = true, bool opp = false})
       : _stored = stored ?? LopetNivaa.high,
-        _feil = {...?feil};
+        _feil = {...?feil},
+        _opp = opp;
 
   /// From `/game/state`'s `quality` {max, low_model} and what the phone kept.
   factory LopetQuality.fromState(Map<String, dynamic> q, {LopetNivaa? stored}) => LopetQuality(
@@ -49,10 +50,15 @@ class LopetQuality {
         policyMax: LopetNivaaX.parse(q['max'], LopetNivaa.high),
         lowModel: q['low_model'] == true,
         feil: loadFeil(),
+        opp: loadOpp(),
       );
 
   static const prefKey = 'lopetNivaa';
   static const feilKey = 'lopetNivaaFeil';
+
+  /// «Raise at the next run» is kept too: a player often sails one run per order, so the next run is usually in a new
+  /// game screen (review 2026-11-29).
+  static const oppKey = 'lopetNivaaOpp';
 
   // The design's limits (`qMaal`).
   static const double vinduMs = 500, hoppOverMs = 2000, tregMs = 18, jevnMs = 17.2, jevnVerstMs = 20;
@@ -70,7 +76,7 @@ class LopetQuality {
   LopetNivaa _stored;
   final Map<String, int> _feil;
   bool _shaderFailed = false;
-  bool _opp = false;
+  bool _opp;
 
   // The window being measured (the design's `_qm`).
   double _s = 0, _mx = 0, _t0 = -1;
@@ -135,7 +141,10 @@ class LopetQuality {
       return true;
     }
     if (_ok >= jevneVinduer && l != LopetNivaa.high) {
-      _opp = true;
+      if (!_opp) {
+        _opp = true;
+        _save();
+      }
       _ok = 0;
     }
     return false;
@@ -150,11 +159,13 @@ class LopetQuality {
         final opp = LopetNivaa.values[l.index + 1];
         if (feil(opp) < maksFeil) {
           _stored = opp;
-          _save();
         }
       }
     }
-    _opp = false;
+    if (_opp) {
+      _opp = false;
+      _save();
+    }
     _s = 0;
     _n = 0;
     _mx = 0;
@@ -169,6 +180,14 @@ class LopetQuality {
       return v.isEmpty ? LopetNivaa.high : LopetNivaaX.parse(v);
     } catch (_) {
       return LopetNivaa.high;
+    }
+  }
+
+  static bool loadOpp() {
+    try {
+      return prefGetBool(oppKey);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -187,6 +206,7 @@ class LopetQuality {
     try {
       prefSetString(prefKey, _stored.key);
       prefSetString(feilKey, jsonEncode(_feil));
+      prefSetBool(oppKey, _opp);
     } catch (_) {}
   }
 }

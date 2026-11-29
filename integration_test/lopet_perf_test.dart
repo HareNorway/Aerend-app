@@ -195,6 +195,14 @@ void main() {
       r.add(raster[i]);
       if (i > v0) intervals.add((vsync[i] - vsync[i - 1]) / 1000.0);
     }
+    // Every long frame from «Sett seil» on, warm-up included (H4: compile/upload at the start?), with its time in the run.
+    final lange = <Map<String, double>>[];
+    for (var i = v0 + 1; i < vsync.length && lange.length < 60; i++) {
+      final el = (vsync[i] - vsync[i - 1]) / 1000.0;
+      if (el > 33 || build[i] > 16 || raster[i] > 16) {
+        lange.add({'t_ms': _r((vsync[i] - t0) / 1000.0), 'interval': _r(el), 'build': _r(build[i]), 'raster': _r(raster[i])});
+      }
+    }
     final iv = [...intervals]..sort();
     final hist = List<int>.filled(51, 0); // 1 ms bins: [0,1) … [49,50), and ≥ 50 ms in the last
     for (final x in intervals) {
@@ -220,6 +228,7 @@ void main() {
       'build_ms': _stats(b),
       'raster_ms': _stats(r),
       'interval_hist_1ms': hist,
+      'long_frames': lange,
       'refresh_hz_guess': median > 0 ? _r(1000 / median) : null,
       'median_interval_ms': _r(median),
       'display_refresh_hz_reported': _r(display.refreshRate),

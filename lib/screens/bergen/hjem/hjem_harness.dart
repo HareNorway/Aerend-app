@@ -326,6 +326,15 @@ abstract final class HjemHarness {
   /// the clock); runs are neither kept nor sent. Opened with `rute: "/bergen/lopet"`.
   static Map<String, dynamic>? lopet;
 
+  /// The shooter waits for this: `Documents/lopet_holdt.txt` with the tick once the run is held at `tikk`.
+  static Future<void> lopetHoldt(int tick) async {
+    if (kReleaseMode) return;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      await File('${dir.path}/lopet_holdt.txt').writeAsString('$tick');
+    } catch (_) {}
+  }
+
   /// Ægil (Step 11), opened from Hjem: `aegil` is the view (`start`,
   /// `chat`, `minne`, `nivaa`, `tillatelse`, `ob1`–`ob5`, `obSum`); `aegSi`
   /// sends these lines to `agent/chat` in turn; `aegTekst` types into the

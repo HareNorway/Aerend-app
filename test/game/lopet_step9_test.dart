@@ -317,7 +317,10 @@ void main() {
           t += const Duration(microseconds: 16667);
           loop.frame(t);
           final rec = ui.PictureRecorder();
-          p.paint(Canvas(rec), const Size(390, 700));
+          // A tenth of the screen: flutter_tester rasterizes the water shader on the CPU (Skia raster pipeline) for every
+          // toImageSync, about 0.3 s at 390 × 700, so 600 full-size frames took 3+ minutes and looked like a hang.
+          // The image lifecycle under test is the same at any size.
+          p.paint(Canvas(rec), const Size(39, 70));
           rec.endRecording().dispose();
         }
         expect(LopetAtlas9.live, 1);

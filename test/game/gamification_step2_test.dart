@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aerend_customer/game/fjordlopet/render/lopet_loop.dart';
 import 'package:aerend_customer/game/fjordlopet/render/lopet_quality.dart';
+import 'package:aerend_customer/game/fjordlopet/render/lopet_ytelse.dart';
 import 'package:aerend_customer/game/fjordlopet/sim/engine.dart';
 import 'package:aerend_customer/screens/bergen/lopet/lopet_data.dart';
 import 'package:aerend_customer/screens/bergen/lopet/lopet_screen.dart';
@@ -114,6 +115,29 @@ void main() {
     });
   });
 
+  group('the meter (review 2026-11-29)', () {
+    test('a run that ended inside its first 2 s sends no interval, not 0', () {
+      final y = LopetYtelse()..startRun('high');
+      y.ramme(16.7, 1, 100, telles: false);
+      final j = y.toJson();
+      expect(j.containsKey('interval_avg_ms'), isFalse);
+      expect(j.containsKey('interval_p99_ms'), isFalse);
+      expect(j['level_start'], 'high');
+      y.ramme(16.7, 1, 2200, telles: true);
+      expect(y.toJson()['interval_avg_ms'], 16.7);
+    });
+
+    test('the vsync period is the median of the last gaps (120 Hz → 8.3 ms, one odd gap changes nothing)', () {
+      final y = LopetYtelse();
+      expect(y.vsyncMs, closeTo(16.67, .01), reason: 'before any gap');
+      for (var k = 0; k < 80; k++) {
+        y.vsync(k == 40 ? 30 : 8.33);
+      }
+      expect(y.vsyncMs, closeTo(8.33, .01));
+      expect(y.hz, 120);
+    });
+  });
+
   group('GT4 / GD2: the design\'s quality ladder', () {
     test('slow frames (6 ms over) drop Høy → Middels within 2.5 s after the first 2 s', () {
       final q = LopetQuality();
@@ -177,6 +201,19 @@ void main() {
       expect(_mat(q, 40, 400, [0.0]), isFalse);
       q.runStarted();
       expect([q.level, q.auto, LopetQuality.load()], [LopetNivaa.low, false, LopetNivaa.high]);
+    });
+
+    test('a raise earned in one game screen is kept for the next (one run per order)', () {
+      final q = LopetQuality(stored: LopetNivaa.medium);
+      final t = [0.0];
+      _mat(q, 16.7, 120, t);
+      _mat(q, 16.7, 600, t);
+      expect(q.oppNeste, isTrue);
+      final q2 = LopetQuality.fromState({'max': 'high'}); // the screen closed and opened again
+      expect([q2.level, q2.oppNeste], [LopetNivaa.medium, true]);
+      q2.runStarted();
+      expect(q2.level, LopetNivaa.high);
+      expect(LopetQuality.fromState({'max': 'high'}).oppNeste, isFalse, reason: 'used once');
     });
 
     test('the policy cap stays on top of the ladder', () {

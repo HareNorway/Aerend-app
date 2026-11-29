@@ -24,8 +24,9 @@ class LopetYtelse {
   int _rAll = 0;
 
   // Vsync gaps (ticker to ticker, painted or not): the display's rate.
-  final Float32List _gap = Float32List(64);
-  int _gn = 0, _gAt = 0;
+  final Float32List _gap = Float32List(64), _gapSort = Float32List(64);
+  int _gn = 0, _gAt = 0, _gNy = 0;
+  double _vsyncMs = 1000 / 60;
 
   /// Draw calls and sprites in the last frame (the design's `_dc`, `_sN`).
   int drawCalls = 0, sprites = 0;
@@ -50,6 +51,16 @@ class LopetYtelse {
     _gap[_gAt] = gapMs;
     _gAt = (_gAt + 1) % _gap.length;
     if (_gn < _gap.length) _gn++;
+    // The median again every 8 gaps (and while the ring fills), into a buffer kept for it: nothing is allocated per
+    // frame (review 2026-11-29).
+    if (++_gNy >= 8 || _gn < _gap.length) {
+      _gNy = 0;
+      for (var k = 0; k < _gn; k++) {
+        _gapSort[k] = _gap[k];
+      }
+      final c = Float32List.sublistView(_gapSort, 0, _gn)..sort();
+      _vsyncMs = c[_gn ~/ 2];
+    }
   }
 
   /// One drawn frame: [elMs] since the last drawn frame, [skriptMs] of UI-thread work, at [nowMs]; [telles] when the
@@ -71,11 +82,7 @@ class LopetYtelse {
   }
 
   /// The display's vsync period now (ms): the median of the last gaps; 16.67 until there are some.
-  double get vsyncMs {
-    if (_gn == 0) return 1000 / 60;
-    final c = Float32List.fromList(_gap.sublist(0, _gn))..sort();
-    return c[_gn ~/ 2];
-  }
+  double get vsyncMs => _vsyncMs;
 
   int get hz => (1000 / vsyncMs).round();
 
@@ -88,9 +95,11 @@ class LopetYtelse {
   }
 
   /// For the run's submission (GD9): the frame interval, the display's rate and the levels.
+  /// A run that ended inside its first 2 s has no measured interval: the two keys are left out, not sent as 0
+  /// (review 2026-11-29: zeros pulled the panel's per-device average down).
   Map<String, Object> toJson() => {
-        'interval_avg_ms': double.parse(runAvgMs.toStringAsFixed(2)),
-        'interval_p99_ms': double.parse(runP99Ms.toStringAsFixed(2)),
+        if (_rAll > 0) 'interval_avg_ms': double.parse(runAvgMs.toStringAsFixed(2)),
+        if (_rAll > 0) 'interval_p99_ms': double.parse(runP99Ms.toStringAsFixed(2)),
         'hz': hz,
         'level_start': levelStart,
         'level_end': levelEnd,
@@ -139,7 +148,9 @@ class LopetYtelse {
     }
   }
 
+  /// Flips the stored switch; with [tvunget] the meter stays on and nothing changes.
   static Future<bool> bytt() async {
+    if (tvunget) return true;
     final ny = !paa;
     try {
       await prefSetBool(prefKey, ny);

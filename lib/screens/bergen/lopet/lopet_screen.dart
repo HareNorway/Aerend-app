@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../game/fjordlopet/haptics/game_haptics.dart';
@@ -545,7 +544,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     // ProMotion) and the heat rule — on a 120 Hz screen every second vsync; a lane input is drawn at once. The rest of
     // the app keeps its rate (CADisableMinimumFrameDurationOnPhone stays on).
     final sm = _sistMalt;
-    if (!LopetAB.a120 && sm != null && !loop.harInput && (elapsed - sm).inMicroseconds / 1000 < _yt.vsyncMs * (_takt(_yt.vsyncMs) - .5)) return;
+    // The interval since the last frame drawn, capped at 100 ms like the design's `el` (review 2026-11-29).
+    final el = sm == null ? 0.0 : math.min(100.0, (elapsed - sm).inMicroseconds / 1000);
+    final frTidlig = !LopetAB.a120 && sm != null && el < _yt.vsyncMs * (_takt(_yt.vsyncMs) - .5);
+    if (frTidlig && !loop.harInput) return;
     _skript
       ..reset()
       ..start();
@@ -564,9 +566,12 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _skript.stop();
     final naa = _naaMs;
     // Gamification plan Step 2 (GD2, design `qMaal`): the level follows the frame interval of the frames drawn.
-    if (sm != null && _q?.maal((elapsed - sm).inMicroseconds / 1000, naa - _runT0Ms, naa) == true) _yt.levelDrops++;
-    if (sm != null) {
-      _yt.ramme((elapsed - sm).inMicroseconds / 1000, _skript.elapsedMicroseconds / 1000 + LopetScene9.sistMalMs, naa, telles: naa - _runT0Ms > 2000);
+    // A frame drawn early for a lane input (120 Hz: 8.3 ms) is left out of the ladder and the meter: the design, at
+    // Safari's 60 Hz, never sees an interval under 16.7 ms, and short ones would hide a slow phone (review 2026-11-29).
+    // The next paced frame is measured from it.
+    if (sm != null && !frTidlig && _q?.maal(el, naa - _runT0Ms, naa) == true) _yt.levelDrops++;
+    if (sm != null && !frTidlig) {
+      _yt.ramme(el, _skript.elapsedMicroseconds / 1000 + LopetScene9.sistMalMs, naa, telles: naa - _runT0Ms > 2000);
     }
     _sistMalt = elapsed;
     if (_ytelsePaa && naa - _ytVist > 250) {
@@ -584,6 +589,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (til != null && !loop.done && loop.sim.tick >= til) {
       _ticker.stop();
       _frysHold();
+      WidgetsBinding.instance.addPostFrameCallback((_) => HjemHarness.lopetHoldt(loop.sim.tick));
       return;
     }
     if (loop.done) {
@@ -1047,7 +1053,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                   _ytelseHold = Timer(const Duration(seconds: 2), () async {
                     final paa = await LopetYtelse.bytt();
                     if (!mounted) return;
-                    HapticFeedback.mediumImpact();
+                    _hap.preview(HaptikkId.u10); // the player's Vibrasjon setting decides (review 2026-11-29)
                     setState(() => _ytelsePaa = paa);
                     if (ctx.mounted) showBergenToast(ctx, LopetCopy.ytelse(paa));
                   });
