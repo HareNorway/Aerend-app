@@ -15065,7 +15065,7 @@ abstract class AppLocalizations {
   /// No description provided for @lop_ukeliste.
   ///
   /// In en, this message translates to:
-  /// **'This week\'s ladder'**
+  /// **'Weekly ladder'**
   String get lop_ukeliste;
 
   /// No description provided for @lop_ukeliste_tom.
@@ -15179,7 +15179,7 @@ abstract class AppLocalizations {
   /// No description provided for @lop_din_beste.
   ///
   /// In en, this message translates to:
-  /// **'Your best this week'**
+  /// **'Your best'**
   String get lop_din_beste;
 
   /// No description provided for @lop_ukens_beste.

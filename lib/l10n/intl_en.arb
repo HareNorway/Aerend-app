@@ -5313,7 +5313,7 @@
   "@ops_kv_ordrebekreftelse": {
     "description": "Payments plan Step 5: Meg > Kvitteringer (payments spec v1.3 §5)"
   },
-  "lop_ukeliste": "This week's ladder",
+  "lop_ukeliste": "Weekly ladder",
   "lop_ukeliste_tom": "The ladder is not available right now",
   "lop_ukeliste_linje": "{p0} sailors this week · best verified distance",
   "@lop_ukeliste_linje": {"placeholders": {"p0": {"type": "Object"}}},
@@ -5341,7 +5341,7 @@
   "lop_hjem_klar": "Ægil is ready to sail",
   "lop_ukens_led": "This week's course",
   "lop_sett_seil": "Set sail",
-  "lop_din_beste": "Your best this week",
+  "lop_din_beste": "Your best",
   "lop_ukens_beste": "Best this week",
   "lop_sjokort": "The chart",
   "lop_take_ukjent": "The rest lies in fog until you have sailed there.",

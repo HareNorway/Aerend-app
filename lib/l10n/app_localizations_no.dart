@@ -8497,7 +8497,7 @@ class AppLocalizationsNo extends AppLocalizations {
   String get ops_kv_ordrebekreftelse => 'Ordrebekreftelse';
 
   @override
-  String get lop_ukeliste => 'Ukens liste';
+  String get lop_ukeliste => 'Ukeliste';
 
   @override
   String get lop_ukeliste_tom => 'Listen er ikke tilgjengelig nå';
@@ -8572,7 +8572,7 @@ class AppLocalizationsNo extends AppLocalizations {
   String get lop_sett_seil => 'Sett seil';
 
   @override
-  String get lop_din_beste => 'Din beste denne uken';
+  String get lop_din_beste => 'Din beste';
 
   @override
   String get lop_ukens_beste => 'Ukens beste';

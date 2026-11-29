@@ -400,27 +400,39 @@ class LopetPyntKnapp extends StatelessWidget {
 // ── the sheets ──────────────────────────────────────────────────────────────
 
 /// The sheets' dark frame: the handle, the title 24/800 with its line, the round close key.
+/// Gamification plan Step 6 (design sheet frame «lopArk»): #1E4F5C → #143B46, a .18 top edge, at most 88 % of the screen
+/// (Pynt 62 %, the boat stays in view), a 40 × 5 handle at .3, the title 21 and its line 12.5 #B9CDD4, and the 44 px close
+/// key; the scrim rgba(8,26,33,.6) (Pynt: none, as the design's clears the top third).
 class LopetArk extends StatelessWidget {
-  const LopetArk({super.key, required this.tittel, required this.linje, required this.children, this.arkKey});
+  const LopetArk({super.key, required this.tittel, this.linje = '', required this.children, this.arkKey, this.maks = .88, this.tittelWidget});
   final String tittel;
   final String linje;
   final List<Widget> children;
   final Key? arkKey;
 
-  static Future<void> vis(BuildContext context, Widget Function(BuildContext) builder) => showModalBottomSheet<void>(
+  /// The sheet's highest share of the screen.
+  final double maks;
+
+  /// A title that does more than show the text (Vilkår's long-press, GD3).
+  final Widget? tittelWidget;
+
+  static TextStyle get tittelStil => BergenTokens.display(21, weight: FontWeight.w800, color: Colors.white, letterSpacingEm: -.02);
+
+  static Future<void> vis(BuildContext context, Widget Function(BuildContext) builder, {bool klar = false}) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    barrierColor: klar ? Colors.transparent : const Color.fromRGBO(8, 26, 33, .6),
     builder: builder,
   );
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * maks),
     decoration: const BoxDecoration(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF235C6A), Color(0xFF173F4A)]),
-      border: Border(top: BorderSide(color: Color.fromRGBO(255, 255, 255, .14))),
+      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1E4F5C), Color(0xFF143B46)]),
+      border: Border(top: BorderSide(color: Color.fromRGBO(255, 255, 255, .18))),
     ),
     child: SafeArea(
       top: false,
@@ -429,14 +441,16 @@ class LopetArk extends StatelessWidget {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
         children: [
-          Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color.fromRGBO(255, 255, 255, .35)))),
+          Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color.fromRGBO(255, 255, 255, .3)))),
           const SizedBox(height: 14),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tittel, style: BergenTokens.display(24, weight: FontWeight.w800, color: Colors.white)),
-                const SizedBox(height: 4),
-                Text(linje, style: BergenTokens.text(13, weight: FontWeight.w600, color: const Color.fromRGBO(255, 255, 255, .72))),
+                tittelWidget ?? Text(tittel, style: tittelStil),
+                if (linje.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(linje, style: BergenTokens.text(12.5, weight: FontWeight.w600, color: const Color(0xFFB9CDD4))),
+                ],
               ]),
             ),
             Semantics(
@@ -482,6 +496,7 @@ class _LopetPyntArkState extends State<LopetPyntArk> {
     final katalog = s.katalog.isNotEmpty ? s.katalog : [for (final c in s.cosmetics) LopetPyntVare(item: c.item, kind: c.kind, name: c.name)];
     return LopetArk(
       arkKey: const Key('lopet-pynt'),
+      maks: .62,
       tittel: LopetCopy.pynt,
       linje: LopetCopy.pyntUnder,
       children: [
@@ -538,12 +553,13 @@ class _PyntFlis extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: aeMyk,
-          constraints: const BoxConstraints(minHeight: 96),
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+          // Design «Pynt» tile: r16, min-h 98, padding 10/6/9, a 1.5 px border (mint when chosen).
+          constraints: const BoxConstraints(minHeight: 98),
+          padding: const EdgeInsets.fromLTRB(6, 10, 6, 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             color: valgt ? const Color.fromRGBO(127, 240, 203, .14) : const Color.fromRGBO(255, 255, 255, .06),
-            border: Border.all(color: valgt ? _mint : const Color.fromRGBO(255, 255, 255, .12), width: valgt ? 2 : 1),
+            border: Border.all(color: valgt ? _mint : const Color.fromRGBO(255, 255, 255, .12), width: 1.5),
           ),
           child: Stack(
             clipBehavior: Clip.none,

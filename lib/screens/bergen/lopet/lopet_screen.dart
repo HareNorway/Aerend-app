@@ -1171,63 +1171,55 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   void _pynt() {
     final s = _s;
     if (s == null) return;
-    LopetArk.vis(context, (ctx) => LopetPyntArk(s: s, onVelg: (valgt) => _api.equip(valgt).then((_) => _hent(stille: true))));
+    LopetArk.vis(context, (ctx) => LopetPyntArk(s: s, onVelg: (valgt) => _api.equip(valgt).then((_) => _hent(stille: true))), klar: true);
   }
 
+  /// Gamification plan Step 6 (design «Fjordløpet · Vilkår»): the sheet frame (handle, title 21, the close key), 7 px dots
+  /// #5CE0B8, the text 14/600 #EAF2F4 at 1.45. The text is edited in the panel (`game.vilkaar`); the sheet grows with it
+  /// and scrolls (T3 GAM-B09).
   void _vilkaar() {
     final s = _s;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF103847),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      // The text is edited in the panel (`game.vilkaar`) and grows with the text size: the sheet takes its height from
-      // the text and scrolls when that is more than the screen (T3 GAM-B09: it overflowed at 9/16 of the screen).
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          key: const Key('lopet-vilkaar'),
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Gamification plan Step 1 (GD3): holding the title for 2 s switches the frame meter on or off.
-              GestureDetector(
-                key: const Key('lopet-vilkaar-tittel'),
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (_) {
-                  _ytelseHold?.cancel();
-                  _ytelseHold = Timer(const Duration(seconds: 2), () async {
-                    final paa = await LopetYtelse.bytt();
-                    if (!mounted) return;
-                    _hap.preview(HaptikkId.u10); // the player's Vibrasjon setting decides (review 2026-11-29)
-                    setState(() => _ytelsePaa = paa);
-                    if (ctx.mounted) showBergenToast(ctx, LopetCopy.ytelse(paa));
-                  });
-                },
-                onTapUp: (_) => _ytelseHold?.cancel(),
-                onTapCancel: () => _ytelseHold?.cancel(),
-                child: Text(LopetCopy.vilkaar, style: BergenTokens.display(20, weight: FontWeight.w800, color: Colors.white)),
-              ),
-              const SizedBox(height: 12),
-              for (final l in (s?.vilkaar ?? const <String>[]))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(padding: EdgeInsets.only(top: 6), child: Icon(Icons.circle, size: 6, color: Color(0xFF7FF0CB))),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(l, style: BergenTokens.text(13, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .86), height: 1.4))),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+    LopetArk.vis(
+      context,
+      (ctx) => LopetArk(
+        arkKey: const Key('lopet-vilkaar'),
+        tittel: LopetCopy.vilkaar,
+        // Gamification plan Step 1 (GD3): holding the title for 2 s switches the frame meter on or off.
+        tittelWidget: GestureDetector(
+          key: const Key('lopet-vilkaar-tittel'),
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) {
+            _ytelseHold?.cancel();
+            _ytelseHold = Timer(const Duration(seconds: 2), () async {
+              final paa = await LopetYtelse.bytt();
+              if (!mounted) return;
+              _hap.preview(HaptikkId.u10); // the player's Vibrasjon setting decides (review 2026-11-29)
+              setState(() => _ytelsePaa = paa);
+              if (ctx.mounted) showBergenToast(ctx, LopetCopy.ytelse(paa));
+            });
+          },
+          onTapUp: (_) => _ytelseHold?.cancel(),
+          onTapCancel: () => _ytelseHold?.cancel(),
+          child: Text(LopetCopy.vilkaar, style: LopetArk.tittelStil),
         ),
+        children: [
+          for (final l in (s?.vilkaar ?? const <String>[]))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(width: 7, height: 7, margin: const EdgeInsets.only(top: 7), decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5CE0B8))),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(l, style: BergenTokens.text(14, weight: FontWeight.w600, color: const Color(0xFFEAF2F4), height: 1.45))),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
+
 
   // ── UI ───────────────────────────────────────────────────────────────────
 
@@ -2295,6 +2287,9 @@ class _Stripe extends StatelessWidget {
           border: Border.all(color: const Color.fromRGBO(255, 255, 255, .16)),
           boxShadow: const [BoxShadow(color: Color.fromRGBO(4, 18, 26, .9), offset: Offset(0, 10), blurRadius: 20, spreadRadius: -14)],
         ),
+        // Gamification plan Step 6: the design's inset highlight. Its backdrop blur is left out on purpose: on Impeller a
+        // BackdropFilter is a render pass every frame over the animated quay (the perf rule of spec T30).
+        foregroundDecoration: const _InsetTopp(.1, radius: 16),
         child: Row(children: [
           Semantics(
             button: true,
@@ -2306,7 +2301,7 @@ class _Stripe extends StatelessWidget {
               child: const SizedBox(width: 34, height: 46, child: Icon(Icons.chevron_left_rounded, size: 24, color: Color(0xFFF5F3EF))),
             ),
           ),
-          Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5CE0B8))),
+          const _PulsPrikk(),
           const SizedBox(width: 9),
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2780,4 +2775,56 @@ class _OransjeKnappState extends State<_OransjeKnapp> {
           ),
         ),
       );
+}
+
+/// The strip's status dot (design `lopPuls`: opacity .45 ↔ 1 in 1.8 s). The alpha is in the dot's colour (no opacity
+/// layer) and it moves at 30 fps (the heat rule's status motion); still with Reduce Motion.
+class _PulsPrikk extends StatefulWidget {
+  const _PulsPrikk();
+
+  @override
+  State<_PulsPrikk> createState() => _PulsPrikkState();
+}
+
+class _PulsPrikkState extends State<_PulsPrikk> {
+  final ValueNotifier<double> _a = ValueNotifier(1);
+  final Stopwatch _sw = Stopwatch()..start();
+  Timer? _t;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rolig = MediaQuery.disableAnimationsOf(context);
+    if (rolig) {
+      _t?.cancel();
+      _t = null;
+      _a.value = 1;
+    } else {
+      _t ??= Timer.periodic(const Duration(milliseconds: 33), (_) {
+        final u = (_sw.elapsedMilliseconds % 1800) / 1800;
+        _a.value = .45 + .55 * (.5 - .5 * math.cos(u * 2 * math.pi));
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: const Size(8, 8), painter: _PrikkMaler(_a)));
+}
+
+class _PrikkMaler extends CustomPainter {
+  _PrikkMaler(this.a) : super(repaint: a);
+  final ValueNotifier<double> a;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawCircle(size.center(Offset.zero), size.width / 2, Paint()..color = Color.fromRGBO(92, 224, 184, a.value));
+
+  @override
+  bool shouldRepaint(_PrikkMaler old) => old.a != a;
 }

@@ -8505,7 +8505,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ops_kv_ordrebekreftelse => 'Order confirmation';
 
   @override
-  String get lop_ukeliste => 'This week\'s ladder';
+  String get lop_ukeliste => 'Weekly ladder';
 
   @override
   String get lop_ukeliste_tom => 'The ladder is not available right now';
@@ -8580,7 +8580,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lop_sett_seil => 'Set sail';
 
   @override
-  String get lop_din_beste => 'Your best this week';
+  String get lop_din_beste => 'Your best';
 
   @override
   String get lop_ukens_beste => 'Best this week';

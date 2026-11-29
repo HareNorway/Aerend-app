@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../networking/api_base_helper.dart';
@@ -116,26 +118,29 @@ class _Ark extends StatelessWidget {
         ],
         for (final r in top) _Rad(r: r),
         if (medEgen) ...[
+          const _Stiplet(),
+          // Design «Rivalen»: neutral rgba(245,243,239,.08) / .28, the place column 34, the line #D5E3E7.
           if (rival != null && ((rival['place'] as num?)?.toInt() ?? 0) > 10)
             Container(
               key: const Key('lopet-ukeliste-rival'),
-              margin: const EdgeInsets.only(top: 4, bottom: 8),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color.fromRGBO(255, 156, 122, .1), border: Border.all(color: const Color.fromRGBO(255, 156, 122, .5))),
+              margin: const EdgeInsets.only(bottom: 6),
+              constraints: const BoxConstraints(minHeight: 46),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color.fromRGBO(245, 243, 239, .08), border: Border.all(color: const Color.fromRGBO(245, 243, 239, .28))),
               child: Row(children: [
-                SizedBox(width: 40, child: Text('${rival['place']}.', style: BergenTokens.text(15, weight: FontWeight.w800, color: Colors.white))),
+                SizedBox(width: 34, child: Text('${rival['place']}.', style: BergenTokens.text(14, weight: FontWeight.w800, color: const Color(0xFFF5F3EF)))),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${rival['name'] ?? ''}', style: BergenTokens.text(14, weight: FontWeight.w800, color: Colors.white)),
-                    Text(LopetCopy.listeRival(((rival['distance_m'] as num?)?.toInt() ?? 0) - ((own['best_m'] as num?)?.toInt() ?? 0)), style: BergenTokens.text(12, weight: FontWeight.w700, color: const Color(0xFFFF9C7A))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('${rival['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.text(14, weight: FontWeight.w800, color: Colors.white)),
+                    Text(LopetCopy.listeRival(((rival['distance_m'] as num?)?.toInt() ?? 0) - ((own['best_m'] as num?)?.toInt() ?? 0)), style: BergenTokens.text(11, weight: FontWeight.w600, color: const Color(0xFFD5E3E7))),
                   ]),
                 ),
-                Text('${LopetCopy.tallTekst((rival['distance_m'] as num?)?.toInt() ?? 0)} m', style: BergenTokens.display(15, weight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(width: 10),
+                Text('${LopetCopy.tallTekst((rival['distance_m'] as num?)?.toInt() ?? 0)} m', style: BergenTokens.display(14, weight: FontWeight.w800, color: Colors.white)),
               ]),
-            )
-          else
-            const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Center(child: Text('···', style: TextStyle(color: Colors.white38)))),
-          _Rad(r: own),
+            ),
+          _Rad(r: own, plassBredde: 34),
         ],
         if (top.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(LopetCopy.ukelisteIngen, style: BergenTokens.text(13, weight: FontWeight.w600, color: Colors.white60))),
       ],
@@ -224,36 +229,71 @@ class LopetMerkeRing extends StatelessWidget {
   }
 }
 
+/// Gamification plan Step 6 (design «Ukeliste» rows): min-h 46, r14, padding 0/12, white .06; the own row mint
+/// (rgba(92,224,184,.18) / rgba(127,240,203,.55), the place and metres #7FF0CB, its line #D4FBEB).
 class _Rad extends StatelessWidget {
-  const _Rad({required this.r});
+  const _Rad({required this.r, this.plassBredde = 28});
   final Map r;
+  final double plassBredde;
 
   @override
   Widget build(BuildContext context) {
     final meg = r['me'] == true;
+    const mint = Color(0xFF7FF0CB);
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      margin: const EdgeInsets.only(bottom: 6),
+      constraints: const BoxConstraints(minHeight: 46),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: meg ? const Color.fromRGBO(242, 109, 61, .2) : Colors.white.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: meg ? const Color.fromRGBO(242, 109, 61, .6) : Colors.white.withValues(alpha: .08)),
+        color: meg ? const Color.fromRGBO(92, 224, 184, .18) : Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(14),
+        border: meg ? Border.all(color: const Color.fromRGBO(127, 240, 203, .55)) : null,
       ),
       child: Row(
         children: [
-          SizedBox(width: 40, child: Text('${r['place']}.', style: BergenTokens.text(15, weight: FontWeight.w800, color: Colors.white.withValues(alpha: .8)))),
+          SizedBox(width: plassBredde, child: Text('${r['place']}.', style: BergenTokens.text(14, weight: FontWeight.w800, color: meg ? mint : const Color(0xFFB9CDD4)).copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text('${r['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.text(14.5, weight: FontWeight.w800, color: Colors.white)),
-                Text('${r['losgrad'] ?? ''}', style: BergenTokens.text(12, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .65))),
+                Text('${r['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.text(14, weight: FontWeight.w800, color: Colors.white)),
+                Text('${r['losgrad'] ?? ''}', style: BergenTokens.text(11, weight: FontWeight.w600, color: meg ? const Color(0xFFD4FBEB) : const Color(0xFFB9CDD4))),
               ],
             ),
           ),
-          Text('${LopetCopy.tallTekst((r['best_m'] as num?)?.toInt() ?? 0)} m', style: BergenTokens.display(15.5, weight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(width: 10),
+          Text('${LopetCopy.tallTekst((r['best_m'] as num?)?.toInt() ?? 0)} m',
+              style: BergenTokens.display(14, weight: FontWeight.w800, color: meg ? mint : Colors.white).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
         ],
       ),
     );
   }
+}
+
+/// The design's dashed divider over the own place outside the top ten (1 px rgba(255,255,255,.2)).
+class _Stiplet extends StatelessWidget {
+  const _Stiplet();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 10),
+        child: CustomPaint(size: const Size(double.infinity, 1), painter: _StipletMaler()),
+      );
+}
+
+class _StipletMaler extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color.fromRGBO(255, 255, 255, .2)
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 6) {
+      canvas.drawLine(Offset(x, .5), Offset(math.min(size.width, x + 3), .5), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StipletMaler old) => false;
 }
