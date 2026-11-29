@@ -546,6 +546,16 @@ abstract final class BergenPerf {
   /// heat or idle, for measuring it.
   static bool taktTvang = false;
 
+  /// Gamification plan Step 2 (GD1, design `tomgangStart`): Fjordløpet's quay is shown — the design draws its idle
+  /// quay at 30 fps, so Home's scene behind it and the strip follow the 30 fps takt while it is up (a tap still
+  /// draws at once). Set by the game screen only.
+  static bool kaiTakt = false;
+  static void settKai(bool paa) {
+    if (kaiTakt == paa) return;
+    kaiTakt = paa;
+    _takt();
+  }
+
   /// Puts [PerfTakt] on while hot (level 1 and up) or idle; off under the
   /// frozen test clock.
   static void _takt() {
@@ -553,7 +563,9 @@ abstract final class BergenPerf {
         ? null
         : taktTvang
             ? 'tvang'
-            : varme.value >= 1
+            : kaiTakt
+                ? 'kai'
+                : varme.value >= 1
                 ? 'varme'
                 : ledig.value
                     ? 'ledig'

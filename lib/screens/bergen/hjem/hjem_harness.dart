@@ -319,6 +319,13 @@ abstract final class HjemHarness {
   /// (a bait key).
   static String? fiskeFase, fiskeAgn;
 
+  /// Gamification plan Step 0 (`ui-tools/game/lopet_ref.py`): Fjordløpet from a fixed state, for the shooter.
+  /// `{"state": <a /game/state body>, "skjerm": start|spill|pause|nedtelling|slutt|vilkaar|pynt|liste|kart,
+  /// "tikk": n, "teller": 3|2|1, "nivaa": high|medium|low, "modus": dag|kveld|regn, "seed": n,
+  /// "autopilot": [[tick, dir], …]}` — the run is stepped one tick per frame and stops at `tikk` (nothing depends on
+  /// the clock); runs are neither kept nor sent. Opened with `rute: "/bergen/lopet"`.
+  static Map<String, dynamic>? lopet;
+
   /// Ægil (Step 11), opened from Hjem: `aegil` is the view (`start`,
   /// `chat`, `minne`, `nivaa`, `tillatelse`, `ob1`–`ob5`, `obSum`); `aegSi`
   /// sends these lines to `agent/chat` in turn; `aegTekst` types into the
@@ -595,6 +602,7 @@ abstract final class HjemHarness {
         feedFikseBilder = const [];
         FeedTilbud.klokke = DateTime.now;
         fiskeFase = fiskeAgn = null;
+        lopet = null;
         aegil = aegTekst = guide = null;
         rute = ruteArg = null;
         favProdukter = null;
@@ -841,6 +849,7 @@ abstract final class HjemHarness {
       autoHentet = (m['autoHentet'] as List?)?.cast<int>();
       autoAct = m['autoAct'] as String?;
       fiskeFase = m['fiskeFase'] as String?;
+      lopet = m['lopet'] is Map ? Map<String, dynamic>.from(m['lopet'] as Map) : null;
       fiskeAgn = m['fiskeAgn'] as String?;
       aegil = m['aegil'] as String?;
       rute = m['rute'] as String?;

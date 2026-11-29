@@ -5466,6 +5466,8 @@
   "lop_kval_high": "High",
   "lop_kval_medium": "Medium",
   "lop_kval_low": "Low",
+  "lop_ytelse_paa": "Performance meter on",
+  "lop_ytelse_av": "Performance meter off",
   "lop_kai_uke": "Week {p0} · the same course for everyone until Sunday",
   "@lop_kai_uke": {"placeholders": {"p0": {"type": "Object"}}},
   "lop_kai_grad_neste": "{p0} m to {p1}",

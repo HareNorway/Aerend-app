@@ -132,14 +132,17 @@ void main() {
   });
 
   group('quality levels (spec §12.5)', () {
-    test('a new install starts at Medium; the level is kept on the device', () async {
-      expect(LopetQuality.load(), LopetNivaa.medium);
-      final q = LopetQuality(framesFor2s: 4);
-      expect(q.level, LopetNivaa.medium);
-      expect(q.afterRun(10, frames: 10), isTrue, reason: 'a whole run with a p99 under 14 ms raises one step');
-      expect(q.level, LopetNivaa.high);
+    test('Gamification GD2: a new install starts at Høy; a drop is kept on the device', () async {
       expect(LopetQuality.load(), LopetNivaa.high);
-      expect(q.afterRun(10, frames: 10), isFalse, reason: 'High is the top');
+      final q = LopetQuality();
+      expect(q.level, LopetNivaa.high);
+      var t = 0.0;
+      while (!q.maal(25, t, t)) {
+        t += 25;
+      }
+      expect(q.level, LopetNivaa.medium);
+      expect(LopetQuality.load(), LopetNivaa.medium);
+      expect(LopetQuality.loadFeil(), {'high': 1});
     });
 
     test('T32: game.quality_max = low, a model pinned to Low, or a shader that fails — Low, nothing else changes', () {
@@ -148,44 +151,30 @@ void main() {
       expect(LopetQuality.fromState({'max': 'high', 'low_model': true}, stored: LopetNivaa.high).level, LopetNivaa.low);
       final q = LopetQuality.fromState({'max': 'high'}, stored: LopetNivaa.high);
       q.markShaderFailed();
-      expect([q.level, q.afterRun(5, frames: 999), q.level], [LopetNivaa.low, false, LopetNivaa.low]);
+      q.runStarted();
+      expect([q.level, q.maal(5, 9e9, 9e9), q.level], [LopetNivaa.low, false, LopetNivaa.low]);
       expect([LopetNivaa.high.particles, LopetNivaa.medium.particles, LopetNivaa.low.particles], [256, 128, 48]);
       expect([LopetNivaa.high.waterScale, LopetNivaa.medium.waterScale], [.75, .5]);
       expect([LopetNivaa.high.reflectAll, LopetNivaa.medium.reflectAll, LopetNivaa.medium.reflectBoat, LopetNivaa.low.reflectBoat], [true, false, true, false]);
     });
 
-    test('T33: an average over 18 ms for 2 s drops one step at once and it stays there for the session', () {
-      final q = LopetQuality(stored: LopetNivaa.high, framesFor2s: 120);
-      for (var i = 0; i < 119; i++) {
-        expect(q.frame(25), isFalse, reason: 'not before 2 s of frames');
-      }
-      expect(q.frame(25), isTrue);
-      expect([q.level, q.lockedDown], [LopetNivaa.medium, true]);
-      for (var i = 0; i < 400; i++) {
-        q.frame(40);
-      }
-      expect(q.level, LopetNivaa.medium, reason: 'one step, then kept');
-      expect(q.afterRun(5, frames: 999), isFalse, reason: 'no step up after a drop in the session');
-      expect(LopetQuality.load(), LopetNivaa.medium, reason: 'kept on the device');
-    });
-
     test('T33: the drop does not move the boat — the core never reads the level', () {
       final a = FjordLoop(FjordSim(_course(), 'none'));
       final b = FjordLoop(FjordSim(_course(), 'none'));
-      final q = LopetQuality(stored: LopetNivaa.high, framesFor2s: 10);
+      final q = LopetQuality(stored: LopetNivaa.high, lagre: false);
       var t = Duration.zero;
       for (var f = 0; f < 240; f++) {
         t += const Duration(microseconds: 16667);
         a.frame(t);
         b.frame(t);
-        q.frame(f > 100 ? 30 : 8);
+        q.maal(f > 100 ? 30 : 8, f * 30.0, f * 30.0);
         if (f == 60) {
           a.input(1);
           b.input(1);
         }
         expect(a.sim.u, b.sim.u);
       }
-      expect(q.level, LopetNivaa.medium);
+      expect(q.level, isNot(LopetNivaa.high), reason: 'the level dropped (the design keeps dropping while frames stay slow)');
     });
   });
 

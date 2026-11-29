@@ -182,6 +182,8 @@ abstract final class LopetCopy {
   static String pyntTa(String merke) => languages.lop_pynt_ta(merke);
 
   /// Design 21 Nov plan Step 9: the quality levels as the design names them (the API keeps high / medium / low).
+  /// Gamification plan Step 1 (GD3): the toast of the hidden meter switch on Vilkår.
+  static String ytelse(bool paa) => paa ? languages.lop_ytelse_paa : languages.lop_ytelse_av;
   static String kvalitet(String key) => switch (key) { 'high' => languages.lop_kval_high, 'medium' => languages.lop_kval_medium, _ => languages.lop_kval_low };
 
   // Design 21 Nov plan Step 8: the pause by cause, the end card.

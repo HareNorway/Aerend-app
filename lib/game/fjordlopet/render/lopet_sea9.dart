@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import 'lopet_look.dart';
+import 'lopet_ytelse.dart';
 
 /// Design (9) 1:1 plan D2: the design's water (`shaders/lopet_sjo9.frag`, a port of `FS`) and its foam map.
 ///
@@ -36,6 +37,12 @@ class LopetSea9 {
     }
   }
   static int liveImages = 0;
+
+  /// The water's pixels per logical point (the meter's «px per punkt»): 1 as built (the offscreen image is
+  /// [vs] × the logical size); A/B: the design's min(2, DPR), or the device's DPR.
+  static double pxPerPt = 1;
+  static double dpr = 1;
+  static double get _r => LopetAB.dpr3 ? dpr : LopetAB.dpr2 ? math.min(2.0, dpr) : 1;
 
   static Future<ui.FragmentProgram?> load() async {
     if (_program != null || _failed) return _program;
@@ -310,7 +317,8 @@ class LopetSea9 {
     double sy = 0,
   }) {
     final w = size.width, h = size.height;
-    final iw = math.max(1, (w * vs).round()), ih = math.max(1, (h * vs).round());
+    final r = pxPerPt = _r;
+    final iw = math.max(1, (w * vs * r).round()), ih = math.max(1, (h * vs * r).round());
     final s = _shader;
     var i = 0;
     void f(double v) => s.setFloat(i++, v);
@@ -380,6 +388,14 @@ class LopetSea9 {
     final foam = _foam ?? (_blank ??= _blankImage());
     s.setImageSampler(0, foam);
     _waterPaint.shader = s;
+    if (LopetAB.noWaterOff) {
+      // A/B only (cost, not look): the shader over the field at the canvas's own resolution.
+      canvas.save();
+      canvas.scale(w / iw, h / ih);
+      canvas.drawRect(Rect.fromLTWH(0, 0, iw.toDouble(), ih.toDouble()), _waterPaint);
+      canvas.restore();
+      return;
+    }
     final rec = ui.PictureRecorder();
     Canvas(rec).drawRect(Rect.fromLTWH(0, 0, iw.toDouble(), ih.toDouble()), _waterPaint);
     final img = rec.endRecording().toImageSync(iw, ih);

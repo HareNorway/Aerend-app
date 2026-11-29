@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -20,10 +21,13 @@ import '../../../game/fjordlopet/render/lopet_loop.dart';
 import '../../../game/fjordlopet/render/lopet_quality.dart';
 import '../../../game/fjordlopet/render/lopet_scene9.dart';
 import '../../../game/fjordlopet/render/lopet_sea9.dart';
+import '../../../game/fjordlopet/render/lopet_ytelse.dart';
 import '../hjem/hjem_hero.dart';
+import '../hjem/hjem_harness.dart' show HjemHarness;
 import '../../common/auth/launch/lf_css.dart' show LfFrame;
 import '../../../game/fjordlopet/sim/engine.dart';
 import '../kit/bergen_kit.dart';
+import '../kit/bergen_perf.dart' show BergenPerf;
 import '../../../services/lopet_utboks.dart';
 import 'lopet_copy.dart';
 import 'lopet_kart9.dart';
@@ -76,7 +80,12 @@ class LopetScreen extends StatefulWidget {
 }
 
 class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final LopetApi _api = widget.api ?? LopetApi();
+  // Gamification plan Step 0 (§4 `lopet_ref.py`): the shooter's fixed state (debug/profile only).
+  late final Map<String, dynamic>? _h = kReleaseMode || widget.api != null ? null : HjemHarness.lopet;
+  late final LopetApi _api = widget.api ?? (_h?['state'] is Map ? _LopetHarnessApi(Map<String, dynamic>.from(_h!['state'] as Map)) : LopetApi());
+  bool _hGjort = false;
+  int _frysK = 0;
+  int? _frysTil;
   late final Ticker _ticker;
   StreamSubscription<LopetSignal>? _sig;
   Timer? _poll;
@@ -101,7 +110,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   LopetQuality? _q;
   LopetSea9? _water;
   final LopetFx9 _fx = LopetFx9();
-  final LopetMode _mode = LopetLook.now();
+  late final LopetMode _mode = switch (_h?['modus']) { 'dag' => LopetMode.dag, 'kveld' => LopetMode.kveld, 'regn' => LopetMode.regn, _ => LopetLook.now() };
   final ValueNotifier<int> _kaiTikk = ValueNotifier<int>(0);
   Timer? _kaiTimer;
   bool _overgang = false; // the ≤ 0.6 s move from the quay into play
@@ -111,10 +120,20 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   Timer? _vestTimer;
   Timer? _krasjTimer;
   String? _appVersion;
-  int _rammer = 0;
   String? _token;
   int _startetMs = 0;
   static const bool _perfOverlay = bool.fromEnvironment('LOPET_PERF');
+
+  // Gamification plan Step 1 (GD3, GD9, design `ytelseRamme`): the frame meter, shown when switched on (Vilkår,
+  // long-press the title 2 s) or forced by LOPET_PERF; the run's interval summary goes with its `perf`.
+  final LopetYtelse _yt = LopetYtelse();
+  bool _ytelsePaa = LopetYtelse.paa;
+  Duration? _sistVsync, _sistMalt;
+  double _runT0Ms = 0, _ytVist = 0;
+  final Stopwatch _skript = Stopwatch();
+  static final Stopwatch _klokke = Stopwatch()..start();
+  static double get _naaMs => _klokke.elapsedMicroseconds / 1000;
+  Timer? _ytelseHold;
 
   // Fjordløpet v1.3 plan Step 6 (spec §12.1, §4.6): flashes on the water, the near-miss zoom, the end screen's lines.
   final ValueNotifier<String?> _flash = ValueNotifier<String?>(null);
@@ -180,7 +199,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_orderId == 0) {
-      _orderId = widget.orderId ?? int.tryParse(BergenRoutes.argsOf(context)['order_id'] ?? '') ?? 0;
+      final hOrdre = ((_h?['state'] as Map?)?['session'] as Map?)?['order_id'];
+      _orderId = widget.orderId ?? (hOrdre is num ? hOrdre.toInt() : null) ?? int.tryParse(BergenRoutes.argsOf(context)['order_id'] ?? '') ?? 0;
       _fraSporing = widget.fraSporing ?? BergenRoutes.argsOf(context)['fra'] == 'sporing';
       _hent();
       unawaited(LopetUtboks.send()); // runs left over from an offline session
@@ -220,6 +240,12 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _sVn.dispose();
     _vestMelding.dispose();
     _perfTekst.dispose();
+    _ytelseHold?.cancel();
+    BergenPerf.settKai(false);
+    if (_h != null) {
+      FjordLoop.autopilot = null;
+      LopetScene9.klokke = null;
+    }
     _flashTimer?.cancel();
     _zoomTimer?.cancel();
     _flash.dispose();
@@ -277,7 +303,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       LopetPort.status.value = null;
       return;
     }
-    _q ??= LopetQuality.fromState(s.quality);
+    final hNivaa = _h?['nivaa'];
+    // The shooter's level is forced: it never drops and is never stored.
+    _q ??= hNivaa != null ? LopetQuality(tvungen: LopetNivaaX.parse(hNivaa, LopetNivaa.high)) : LopetQuality.fromState(s.quality);
     setState(() {
       _s = s;
       _laster = false;
@@ -308,6 +336,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _atlasLaster = true;
     try {
       final dpr = WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+      LopetSea9.dpr = dpr;
       final program = await LopetSea9.load();
       final lm = <int, String>{};
       for (final l in s.landmarks) {
@@ -339,6 +368,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       }
       LopetSjokortStor.atlas = a;
       setState(() => _atlas = a);
+      _harnessGo();
     } catch (_) {
       // Without an atlas the field draws only the water (the run itself does not depend on it).
     } finally {
@@ -403,6 +433,46 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       };
 
   /// «Sett seil»: the quay moves up and the play view comes in (at most 0.6 s, spec §12.2), then the run starts.
+  /// Gamification plan Step 0: the shooter's screen once the atlas is made — a sheet, or a run stepped one tick per
+  /// frame (the field's clock follows the ticks) to `tikk`, then held there, paused or counting down.
+  void _harnessGo() {
+    final h = _h, s = _s;
+    if (h == null || _hGjort || s == null) return;
+    _hGjort = true;
+    final skjerm = '${h['skjerm'] ?? 'start'}';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (skjerm) {
+        case 'vilkaar':
+          _vilkaar();
+        case 'pynt':
+          _pynt();
+        case 'liste':
+          LopetListe.vis(context, s: s);
+        case 'kart':
+          LopetSjokortStor.vis(context, s, LopetLager.beste(s.week) ?? s.personalBestM ?? 0);
+        case 'spill' || 'pause' || 'nedtelling' || 'slutt':
+          _fx.reseed((h['seed'] as num?)?.toInt() ?? 7);
+          FjordLoop.autopilot = [
+            for (final p in (h['autopilot'] as List?) ?? const [])
+              for (final v in p as List) (v as num).toInt(),
+          ];
+          _frysTil = skjerm == 'slutt' ? null : (h['tikk'] as num?)?.toInt() ?? 0;
+          _frysK = 0;
+          LopetScene9.klokke = () => 1.0e9 + _frysK * 16.667;
+          _settSeil();
+      }
+    });
+  }
+
+  void _frysHold() {
+    final h = _h;
+    if (h == null) return;
+    final skjerm = '${h['skjerm']}';
+    if (skjerm == 'pause' || skjerm == 'nedtelling') _pause('manuell');
+    if (skjerm == 'nedtelling') setState(() => _teller = (h['teller'] as num?)?.toInt() ?? 3);
+  }
+
   void _settSeilMedOvergang() {
     final s = _s;
     if (s == null || s.noNewRun || LopetLager.ledige(s).isEmpty || _overgang) return;
@@ -440,7 +510,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _rivalForbi = false;
     _ukeForbi = false;
     _flash.value = null;
-    loop.onTickEvents = _hap.tickEvents;
+    loop.onTickEvents = LopetAB.noHap ? null : _hap.tickEvents;
     _hap.newRun();
     _styrHint.value = !_styrHintLaert();
     setState(() {
@@ -453,9 +523,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     });
     _perf.start();
     _q?.runStarted();
+    _yt.startRun(_q?.level.key ?? 'low');
+    _runT0Ms = _naaMs;
+    _sistVsync = _sistMalt = null;
     _fx.clear();
     _water?.clearFoam();
-    _rammer = 0;
     loop.resetClock();
     _ticker.start();
     _hap.hold(false);
@@ -465,23 +537,54 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   void _onTick(Duration elapsed) {
     final loop = _loop;
     if (loop == null || _fase != _Fase.spill || _krasjTimer != null) return;
+    if (_h != null && LopetScene9.klokke != null) elapsed = Duration(microseconds: 16667 * _frysK++);
+    final sv = _sistVsync;
+    _sistVsync = elapsed;
+    if (sv != null) _yt.vsync((elapsed - sv).inMicroseconds / 1000);
+    // Gamification plan Step 2 (GD1): the field draws at 60 Hz on every phone, like the design (Safari's rAF is 60 Hz on
+    // ProMotion) and the heat rule — on a 120 Hz screen every second vsync; a lane input is drawn at once. The rest of
+    // the app keeps its rate (CADisableMinimumFrameDurationOnPhone stays on).
+    final sm = _sistMalt;
+    if (!LopetAB.a120 && sm != null && !loop.harInput && (elapsed - sm).inMicroseconds / 1000 < _yt.vsyncMs * (_takt(_yt.vsyncMs) - .5)) return;
+    _skript
+      ..reset()
+      ..start();
+    if (LopetAB.slow6) {
+      final t = Stopwatch()..start();
+      while (t.elapsedMicroseconds < 6000) {}
+    }
     loop.frame(elapsed);
     final ev = loop.takeEvents();
     if (ev != 0) {
       _feedback(ev);
       _fx.queue(ev);
     }
-    // Spec §12.5: one step down at once when the last 2 s average over the limit, then kept for the session.
-    _q?.frame(_perf.recentAvgMs(120));
     _milepaeler(loop);
     _puls(loop);
-    if (_perfOverlay && ++_rammer % 30 == 0) {
-      // Design 21 Nov plan Step 9 (design `ytelseVis`): fps, average, worst, frames over 20 ms, the level by its name
-      // and the water's resolution.
-      final lvl = _q?.level;
-      _perfTekst.value = '${(1000 / (_perf.recentAvgMs(30).clamp(1, 1000))).round()} fps · snitt ${_perf.avgMs.toStringAsFixed(1)} ms · '
-          'verst ${_perf.worstMs.toStringAsFixed(1)} ms · >20 ms ${_perf.over20} · ${LopetCopy.kvalitet(lvl?.key ?? 'low')}'
-          '${lvl == null || lvl.waterScale == 0 ? '' : ' · vann ${(lvl.waterScale * 100).round()} %'}';
+    _skript.stop();
+    final naa = _naaMs;
+    // Gamification plan Step 2 (GD2, design `qMaal`): the level follows the frame interval of the frames drawn.
+    if (sm != null && _q?.maal((elapsed - sm).inMicroseconds / 1000, naa - _runT0Ms, naa) == true) _yt.levelDrops++;
+    if (sm != null) {
+      _yt.ramme((elapsed - sm).inMicroseconds / 1000, _skript.elapsedMicroseconds / 1000 + LopetScene9.sistMalMs, naa, telles: naa - _runT0Ms > 2000);
+    }
+    _sistMalt = elapsed;
+    if (_ytelsePaa && naa - _ytVist > 250) {
+      // Design `ytelseVis`: the last 5 s, four lines, a quarter of a second apart.
+      _ytVist = naa;
+      _yt
+        ..drawCalls = LopetScene9.sistTegnekall
+        ..sprites = LopetScene9.sistFigurer;
+      final lvl = _q?.level ?? LopetNivaa.low;
+      final sz = MediaQuery.sizeOf(context);
+      _perfTekst.value = _yt.tekst(naa,
+          kvalitet: LopetCopy.kvalitet(lvl.key), auto: _q?.auto ?? true, lav: lvl == LopetNivaa.low, vs: lvl == LopetNivaa.low ? .5 : lvl.waterScale, dpr: LopetSea9.pxPerPt, w: sz.width, h: sz.height);
+    }
+    final til = _frysTil;
+    if (til != null && !loop.done && loop.sim.tick >= til) {
+      _ticker.stop();
+      _frysHold();
+      return;
     }
     if (loop.done) {
       // The picture freezes, then the end of the run — within 0.9 s of the collision (spec §4.6, §12.1).
@@ -601,6 +704,15 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         'haptics_level': _hap.virkelig.name,
       };
 
+  /// Gamification plan Step 1 (GD9): the run's frame interval, the display's rate and the levels.
+  Map<String, Object> _ytJson() {
+    _yt.levelEnd = _q?.level.key ?? 'low';
+    return _yt.toJson();
+  }
+
+  /// 60 Hz on every screen (GD1): every n-th vsync, n = 2 at 120 Hz, 1 at 60 and 90 Hz (no judder), 2 at 144 Hz.
+  static int _takt(double vsyncMs) => math.max(1, (16.667 / vsyncMs + .25).floor());
+
   /// Plays U04 now, or after the run.
   void _bank() {
     _bankVenter = false;
@@ -711,6 +823,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         });
         _loop?.resetClock();
         _perf.resume();
+        _sistVsync = _sistMalt = null;
         _ticker.start();
         _hap.hold(false);
         _hap.play(HaptikkId.h14); // control starts again
@@ -762,10 +875,13 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     // the run (DH9) — after a collision it waits for the next touch.
     if (vis && grunn != 'forlatt' && _nyttMerke(s, res) != null) _hap.play(HaptikkId.u07);
     if (_bankVenter && grunn != 'ved_dora' && grunn != 'kollisjon') _bank();
+    // The shooter's runs are neither kept nor sent.
+    if (_h != null) {
+      if (mounted) setState(() {});
+      return;
+    }
     await LopetLager.lagre(token: token, s: s, inputs: loop.inputsJson(), result: res.toJson(), startedMs: _startetMs,
-        perf: {if (_perf.frames > 0) ..._perf.toJson(_q?.level.key ?? 'low'), ..._hapPerf()}, appVersion: _appVersion);
-    // Spec §12.5: one step up after a whole run with a p99 under the limit.
-    if (grunn == 'kollisjon' || grunn == 'ved_dora') _q?.afterRun(_perf.p99Ms, frames: _perf.frames);
+        perf: {if (_perf.frames > 0) ..._perf.toJson(_q?.level.key ?? 'low'), if (_perf.frames > 0) ..._ytJson(), ..._hapPerf()}, appVersion: _appVersion);
     if (mounted) setState(() {});
     // Points plan Step 8: the run goes to the server now if there is a network, else later from the outbox.
     unawaited(LopetUtboks.send());
@@ -922,7 +1038,24 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(LopetCopy.vilkaar, style: BergenTokens.display(20, weight: FontWeight.w800, color: Colors.white)),
+              // Gamification plan Step 1 (GD3): holding the title for 2 s switches the frame meter on or off.
+              GestureDetector(
+                key: const Key('lopet-vilkaar-tittel'),
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) {
+                  _ytelseHold?.cancel();
+                  _ytelseHold = Timer(const Duration(seconds: 2), () async {
+                    final paa = await LopetYtelse.bytt();
+                    if (!mounted) return;
+                    HapticFeedback.mediumImpact();
+                    setState(() => _ytelsePaa = paa);
+                    if (ctx.mounted) showBergenToast(ctx, LopetCopy.ytelse(paa));
+                  });
+                },
+                onTapUp: (_) => _ytelseHold?.cancel(),
+                onTapCancel: () => _ytelseHold?.cancel(),
+                child: Text(LopetCopy.vilkaar, style: BergenTokens.display(20, weight: FontWeight.w800, color: Colors.white)),
+              ),
               const SizedBox(height: 12),
               for (final l in (s?.vilkaar ?? const <String>[]))
                 Padding(
@@ -947,6 +1080,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    // Gamification plan Step 2 (GD1): the quay idles at 30 fps, like the design's `tomgangStart`.
+    final kai = _fase == _Fase.start && TickerMode.of(context);
+    if (kai != BergenPerf.kaiTakt) WidgetsBinding.instance.addPostFrameCallback((_) => BergenPerf.settKai(mounted && _fase == _Fase.start && kai));
     final iLop = _fase == _Fase.spill || _fase == _Fase.pause;
     return PopScope(
       canPop: !iLop,
@@ -1238,6 +1374,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
             ),
           ),
         ),
+        if (!LopetAB.noHud)
         Positioned(
           left: 12,
           top: 42 - 6,
@@ -1344,13 +1481,29 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
             ),
           ),
         ),
-        if (_perfOverlay)
+        if (_ytelsePaa)
           Positioned(
             left: 8,
             bottom: 8,
-            child: ValueListenableBuilder<String>(
-              valueListenable: _perfTekst,
-              builder: (_, t, __) => Text(t, key: const Key('lopet-perf'), style: const TextStyle(color: Colors.white, fontSize: 11, backgroundColor: Color(0xAA000000))),
+            right: 8,
+            child: IgnorePointer(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                // Design «Ytelsesmåler»: rgba(10,33,40,.9), 1 px rgba(255,255,255,.18), radius 10, 7 × 9, 10.5 px 700 #D4FBEB.
+                child: RepaintBoundary(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: const Color.fromRGBO(10, 33, 40, .9), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color.fromRGBO(255, 255, 255, .18))),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: _perfTekst,
+                        builder: (_, t, __) => Text(t.isEmpty ? 'Måler …' : t, key: const Key('lopet-perf'), softWrap: false,
+                            style: BergenTokens.text(10.5, weight: FontWeight.w700, color: const Color(0xFFD4FBEB), height: 1.5).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         if (_fase == _Fase.pause) Positioned.fill(child: _pauseLag()),
@@ -1975,4 +2128,20 @@ class _Bolge extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_Bolge old) => old.v != v;
+}
+
+/// Gamification plan Step 0: the shooter's session (HjemHarness.lopet), answered from the harness file.
+class _LopetHarnessApi extends LopetApi {
+  _LopetHarnessApi(this.json);
+
+  final Map<String, dynamic> json;
+
+  @override
+  Future<LopetState?> state(int orderId) async => LopetState.fromJson(json);
+
+  @override
+  Future<bool> equip(Map<String, String?> equipped) async => true;
+
+  @override
+  Future<void> sound(bool on) async {}
 }

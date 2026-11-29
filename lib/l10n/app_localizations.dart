@@ -15758,6 +15758,18 @@ abstract class AppLocalizations {
   /// **'Low'**
   String get lop_kval_low;
 
+  /// No description provided for @lop_ytelse_paa.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance meter on'**
+  String get lop_ytelse_paa;
+
+  /// No description provided for @lop_ytelse_av.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance meter off'**
+  String get lop_ytelse_av;
+
   /// No description provided for @lop_kai_uke.
   ///
   /// In en, this message translates to:

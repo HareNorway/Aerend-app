@@ -232,6 +232,9 @@ class FjordSim {
 
   bool _changing(int t) => t < chStart + lc;
 
+  /// A lane change is under way at the current tick (the design's `S.mv !== 0`).
+  bool get skifter => _changing(tick);
+
   int speedAt(int t) {
     final s = start + (step * t) ~/ 60;
     return s < max ? s : max;

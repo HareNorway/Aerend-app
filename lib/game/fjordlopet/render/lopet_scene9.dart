@@ -11,6 +11,7 @@ import 'lopet_look.dart';
 import 'lopet_loop.dart';
 import 'lopet_quality.dart';
 import 'lopet_sea9.dart';
+import 'lopet_ytelse.dart';
 
 /// The flags on the water (distances in mm, −1 = none), set when a run starts.
 class LopetFlags9 {
@@ -66,7 +67,10 @@ class LopetFx9 {
   double dod = 0;
   double dodStartMs = 0;
 
-  final math.Random _r = math.Random();
+  math.Random _r = math.Random();
+
+  /// Gamification plan Step 0 (the shooter): the same particles every time.
+  void reseed(int seed) => _r = math.Random(seed);
   double rnd() => _r.nextDouble();
 
   void add(int k, double px, double py, double pvx, double pvy, double pg, double l, double m, double s, int c, double r, double pvr, double psc) {
@@ -275,7 +279,11 @@ mixin LopetSprBatch9 {
     _quad(n, x0, ya, x1, ya, x1, yb, x0, yb, S[o], t0, S[o + 2], t1, r, g, b, a);
   }
 
+  /// Draw calls of the last flush (the meter's «tegnekall»).
+  int flushCalls = 0;
+
   void flushSprites(Canvas canvas) {
+    flushCalls = 0;
     if (_n == 0) return;
     final shader = ImageShader(atlas.image, TileMode.clamp, TileMode.clamp, Matrix4Identity.m, filterQuality: FilterQuality.medium);
     _norm.shader = shader;
@@ -294,6 +302,7 @@ mixin LopetSprBatch9 {
         colors: Int32List.sublistView(_col, s * 6, e * 6),
       );
       canvas.drawVertices(v, BlendMode.modulate, add == 1 ? _plus : _norm);
+      flushCalls++;
       v.dispose();
       s = e;
     }
@@ -357,6 +366,14 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
 
   /// Sprites in the last frame.
   int lastCount = 0;
+
+  /// Gamification plan Step 1 (the meter): the last frame's paint time on the UI thread, its draw calls (offscreen
+  /// passes included) and sprites.
+  static double sistMalMs = 0;
+
+  /// Gamification plan Step 0 (the shooter, debug/profile): the field's clock in ms instead of the wall clock.
+  static double Function()? klokke;
+  static int sistTegnekall = 0, sistFigurer = 0;
 
   double _w = 390, _h = 844, _t = 0, _m = 16.5, _k = 16.5 / 17, _px = .0165, _by = 650, _lw = 101.4, _tkf = 0;
   bool _lys = false, _run = false;
@@ -441,9 +458,11 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final sw = Stopwatch()..start();
+    var kall = 0;
     final w = _w = size.width, h = _h = size.height;
     final sim = loop.sim;
-    final nowMs = DateTime.now().microsecondsSinceEpoch / 1000.0;
+    final nowMs = klokke?.call() ?? DateTime.now().microsecondsSinceEpoch / 1000.0;
     final T = _t = (nowMs / 1000) % 3600;
     final q = quality;
     // Without the shader the field is Low whatever the level says (spec §12.5, T32).
@@ -706,7 +725,8 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
     // ── the water, then everything else in one batch ──
     final s = sea;
     if (s != null && lvl != LopetNivaa.low) {
-      s.updateFoam(dtf, atlas: atlas.image, src: atlas.src, geo: atlas.geo, density: atlas.density, on: true);
+      s.updateFoam(dtf, atlas: atlas.image, src: atlas.src, geo: atlas.geo, density: atlas.density, on: !LopetAB.noFoam);
+      if (!LopetAB.noFoam) kall++;
       final kc = kjol;
       _kj[0] = kc == 'gull' ? 1 : .5;
       _kj[1] = kc == 'gull' ? .83 : .94;
@@ -740,11 +760,15 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
           trail: fx.trail,
           obs: _ob,
           rip: _rpU);
+      kall += LopetAB.noWaterOff ? 1 : 2;
     } else if (s == null || !s.paintLav(canvas, size, t: T, m: m, by: by, vf: vf, zF: d / 1000, fr: fr, baat: 1 - dod, dod: dod, edge: kant * k, trail: fx.trail, obs: _ob)) {
       canvas.drawRect(Offset.zero & size, Paint()..color = Color(_lowDeep[mode] ?? 0xFF19434F));
     }
     lastCount = spriteCount;
     flushSprites(canvas);
+    sistTegnekall = kall + flushCalls;
+    sistFigurer = lastCount;
+    sistMalMs = sw.elapsedMicroseconds / 1000;
   }
 
   static const Map<LopetMode, int> _lowDeep = {LopetMode.dag: 0xFF2F7384, LopetMode.kveld: 0xFF1E4F5C, LopetMode.regn: 0xFF2B5661};

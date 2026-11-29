@@ -63,6 +63,14 @@ class FjordLoop extends ChangeNotifier {
 
   bool get done => sim.done;
 
+  /// A lane input waits for the next tick (the frame after input is drawn at once, GD1).
+  bool get harInput => _pending.isNotEmpty;
+
+  /// Gamification plan Step 0 (§4 autopilot, perf runs and the shooter): lane inputs the loop applies itself, flat
+  /// tick, dir, tick, dir … — each before the tick it names runs. Null in normal play.
+  static List<int>? autopilot;
+  int _apAt = 0;
+
   /// A lane input (−1 left, +1 right), stamped with the next tick the core runs.
   void input(int dir) {
     if (sim.done) return;
@@ -75,8 +83,12 @@ class FjordLoop extends ChangeNotifier {
     _acc = 0;
   }
 
+  /// Frames drawn by every loop since the app started (tests: the 60 Hz pacing, GT2).
+  static int rammerTotalt = 0;
+
   /// One frame at [elapsed] (the Ticker's time). Returns the number of ticks run.
   int frame(Duration elapsed) {
+    rammerTotalt++;
     final last = _last;
     _last = elapsed;
     if (last == null || sim.done) return 0;
@@ -91,6 +103,13 @@ class FjordLoop extends ChangeNotifier {
     for (var i = 0; i < n && !sim.done; i++) {
       _step();
     }
+    // Gamification plan Step 2 (design `loop`): the boat moves in the frame after the finger is read — a lane change
+    // that arrives in a frame with no tick is stepped now (the next frame's time pays it back).
+    if (n == 0 && _pending.isNotEmpty && !sim.skifter && !sim.done) {
+      _step();
+      _acc -= 1 / ticksPerSecond;
+      n = 1;
+    }
     alpha = sim.done ? 1 : (_acc * ticksPerSecond).clamp(0.0, 1.0);
     _publish();
     notifyListeners();
@@ -104,6 +123,16 @@ class FjordLoop extends ChangeNotifier {
   }
 
   void _step() {
+    final ap = autopilot;
+    if (ap != null) {
+      while (_apAt + 1 < ap.length && ap[_apAt] < sim.tick) {
+        _apAt += 2;
+      }
+      while (_apAt + 1 < ap.length && ap[_apAt] == sim.tick) {
+        _pending.add(ap[_apAt + 1]);
+        _apAt += 2;
+      }
+    }
     _dirs.clear();
     for (var i = 0; i < _pending.length; i++) {
       _dirs.add(_pending[i]);

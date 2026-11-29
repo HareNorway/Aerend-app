@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'render/lopet_ytelse.dart' show LopetAB;
 
 /// Fjordløpet v1.3 plan Step 6 (spec v1.3 §7 Sound, §12.1 «heard», plan D9): the game's sounds.
 ///
@@ -38,7 +39,7 @@ class LopetLyd {
   void stille([Duration d = const Duration(seconds: 2)]) => _stilleTil = DateTime.now().add(d);
 
   void spill(String n) {
-    if (!on || DateTime.now().isBefore(_stilleTil)) return;
+    if (!on || LopetAB.noLyd || DateTime.now().isBefore(_stilleTil)) return;
     try {
       _pools[n]?.start(volume: .9);
     } catch (_) {}
