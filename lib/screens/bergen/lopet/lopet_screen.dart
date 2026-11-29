@@ -1648,11 +1648,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // G1 H7: the blurred shadows cost ~4 ms of raster a frame (Impeller redraws a blur every frame). The
-                        // texts change 9–24 times a second, so each is drawn from an image made once per change (_BaktTekst),
-                        // not blurred again on every frame; the gauge, which changes rarely, is baked below.
-                        KeyedSubtree(key: _meterKey, child: _BaktTekst(tekst: '${LopetCopy.tallTekst(m)} m', tekstKey: const Key('lopet-meter'), stil: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()]))),
-                        Padding(padding: const EdgeInsets.only(top: 2), child: _BaktTekst(tekst: neste, stil: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
+                        // G1 H7: the texts' blurred shadows cost raster time every frame on Impeller; caching them as
+                        // images (tried, 4e31799) moved more work to the UI thread than it saved (build p90 4.5 → 7 ms on the
+                        // Vivo, which a CPU at low clocks cannot afford), so they are plain Text. The gauge is baked below.
+                        KeyedSubtree(key: _meterKey, child: Text('${LopetCopy.tallTekst(m)} m', key: const Key('lopet-meter'), style: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()]))),
+                        Padding(padding: const EdgeInsets.only(top: 2), child: Text(neste, style: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
                         const SizedBox(height: 6),
                         BergenBakt(margin: const EdgeInsets.all(12), child: _Maaler(key: _maalerKey, loop: loop)),
                       ],
@@ -2878,81 +2878,4 @@ class _Inn extends StatelessWidget {
       child: child,
     );
   }
-}
-
-/// G1 H7: a text with a blurred shadow, drawn from an image made once per change of the text, its style or the pixel
-/// ratio — Impeller has no raster cache and would blur the shadow again on every frame. The [Text] stays (transparent)
-/// for layout, semantics and tests; the image holds the same glyphs at the device's pixels with a margin for the blur.
-class _BaktTekst extends StatefulWidget {
-  const _BaktTekst({required this.tekst, required this.stil, this.tekstKey});
-
-  final String tekst;
-  final TextStyle stil;
-  final Key? tekstKey;
-
-  @override
-  State<_BaktTekst> createState() => _BaktTekstState();
-}
-
-class _BaktTekstState extends State<_BaktTekst> {
-  ui.Image? _bilde;
-  String? _nokkel;
-  double _marg = 0;
-
-  ui.Image? _lag(double dpr, TextScaler skala) {
-    final st = widget.stil;
-    final key = '${widget.tekst}|${st.hashCode}|$dpr|${skala.scale(100)}';
-    if (key == _nokkel && _bilde != null) return _bilde;
-    // The same text scaler as the Text it stands behind (the player's text size), so the glyphs land where it lays out.
-    final tp = TextPainter(text: TextSpan(text: widget.tekst, style: st), textDirection: TextDirection.ltr, maxLines: 1, textScaler: skala)..layout();
-    var m = 2.0;
-    for (final sh in st.shadows ?? const <Shadow>[]) {
-      m = math.max(m, sh.blurRadius * 2 + math.max(sh.offset.dx.abs(), sh.offset.dy.abs()) + 2);
-    }
-    final w = tp.width + 2 * m, h = tp.height + 2 * m;
-    final rec = ui.PictureRecorder();
-    final c = Canvas(rec)..scale(dpr);
-    tp.paint(c, Offset(m, m));
-    tp.dispose();
-    final bilde = rec.endRecording();
-    final ny = bilde.toImageSync(math.max(1, (w * dpr).ceil()), math.max(1, (h * dpr).ceil()));
-    bilde.dispose();
-    _bilde?.dispose(); // the last frame's display list keeps its own reference
-    _bilde = ny;
-    _nokkel = key;
-    _marg = m;
-    return ny;
-  }
-
-  @override
-  void dispose() {
-    _bilde?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final img = _lag(dpr, MediaQuery.textScalerOf(context));
-    return CustomPaint(
-      painter: img == null ? null : _BaktTekstMaler(img, _marg, dpr),
-      child: Text(widget.tekst, key: widget.tekstKey, maxLines: 1, style: widget.stil.copyWith(color: const Color(0x00000000), shadows: const [])),
-    );
-  }
-}
-
-class _BaktTekstMaler extends CustomPainter {
-  _BaktTekstMaler(this.img, this.marg, this.dpr);
-
-  final ui.Image img;
-  final double marg, dpr;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = img.width / dpr, h = img.height / dpr;
-    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-marg, -marg, w, h), Paint()..filterQuality = FilterQuality.medium);
-  }
-
-  @override
-  bool shouldRepaint(_BaktTekstMaler old) => old.img != img || old.marg != marg || old.dpr != dpr;
 }
