@@ -291,7 +291,7 @@ class _HbUtkastKortState extends State<HbUtkastKort> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Container(height: 1, color: context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.hvit)),
+                  Container(height: 1, color: context.aeM(const Color.fromRGBO(127, 240, 203, .18), LysPalett.hvit)), // design rgba(127,240,203,.18)
                   const SizedBox(height: 9),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,14 +306,14 @@ class _HbUtkastKortState extends State<HbUtkastKort> {
             ),
           ),
           const SizedBox(height: 12),
-          inn(etter + 220, AeKnappPille(key: const Key('a1_hurtig_til_kassen'), label: widget.cta, onPressed: widget.onCta)),
+          inn(etter + 220, AeKnappPille(key: const Key('a1_hurtig_til_kassen'), label: widget.cta, onPressed: widget.onCta, trailing: const HbIkon(HbIkoner.pil, size: 16, stroke: Colors.white, width: 2.6))),
           const SizedBox(height: 10),
           inn(
             etter + 300,
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                HbIkon(HbIkoner.hake, size: 11, stroke: ik, width: 2.8),
+                HbIkon(HbIkoner.laas, size: 11, stroke: ik, width: 2.4), // design: a lock
                 const SizedBox(width: 6),
                 Text(HurtigCopy.ingentingBestilles, key: const Key('a1_hurtig_note'), style: hbI(11.5, weight: FontWeight.w700, color: svak)),
               ],
@@ -411,7 +411,7 @@ class _HbUtkastKortState extends State<HbUtkastKort> {
     dy: 2.5,
     onTap: f.onTap,
     child: CssBox(
-      height: 34,
+      height: 36, // design min-h 36
       radius: BorderRadius.circular(999),
       bg: [CssSolid(context.aeM(const Color.fromRGBO(92, 224, 184, .1), LysPalett.mintDis))],
       border: Border.all(color: context.aeM(const Color.fromRGBO(92, 224, 184, .45), const Color.fromRGBO(11, 107, 87, .25))),
@@ -423,7 +423,7 @@ class _HbUtkastKortState extends State<HbUtkastKort> {
           const SizedBox(width: 6),
           Text(f.navn, style: hbI(11.5, weight: FontWeight.w800, color: context.aeM(kHbMintPale, LysPalett.mintTekst), tabular: true)),
           const SizedBox(width: 6),
-          Text(f.pris, style: hbI(11.5, weight: FontWeight.w800, color: context.aeM(kHbMintPale, LysPalett.mintTekst), tabular: true)),
+          Opacity(opacity: .8, child: Text(f.pris, style: hbI(11.5, weight: FontWeight.w700, color: context.aeM(kHbMintPale, LysPalett.mintTekst), tabular: true))),
         ],
       ),
     ),

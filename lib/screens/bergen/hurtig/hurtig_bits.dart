@@ -53,6 +53,10 @@ abstract final class HbIkoner {
   static const String modForrige = 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7.5V12l3 2';
   static const String modPref = 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4';
   static const String send = 'M12 19V5M5.5 11.5L12 5l6.5 6.5';
+  /// Gamification plan Step 10 (design «Hurtig · ordreutkast» footer): a padlock.
+  static const String laas = 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3';
+  /// The trailing arrow on «Gå til kassen».
+  static const String pil = 'M5 12h14M13 6l6 6-6 6';
 }
 
 /// One SVG icon: stroked (round caps and joins) or filled.

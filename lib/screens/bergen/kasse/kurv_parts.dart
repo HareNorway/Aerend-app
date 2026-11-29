@@ -1045,6 +1045,16 @@ class KurvTom extends StatelessWidget {
                         },
                       ),
                     ),
+                    // Gamification plan Step 10 (design «Kurv · Ægils arm»): the three-part arm over the cart, waving in
+                    // the same 3.4 s as Ægil and the cart (aegArmO / aegArmU / aegArmH).
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: BergenLoop(
+                          durationMs: 3400,
+                          builder: (context, p, _) => CustomPaint(key: const Key('kurv-aegil-arm'), painter: _AegilArm(p ?? 0, s)),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2163,4 +2173,77 @@ class KurvFot extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The design's arm on the empty-basket Ægil (`aegArmO/U/H`, 3.4 s ease-in-out): upper arm 24.5 × 8 with its sleeve,
+/// forearm 25.7 × 7.2, hand 11 × 10, each pivoting at its keyframe's point in the 244 × 150 hero (× [s]), outlined
+/// 1.1 px #303536.
+class _AegilArm extends CustomPainter {
+  _AegilArm(this.p, this.s);
+
+  final double p;
+  final double s;
+
+  // (x, y, degrees) at 0/100 % and at 50 %.
+  static const _o = [67.13, 69.37, 51.25, 70.30, 67.16, 72.77];
+  static const _u = [77.53, 82.33, 51.25, 75.19, 82.92, 14.19];
+  static const _h = [89.18, 96.85, 51.25, 93.12, 87.46, 14.19];
+  static const _hud = [Color(0xFFF2BD82), Color(0xFFE5A667), Color(0xFFC98A4E)];
+  static const _linje = Color(0xFF303536);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // ease-in-out per half, as the CSS keyframes.
+    final half = p < .5 ? p / .5 : (1 - p) / .5;
+    final e = Curves.easeInOut.transform(half.clamp(0.0, 1.0));
+    void ledd(List<double> k, double ox, double oy, void Function(Canvas c) tegn) {
+      final x = k[0] + (k[3] - k[0]) * e, y = k[1] + (k[4] - k[1]) * e, a = (k[2] + (k[5] - k[2]) * e) * math.pi / 180;
+      canvas.save();
+      canvas.scale(s, s);
+      canvas.translate(x, y);
+      canvas.rotate(a);
+      canvas.translate(-ox, -oy);
+      tegn(canvas);
+      canvas.restore();
+    }
+
+    final strek = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = _linje;
+    void rr(Canvas c, Rect r, Radius rad, Paint fyll) {
+      final rrect = RRect.fromRectAndRadius(r, rad);
+      c.drawRRect(rrect.inflate(.55), strek);
+      c.drawRRect(rrect, fyll);
+    }
+
+    Paint hud(Rect r) => Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _hud, stops: [0, .5, 1]).createShader(r);
+    ledd(_o, 4, 4, (c) {
+      const r = Rect.fromLTWH(0, 0, 24.5, 8);
+      rr(c, r, const Radius.circular(4), hud(r));
+      // the sleeve
+      const e = Rect.fromLTWH(-1.5, -2, 12, 12);
+      rr(c, e, const Radius.circular(5.5), Paint()..shader = const LinearGradient(begin: Alignment(-.34, -1), end: Alignment(.34, 1), colors: [Color(0xFFF4FBFD), Color(0xFFDAEEF3), Color(0xFFB9D3DA)], stops: [0, .55, 1]).createShader(e));
+    });
+    ledd(_u, 3.6, 3.6, (c) {
+      const r = Rect.fromLTWH(0, 0, 25.7, 7.2);
+      rr(c, r, const Radius.circular(3.6), hud(r));
+    });
+    ledd(_h, 5.5, 5, (c) {
+      const r = Rect.fromLTWH(0, 0, 11, 10);
+      c.drawOval(r.shift(const Offset(0, 2)).inflate(.6), Paint()
+        ..color = const Color.fromRGBO(10, 20, 26, .35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
+      c.drawOval(r.inflate(.55), strek);
+      c.drawOval(r, Paint()..shader = const RadialGradient(center: Alignment(-.24, -.4), radius: .7, colors: [Color(0xFFCB8862), Color(0xFFAF6C4B), Color(0xFF8A4F33)], stops: [0, .58, 1]).createShader(r));
+      // the knuckle line
+      c.drawArc(const Rect.fromLTWH(3, -1.4, 5, 6), .3, 2.5, false, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color.fromRGBO(48, 53, 54, .75));
+    });
+  }
+
+  @override
+  bool shouldRepaint(_AegilArm old) => old.p != p || old.s != s;
 }
