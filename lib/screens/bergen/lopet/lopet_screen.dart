@@ -36,7 +36,6 @@ import 'lopet_liste.dart';
 import 'lopet_vibrasjon.dart';
 import 'lopet_kai.dart';
 import 'lopet_hud_fx.dart';
-import '../kit/ae_primitiver.dart' show AeKnappPille;
 import '../kit/ae_mynt.dart' show AeMynt;
 import 'lopet_data.dart';
 import '../../../utils/shared_pref_utill.dart' show prefGetBoolOr, prefSetBool;
@@ -1343,10 +1342,6 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
           _bonusVist = true;
           _hap.play(HaptikkId.u08);
         }),
-        if (s.bonusGranted) ...[
-          const SizedBox(height: 10),
-          Align(alignment: Alignment.centerLeft, child: _Chip(key: const Key('lopet-bonus'), tekst: LopetCopy.forsinket, farge: const Color(0xFFF2C14E))),
-        ],
         const SizedBox(height: 10),
         LopetKaiSjokort(s: s, besteM: b),
         const SizedBox(height: 10),
@@ -1363,6 +1358,20 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         const SizedBox(height: 18),
         LopetBoyer(antall: s.runsAllowed, igjen: igjen, vest: _nesteFullMaaler(s)),
         const SizedBox(height: 14),
+        // Gamification plan Step 5 (design «Forsinket · ekstra seilas»): the gold card over the button.
+        if (s.bonusGranted) ...[
+          Container(
+            key: const Key('lopet-bonus'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color.fromRGBO(242, 193, 78, .16), border: Border.all(color: const Color.fromRGBO(242, 193, 78, .5))),
+            child: Row(children: [
+              const Icon(Icons.schedule_rounded, size: 18, color: Color(0xFFF2C14E)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(LopetCopy.forsinket, style: BergenTokens.text(13, weight: FontWeight.w700, color: const Color(0xFFFFE3A3), height: 1.35))),
+            ]),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (s.noNewRun) ...[
           GestureDetector(
             behavior: HitTestBehavior.translucent,
@@ -1370,7 +1379,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
             child: _Melding(key: const Key('lopet-snart'), tekst: LopetCopy.snartFremme, knapp: LopetCopy.tilSporing, onTap: _tilSporing),
           ),
         ] else if (igjen > 0)
-          AeKnappPille(key: const Key('lopet-sett-seil'), label: LopetCopy.settSeil, onPressed: () => _seil(_settSeilMedOvergang))
+          _OransjeKnapp(key: const Key('lopet-sett-seil'), label: LopetCopy.settSeil, onTap: () => _seil(_settSeilMedOvergang), hoyde: 58, storrelse: 17, ikon: null)
         else
           _Melding(key: const Key('lopet-neste'), tekst: LopetCopy.nesteSeilas, knapp: LopetCopy.tilSporing, onTap: _tilSporing),
         // Haptics plan Step 6 (DH4): the compact «Lyd · Vibrasjon» row — the sound switch back on the quay, with it.
@@ -2392,20 +2401,6 @@ class LopetSjokortStor {
 }
 
 
-class _Chip extends StatelessWidget {
-  const _Chip({super.key, required this.tekst, required this.farge});
-
-  final String tekst;
-  final Color farge;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(color: farge.withValues(alpha: .18), borderRadius: BorderRadius.circular(99), border: Border.all(color: farge.withValues(alpha: .7))),
-        child: Text(tekst, style: BergenTokens.text(12, weight: FontWeight.w800, color: Colors.white)),
-      );
-}
-
 class _Melding extends StatelessWidget {
   const _Melding({super.key, required this.tekst, required this.knapp, required this.onTap});
 
@@ -2729,10 +2724,14 @@ class _StraaleMaler extends CustomPainter {
 /// The design's orange «Seil igjen» (h60, #F9A273 → #F26D3D 56 % → #DD5A25, inset .4, a 4 px #B8431A edge and a shadow,
 /// 17.5/800, a 18 px refresh icon; pressed 3 px down).
 class _OransjeKnapp extends StatefulWidget {
-  const _OransjeKnapp({super.key, required this.label, required this.onTap});
+  const _OransjeKnapp({super.key, required this.label, required this.onTap, this.hoyde = 60, this.storrelse = 17.5, this.ikon = Icons.refresh_rounded});
 
   final String label;
   final VoidCallback onTap;
+
+  /// The quay's «Sett seil» is 58 px with 17 px text and no icon (design «Fjordløpet · Start»).
+  final double hoyde, storrelse;
+  final IconData? ikon;
 
   @override
   State<_OransjeKnapp> createState() => _OransjeKnappState();
@@ -2754,7 +2753,7 @@ class _OransjeKnappState extends State<_OransjeKnapp> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            height: 60,
+            height: widget.hoyde,
             transform: Matrix4.translationValues(0, _ned ? 3 : 0, 0),
             alignment: Alignment.center,
             decoration: BoxDecoration(
@@ -2766,9 +2765,8 @@ class _OransjeKnappState extends State<_OransjeKnapp> {
             ),
             foregroundDecoration: const _InsetTopp(.4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
-              const SizedBox(width: 10),
-              Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.display(17.5, weight: FontWeight.w800, color: Colors.white))),
+              if (widget.ikon != null) ...[Icon(widget.ikon, color: Colors.white, size: 18), const SizedBox(width: 10)],
+              Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.display(widget.storrelse, weight: FontWeight.w800, color: Colors.white))),
             ]),
           ),
         ),

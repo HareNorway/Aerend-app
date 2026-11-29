@@ -25,13 +25,17 @@ const Color _mint = Color(0xFF7FF0CB);
 const Color _gull = Color(0xFFF2C14E);
 const Color _gullLys = Color(0xFFFFE3A3);
 
-BoxDecoration lopetKort({double r = 22}) => BoxDecoration(
+/// Gamification plan Step 5 (design quay tiles «Neste mål», «Ukeliste · inngang»): r18, white .09 → .04, border .13.
+BoxDecoration lopetKort({double r = 18}) => BoxDecoration(
   borderRadius: BorderRadius.circular(r),
-  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(255, 255, 255, .08), Color.fromRGBO(255, 255, 255, .04)]),
-  border: Border.all(color: const Color.fromRGBO(255, 255, 255, .12)),
+  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(255, 255, 255, .09), Color.fromRGBO(255, 255, 255, .04)]),
+  border: Border.all(color: const Color.fromRGBO(255, 255, 255, .13)),
 );
 
-TextStyle _kicker(Color c) => BergenTokens.text(12, weight: FontWeight.w800, color: c).copyWith(letterSpacing: 1.1);
+/// The design's kicker: 10.5/800, .07 em.
+TextStyle _kicker(Color c) => BergenTokens.text(10.5, weight: FontWeight.w800, color: c).copyWith(letterSpacing: .74);
+
+const Color _tekstLys = Color(0xFFC9DADF);
 
 /// The pill with the anchor and the losgrad, the thin bar and the metres to the next.
 class LopetLosgrad extends StatelessWidget {
@@ -117,12 +121,12 @@ class LopetKaiSjokort extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
-              const Icon(Icons.explore_outlined, size: 16, color: Color.fromRGBO(255, 255, 255, .7)),
+              const Icon(Icons.explore_outlined, size: 13, color: Color(0xFFB9CDD4)),
               const SizedBox(width: 8),
               // T3 GAM-E03: the short title took the row and cut «STOPPET VED 828 M»; the status gets the room now.
-              Text(LopetCopy.sjokort.toUpperCase(), maxLines: 1, style: _kicker(const Color.fromRGBO(255, 255, 255, .78))),
+              Text(LopetCopy.sjokort.toUpperCase(), maxLines: 1, style: _kicker(const Color(0xFFB9CDD4))),
               const SizedBox(width: 8),
-              Expanded(child: Text(stoppM != null ? LopetCopy.stoppet(stoppM!) : besteM > 0 ? LopetCopy.seilt(besteM) : LopetCopy.altTake, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: _kicker(const Color.fromRGBO(255, 255, 255, .78)))),
+              Expanded(child: Text(stoppM != null ? LopetCopy.stoppet(stoppM!) : besteM > 0 ? LopetCopy.seilt(besteM) : LopetCopy.altTake, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: _kicker(const Color(0xFFB9CDD4)))),
               const SizedBox(width: 8),
               const Icon(Icons.open_in_full_rounded, size: 15, color: _mint),
             ]),
@@ -143,15 +147,15 @@ class LopetKaiSjokort extends StatelessWidget {
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
               _Prikk(farge: _mint),
               const SizedBox(width: 6),
-              Text(LopetCopy.dinBeste, style: BergenTokens.text(12.5, weight: FontWeight.w700, color: const Color.fromRGBO(255, 255, 255, .78))),
+              Text(LopetCopy.dinBeste, style: BergenTokens.text(12, weight: FontWeight.w700, color: _tekstLys)),
               const SizedBox(width: 6),
-              Text(besteM > 0 ? '${LopetCopy.tallTekst(besteM)} m' : '—', key: const Key('lopet-din-beste'), style: BergenTokens.display(16, weight: FontWeight.w800, color: _mint)),
+              Text(besteM > 0 ? '${LopetCopy.tallTekst(besteM)} m' : '—', key: const Key('lopet-din-beste'), style: BergenTokens.display(15, weight: FontWeight.w800, color: _mint)),
               const SizedBox(width: 24),
               _Prikk(farge: _gull),
               const SizedBox(width: 6),
-              Text(LopetCopy.ukensBeste, style: BergenTokens.text(12.5, weight: FontWeight.w700, color: const Color.fromRGBO(255, 255, 255, .78))),
+              Text(LopetCopy.ukensBeste, style: BergenTokens.text(12, weight: FontWeight.w700, color: _tekstLys)),
               const SizedBox(width: 6),
-              Text(s.weekBestM == null ? '—' : '${LopetCopy.tallTekst(s.weekBestM!)} m', key: const Key('lopet-ukens-beste'), style: BergenTokens.display(16, weight: FontWeight.w800, color: _gull)),
+              Text(s.weekBestM == null ? '—' : '${LopetCopy.tallTekst(s.weekBestM!)} m', key: const Key('lopet-ukens-beste'), style: BergenTokens.display(15, weight: FontWeight.w800, color: _gull)),
             ])),
           ],
         ),
@@ -164,7 +168,8 @@ class _Prikk extends StatelessWidget {
   const _Prikk({required this.farge});
   final Color farge;
   @override
-  Widget build(BuildContext context) => Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: farge, boxShadow: [BoxShadow(color: farge.withValues(alpha: .5), blurRadius: 6)]));
+  // Design: an 8 px dot with a 3 px ring of its colour.
+  Widget build(BuildContext context) => Container(width: 8, height: 8, margin: const EdgeInsets.all(1), decoration: BoxDecoration(shape: BoxShape.circle, color: farge, boxShadow: [BoxShadow(color: farge.withValues(alpha: .22), spreadRadius: 3)]));
 }
 
 /// NESTE MÅL: the next gate (its points), else the week's best («1. plass»), else «Du leder uken» («Hold plassen»).
@@ -199,26 +204,33 @@ class LopetMaalFlis extends StatelessWidget {
     }
     return Container(
       key: const Key('lopet-neste-maal'),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: lopetKort(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [const Icon(Icons.flag_outlined, size: 14, color: _mint), const SizedBox(width: 6), Flexible(child: Text(LopetCopy.nesteMaal, maxLines: 1, overflow: TextOverflow.ellipsis, style: _kicker(_mint)))]),
-          const SizedBox(height: 8),
-          Text(navn, maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.display(18, weight: FontWeight.w800, color: Colors.white)),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 6,
-              child: Stack(children: [
-                const Positioned.fill(child: ColoredBox(color: Color.fromRGBO(255, 255, 255, .1))),
-                FractionallySizedBox(widthFactor: math.max(.04, pct.clamp(0.0, 1.0)), child: const ColoredBox(color: _mint)),
-              ]),
-            ),
+          const SizedBox(height: 5),
+          Text(navn, maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.display(17, weight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(height: 5),
+          // Design: 7 px, #2FA98A → #7FF0CB with a glow.
+          SizedBox(
+            height: 7,
+            child: Stack(children: [
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: const Color.fromRGBO(255, 255, 255, .1)))),
+              FractionallySizedBox(
+                widthFactor: math.max(.04, pct.clamp(0.0, 1.0)),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    gradient: const LinearGradient(colors: [Color(0xFF2FA98A), Color(0xFF7FF0CB)]),
+                    boxShadow: const [BoxShadow(color: Color.fromRGBO(127, 240, 203, .45), blurRadius: 8)],
+                  ),
+                ),
+              ),
+            ]),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 5),
           // T3 GAM-B03: the leader's pair («Ingen foran deg» · «Hold plassen») was cut on one line. The right part keeps
           // its width and the left one wraps to a second line only when it must — a Wrap made every tile taller on an
           // SE-size screen and pushed «Sett seil» off it.
@@ -226,9 +238,9 @@ class LopetMaalFlis extends StatelessWidget {
             key: const Key('lopet-neste-maal-under'),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(under, maxLines: 2, overflow: TextOverflow.ellipsis, style: BergenTokens.text(12.5, weight: FontWeight.w700, color: const Color.fromRGBO(255, 255, 255, .8)))),
+              Expanded(child: Text(under, maxLines: 2, overflow: TextOverflow.ellipsis, style: BergenTokens.text(11.5, weight: FontWeight.w700, color: _tekstLys))),
               const SizedBox(width: 6),
-              Text(hoyre, maxLines: 1, style: BergenTokens.text(12.5, weight: FontWeight.w800, color: _gullLys)),
+              Text(hoyre, maxLines: 1, style: BergenTokens.text(11.5, weight: FontWeight.w800, color: _gullLys)),
             ],
           ),
         ],
@@ -275,7 +287,7 @@ class LopetListeFlis extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: lopetKort(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,19 +296,19 @@ class LopetListeFlis extends StatelessWidget {
               const Icon(Icons.emoji_events_outlined, size: 14, color: _gull),
               const SizedBox(width: 6),
               Expanded(child: Text(LopetCopy.ukelisten, maxLines: 1, overflow: TextOverflow.ellipsis, style: _kicker(_gull))),
-              const Icon(Icons.chevron_right_rounded, size: 18, color: Color.fromRGBO(255, 255, 255, .7)),
+              const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFFF5F3EF)),
             ]),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(plass == null ? '—' : '$plass.', key: const Key('lopet-plass'), style: BergenTokens.display(24, weight: FontWeight.w800, color: Colors.white)),
+              Text(plass == null ? '—' : '$plass.', key: const Key('lopet-plass'), style: BergenTokens.display(22, weight: FontWeight.w800, color: Colors.white)),
               const SizedBox(width: 6),
-              Text(LopetCopy.plass, style: BergenTokens.text(13, weight: FontWeight.w700, color: const Color.fromRGBO(255, 255, 255, .8))),
+              Text(LopetCopy.plass, style: BergenTokens.text(12, weight: FontWeight.w700, color: _tekstLys)),
             ])),
             const SizedBox(height: 4),
-            Text(linje, key: r != null ? const Key('lopet-rival') : null, maxLines: 2, style: BergenTokens.text(12.5, weight: FontWeight.w700, color: const Color.fromRGBO(255, 255, 255, .86))),
+            Text(linje, key: r != null ? const Key('lopet-rival') : null, maxLines: 2, style: BergenTokens.text(11.5, weight: FontWeight.w700, color: _tekstLys)),
             if (toppVinner != null) ...[
               const SizedBox(height: 4),
-              Text(LopetCopy.toppVinner(toppVinner!), style: BergenTokens.text(12, weight: FontWeight.w800, color: _gullLys)),
+              Text(LopetCopy.toppVinner(toppVinner!), style: BergenTokens.text(11, weight: FontWeight.w800, color: _gullLys)),
             ],
           ],
         ),
