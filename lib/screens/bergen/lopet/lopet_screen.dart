@@ -1643,16 +1643,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Gamification plan Step 5 (G1: the HUD cost ~4 ms of raster a frame on the Vivo — Impeller redraws the blurred
-                        // text shadows and the gauge's glows every frame): baked into an image, drawn again only when the
-                        // metres or the gauge change (BergenBakt, the heat plan's kit).
-                        BergenBakt(
-                          margin: const EdgeInsets.all(16),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                            KeyedSubtree(key: _meterKey, child: Text('${LopetCopy.tallTekst(m)} m', key: const Key('lopet-meter'), style: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()]))),
-                            Padding(padding: const EdgeInsets.only(top: 2), child: Text(neste, style: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
-                          ]),
-                        ),
+                        // The distance changes 9–24 times a second, so a bake of it would be redone most frames (G1, g5-hud:
+                        // no gain); the gauge, which changes rarely, is baked below.
+                        KeyedSubtree(key: _meterKey, child: Text('${LopetCopy.tallTekst(m)} m', key: const Key('lopet-meter'), style: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()]))),
+                        Padding(padding: const EdgeInsets.only(top: 2), child: Text(neste, style: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
                         const SizedBox(height: 6),
                         BergenBakt(margin: const EdgeInsets.all(12), child: _Maaler(key: _maalerKey, loop: loop)),
                       ],
