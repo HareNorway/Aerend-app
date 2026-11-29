@@ -13,6 +13,7 @@ import '../../kit/ae_kart.dart';
 import '../sporing_bits.dart';
 import '../sporing_copy.dart';
 import '../sporing_live.dart';
+import '../sporing_tid.dart';
 import 'sp_doer.dart';
 import 'sp_kamera.dart';
 import 'sp_live_bilder.dart';
@@ -54,7 +55,37 @@ class SpLiveKart extends StatefulWidget {
     this.onDoerSignal,
     this.onHendelse,
     this.onFullskjerm,
+    this.ramme,
+    this.kort,
+    this.fullskjerm,
+    this.fullskjermMaal = false,
+    this.toppLuft = 0,
+    this.budBrikkeFull,
+    this.arkKey,
+    this.bunnLuft = 0,
   });
+
+  /// The system's bottom inset (the navigation bar) in the frame: in fullscreen it stands in for the sheet's cover.
+  final double bunnLuft;
+
+  /// The sheet: its top is measured on the screen (in this widget's coordinates) for the cover over the card.
+  final GlobalKey? arkKey;
+
+  /// Step 21 (MSA §10): the frame the map fills (the screen's 390-wide frame) and the card's place in it. The map view
+  /// is always frame-sized under a clip shaped like the card; fullscreen grows the clip (never a second map, never a
+  /// resize of the view). Null: the widget is the card (tests).
+  final Size? ramme;
+  final Rect? kort;
+
+  /// 0 = the card, 1 = fullscreen (the screen's curved animation); [fullskjermMaal] where it is going.
+  final Animation<double>? fullskjerm;
+  final bool fullskjermMaal;
+
+  /// The status bar's room in the frame (the fullscreen pill sits 12 below it).
+  final double toppLuft;
+
+  /// The courier's pill in fullscreen (12 / 64 below the status bar).
+  final SpRekt? budBrikkeFull;
 
   final TrackingSnapshot snap;
   final SpLive live;
@@ -150,8 +181,39 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   final GlobalKey _doerKey = GlobalKey();
   double? _doerH;
 
-  double get _w => widget.bredde;
-  double get _h => widget.hoyde;
+  // ── Step 21: the window (the card, or the frame in fullscreen) inside the frame-sized map ─────────────────────
+
+  Size get _r => widget.ramme ?? Size(widget.bredde, widget.hoyde);
+  Rect get _kortR => widget.kort ?? Offset.zero & Size(widget.bredde, widget.hoyde);
+  double get _fs => (widget.fullskjerm?.value ?? 0).clamp(0.0, 1.0);
+
+  /// The window now (the clip), and where it is going (the camera fits for that one).
+  Rect get _v => Rect.lerp(_kortR, Offset.zero & _r, _fs)!;
+  Rect get _vMaal => widget.fullskjermMaal ? Offset.zero & _r : _kortR;
+  double get _w => _v.width;
+  double get _h => _v.height;
+
+  /// The sheet's cover over the window: it slides out with fullscreen.
+  double get _dekk => _dekkKort * (1 - _fs) + widget.bunnLuft * _fs;
+  double get _dekkMaal => widget.fullskjermMaal ? widget.bunnLuft : _dekkKort;
+
+  /// The sheet's cover over the card at rest: measured when the screen gives the sheet's key, else the screen's figure.
+  double? _dekkMalt;
+  double get _dekkKort => _dekkMalt ?? widget.dekk;
+
+  void _malDekk() {
+    final ark = widget.arkKey?.currentContext?.findRenderObject();
+    final meg = context.findRenderObject();
+    if (ark is! RenderBox || meg is! RenderBox || !ark.attached || !meg.attached || _fs > 0) return;
+    final topp = meg.globalToLocal(ark.localToGlobal(Offset.zero)).dy;
+    final d = (_kortR.bottom - topp).clamp(0.0, _kortR.height);
+    if (_dekkMalt == null || (d - _dekkMalt!).abs() > .5) setState(() => _dekkMalt = d);
+  }
+
+  SpRekt? get _budBrikke => widget.fullskjermMaal ? widget.budBrikkeFull : widget.budBrikke;
+
+  /// The fullscreen pill's rect (top 12, centred, 42 high, at most window − 128 wide).
+  SpRekt get _pilleRekt => (64.0, 12 + widget.toppLuft, _r.width - 64, 54 + widget.toppLuft);
   TrackingSnapshot get _s => widget.snap;
   SpLive get _l => widget.live;
 
@@ -183,6 +245,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (_vedDora) _framme();
     _startKamera = _kameraFor(_maal() ?? KameraMaal(lat: _hjem?.$1 ?? 60.39, lng: _hjem?.$2 ?? 5.32, zoom: 15));
     _ticker = createTicker(_tick)..start();
+    widget.fullskjerm?.addListener(_fsEndret);
     unawaited(_lastBilder());
     // The map can first appear at the door (a stage jump): the signal rule judges that arrival too.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -216,12 +279,22 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     _vedDoraSist = ved;
     if (old.snap.near != _s.near || old.snap.customerStatus != _s.customerStatus) _folger.tving();
     if (old.dekk != widget.dekk) _brikkeVurdert = -1;
+    if (old.fullskjerm != widget.fullskjerm) {
+      old.fullskjerm?.removeListener(_fsEndret);
+      widget.fullskjerm?.addListener(_fsEndret);
+    }
+    if (old.fullskjermMaal != widget.fullskjermMaal) _nyttVindu();
     _vurderSignal();
     if (_s.courier?.vehicleKind != old.snap.courier?.vehicleKind) unawaited(_lastBilder());
   }
 
+  void _fsEndret() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    widget.fullskjerm?.removeListener(_fsEndret);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     super.dispose();
@@ -229,14 +302,19 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // One ticker, none when hidden (plan Step 12).
-    _synlig = state == AppLifecycleState.resumed;
+    // One ticker, none when hidden (plan Step 12) — `inactive` (a notification shade, a dialog) keeps drawing.
+    _synlig = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     if (_synlig && !_ticker.isActive) {
       _ticker.start();
     } else if (!_synlig && _ticker.isActive) {
+      // The clock runs on from here when the ticker restarts (its own elapsed time starts again at zero).
+      _tBase = _t;
       _ticker.stop();
     }
   }
+
+  /// The map's clock (s) carried over ticker restarts.
+  double _tBase = 0;
 
   String? get _arrivalNokkel => _vedDora ? '${_s.times.arrivedCustomerAt?.millisecondsSinceEpoch ?? 0}:${_s.arrival?.by ?? ''}' : null;
 
@@ -313,43 +391,72 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (mounted && _brikkeTekst == tekst) _brikkeBilde = b;
   }
 
+  /// Fullscreen on or off (Step 21): the map's padding jumps to the new window at once — the camera is moved in the
+  /// same breath so nothing on the map shifts — and the new frame is fitted over the clip's 580 ms.
+  EdgeInsets? _sistPad;
+
+  void _nyttVindu() {
+    final c = _cam;
+    final gammel = _sistPad;
+    _brikkeVurdert = -1;
+    _folger.tving();
+    if (c == null || gammel == null || _ctl == null) return;
+    final r = _r;
+    (double, double) midt(EdgeInsets p) => (p.left + (r.width - p.left - p.right) / 2, p.top + (r.height - p.top - p.bottom) / 2);
+    final (ox, oy) = midt(gammel);
+    final (nx, ny) = midt(_pad);
+    final v0 = SpVindu(lat: c.target.latitude, lng: c.target.longitude, zoom: c.zoom, bredde: r.width, hoyde: r.height);
+    final t = v0.tilVerden((nx - ox + r.width / 2, ny - oy + r.height / 2));
+    final ctl = _ctl!;
+    // The fit waits a moment so it starts from the moved camera.
+    _vurdert = _t - .3;
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(ctl.moveCamera(CameraUpdate.newLatLng(LatLng(t.$1, t.$2)))));
+  }
+
   // ── the camera's window ───────────────────────────────────────────────────────────────────────────────────────
 
   /// The map's padding (MSA §7.4): Google's logo 12 dp from the left, 2 dp above the sheet, or 13 dp above the door
   /// card. The camera's target is the padded area's centre, so [_vindu] and [_kameraFor] correct for it.
   EdgeInsets get _pad {
-    final bunn = widget.dekk + 2 + (_doerKort && _doerH != null ? _doerH! + 12 + 13 - 2 : 0);
-    return EdgeInsets.only(left: 6, bottom: bunn.clamp(0, _h - 40));
+    final v = _vMaal, r = _r;
+    final bunn = _dekkMaal + 2 + (_doerKort && _doerH != null ? _doerH! + 12 + 13 - 2 : 0);
+    return EdgeInsets.fromLTRB(v.left + 6, v.top, r.width - v.right, (r.height - v.bottom + bunn).clamp(0.0, r.height - 40));
   }
 
+  /// The camera's target sits at the padded area's centre of the frame-sized map.
   (double, double) get _padMidt {
-    final p = _pad;
-    return (p.left + (_w - p.left - p.right) / 2, p.top + (_h - p.top - p.bottom) / 2);
+    final p = _pad, r = _r;
+    return (p.left + (r.width - p.left - p.right) / 2, p.top + (r.height - p.top - p.bottom) / 2);
   }
 
-  /// The window as the camera has it (north up, flat).
+  /// The window (the clip) as the camera has it (north up, flat).
   SpVindu? get vindu {
     final c = _cam ?? _startKamera;
     if (c == null) return null;
-    final v0 = SpVindu(lat: c.target.latitude, lng: c.target.longitude, zoom: c.zoom, bredde: _w, hoyde: _h);
+    final r = _r, v = _v;
+    final v0 = SpVindu(lat: c.target.latitude, lng: c.target.longitude, zoom: c.zoom, bredde: r.width, hoyde: r.height);
     final (cx, cy) = _padMidt;
-    final m = v0.tilVerden((_w - cx, _h - cy));
-    return SpVindu(lat: m.$1, lng: m.$2, zoom: c.zoom, bredde: _w, hoyde: _h);
+    final m = v0.tilVerden((v.center.dx - cx + r.width / 2, v.center.dy - cy + r.height / 2));
+    return SpVindu(lat: m.$1, lng: m.$2, zoom: c.zoom, bredde: v.width, hoyde: v.height);
   }
 
-  /// A frame (window-centre target) as the map's camera (padded-centre target).
+  /// A frame (the target window's centre) as the map's camera (the padded centre of the frame).
   CameraPosition _kameraFor(KameraMaal m) {
-    final v = SpVindu(lat: m.lat, lng: m.lng, zoom: m.zoom, bredde: _w, hoyde: _h);
-    final t = v.tilVerden(_padMidt);
+    final r = _r, w = _vMaal;
+    final stor = SpVindu(lat: m.lat, lng: m.lng, zoom: m.zoom, bredde: r.width, hoyde: r.height);
+    final (cx, cy) = _padMidt;
+    final t = stor.tilVerden((cx - w.center.dx + r.width / 2, cy - w.center.dy + r.height / 2));
     return CameraPosition(target: LatLng(t.$1, t.$2), zoom: m.zoom);
   }
 
+  /// The free field of the window the camera fits for (MSA §8.2): in fullscreen under the pill and the courier's pill.
   FriFelt get _felt => FriFelt.maal(
-    bredde: _w,
-    hoyde: _h,
-    dekk: widget.dekk,
-    toppBrikker: [?widget.budBrikke],
+    bredde: _vMaal.width,
+    hoyde: _vMaal.height,
+    dekk: _dekkMaal,
+    toppBrikker: widget.fullskjermMaal ? [_pilleRekt, ?widget.budBrikkeFull] : [?widget.budBrikke],
     doerKortH: _doerKort ? _doerH : null,
+    fullskjerm: widget.fullskjermMaal,
   );
 
   /// The frame now: the door frame at the door; Ægil and the home on the way; the store and the home before Ægil
@@ -368,7 +475,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   bool get _aegilVis => !_status && (_l.paaVei || _vedDora) && (_m.rute != null || _posSeq >= 0);
 
   void _tick(Duration e) {
-    _t = e.inMicroseconds / 1e6;
+    _t = _tBase + e.inMicroseconds / 1e6;
     final f = _m.step(widget.naa());
     _f = f;
     // ≥ 30 fps while he moves, 10 fps standing (plan Step 12).
@@ -509,9 +616,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final bb = _butikkBilde;
     if (bu != null && bb != null && !_vedDora) markers.add(_mk('butikk', LatLng(bu.$1, bu.$2), bb, a: ruteA, z: 10));
 
-    // ── The box (MSA §7.1): not at the door, not before Ægil shows, not old.
+    // ── The box (MSA §7.1): not at the door, not before Ægil shows (it stays over a dimmed, old Ægil — frame 06).
     BoksPlass? boksPlass;
-    final visBoks = _aegilVis && !_vedDora && !f.stale && !_l.gammel && aegilSkjerm != null && ruteA > 0;
+    final visBoks = _aegilVis && !_vedDora && aegilSkjerm != null && ruteA > 0;
     if (aegilSkjerm != null && rute != null) {
       final igjen = (f.igjenM ?? _s.position?.remainingM?.toDouble() ?? rute.lengde).round();
       final min = _l.boksMinutter();
@@ -532,8 +639,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
           hoyde: str.height,
           vinduB: _w,
           vinduH: _h,
-          dekk: widget.dekk,
-          budBrikke: widget.budBrikke,
+          dekk: _dekk,
+          fullskjerm: widget.fullskjermMaal,
+          budBrikke: _budBrikke,
           knapp: _knappRekt,
           hjem: hs,
           butikk: bu == null ? null : v.tilSkjerm(bu),
@@ -563,7 +671,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         final hind = <SpRekt>[
           if (aegilSkjerm != null) SpBoks.aegilRekt(aegilSkjerm.$1, aegilSkjerm.$2),
           if (boksPlass != null && boksPlass.synlig) (boksPlass.x, boksPlass.y, boksPlass.x + str.width, boksPlass.y + 52),
-          ?widget.budBrikke,
+          ?_budBrikke,
           ?_knappRekt,
           if (bu != null) () {
             final p = v.tilSkjerm(bu);
@@ -573,7 +681,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         ];
         final ruteSk = rute == null ? <(double, double)>[] : [for (var d = 0.0; d <= rute.lengde; d += 6 * v.meterPerDp) v.tilSkjerm(rute.punktVed(d)!)];
         final off = _brikke.oppdater(
-          BrikkeScene(hx: hs.$1, hy: hs.$2, bredde: str.width, hoyde: str.height, vinduB: _w, vinduH: _h, dekk: widget.dekk + (_doerKort ? (_doerH ?? 0) + 12 : 0), hindringer: hind, rute: ruteSk),
+          BrikkeScene(hx: hs.$1, hy: hs.$2, bredde: str.width, hoyde: str.height, vinduB: _w, vinduH: _h, dekk: _dekk + (_doerKort ? (_doerH ?? 0) + 12 : 0), hindringer: hind, rute: ruteSk),
           t: _t,
         );
         final til = Offset(off.$1, off.$2);
@@ -643,10 +751,13 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     return (x0, sentrer && widget.onFullskjerm != null ? y0 - 50 : y0, x1, y1);
   }
 
-  double get _knappBunn => 12 + widget.dekk + (_doerKort && _doerH != null ? _doerH! + 10 : 0);
+  double get _knappBunn => 12 + _dekk + (_doerKort && _doerH != null ? _doerH! + 10 : 0);
 
   void _vurderKamera() {
     final ctl = _ctl;
+    // Not before the map exists: the follow rule remembers each fit it hands out (device pass, 2026-11-30 — the first
+    // fit went to no map and the camera stayed on the opening frame).
+    if (ctl == null && AeKart.aktiv) return;
     final maal = _maal();
     if (maal == null) return;
     final tilstand = '${_s.customerStatus}|${_s.near}|${_aegilVis}|${_l.langtUnna}';
@@ -708,13 +819,16 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _malDekk();
       final ro = _doerKey.currentContext?.findRenderObject();
       final h = ro is RenderBox && ro.hasSize ? ro.size.height : null;
       if (mounted && h != _doerH && (h == null || (h - (_doerH ?? -99)).abs() > .5)) setState(() => _doerH = h);
     });
     final visSentrer = _folger.visSentrer;
     final knappBunn = _knappBunn;
-    final logoBunn = 7 + widget.dekk + 2 + (_doerKort && _doerH != null ? _doerH! + 12 + 13 - 9 : 0);
+    final logoBunn = 7 + _dekk + 2 + (_doerKort && _doerH != null ? _doerH! + 12 + 13 - 9 : 0);
+    final r = _r, v = _v, fs = _fs;
+    _sistPad = _pad;
     final doerForm = !_doerKort
         ? null
         : _s.customerReply?.kind == 'coming_down'
@@ -724,14 +838,16 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         : SpDoerForm.her;
 
     return SizedBox(
-      width: _w,
-      height: _h,
+      width: r.width,
+      height: r.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // 1–5: the map and its markers.
+          // 1–5: the map and its markers — frame-sized, clipped to the window (the card's radius 28 → 0 in fullscreen).
           Positioned.fill(
-            child: ExcludeSemantics(
+            child: ClipRRect(
+              clipper: _VinduKlipp(v, SpLiveTokens.kortRadius * (1 - fs)),
+              child: ExcludeSemantics(
               child: Listener(
                 onPointerDown: _ned,
                 onPointerMove: _flytt,
@@ -758,13 +874,23 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
                         trafficEnabled: false,
                         minMaxZoomPreference: MinMaxZoomPreference(_kp.mapMinZoom, 20),
                         gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
-                        onMapCreated: (c) => _ctl = c,
+                        onMapCreated: (c) {
+                          _ctl = c;
+                          _vurdert = -1;
+                          _folger.tving();
+                        },
                         onCameraMove: (c) => _cam = c,
                       )
                     : const ColoredBox(key: Key('sp-live-kart-test'), color: SpLiveTokens.kortBg),
               ),
             ),
+            ),
           ),
+          Positioned.fromRect(
+            rect: v,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
           // The door flash and rings (not for the far-away override, not after the reply).
           if (doerForm == SpDoerForm.her && _spiss != null) Positioned.fill(child: SpDoerRinger(key: ValueKey('ringer-$_arrivalSist'), spiss: _spiss!)),
           // The scale bar beside Google's logo (MSA §7.4): label 6.5 w800, bar 3 dp half bark half white, eased 300 ms.
@@ -794,8 +920,41 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
               child: _Knapp(
                 key: const Key('sp-live-fullskjerm'),
                 semantikk: SporingCopy.live_a11y_full_open,
+                semantikkAv: widget.fullskjermMaal ? SporingCopy.live_a11y_full_close : null,
                 onTap: widget.onFullskjerm!,
-                child: spIkon('M14 4h6v6 M20 4l-6 6 M10 20H4v-6 M4 20l6-6', size: 20, width: 2.2),
+                // Each arrow turns 180° about its own centre in 500 ms (.32,.72,0,1): out ↔ in.
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Stack(
+                    children: [
+                      for (final (sti, midt) in const [('M14 4h6v6 M20 4l-6 6', Alignment(17 / 12 - 1, 7 / 12 - 1)), ('M10 20H4v-6 M4 20l6-6', Alignment(7 / 12 - 1, 17 / 12 - 1))])
+                        AnimatedRotation(
+                          turns: widget.fullskjermMaal ? .5 : 0,
+                          alignment: midt,
+                          duration: Duration(milliseconds: widget.reduserBevegelse ? 0 : 500),
+                          curve: const Cubic(.32, .72, 0, 1),
+                          child: spIkon(sti, size: 20, width: 2.2),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          // The fullscreen pill (MSA §10): «LIVE · {stage}» over «Framme {kl} · {avstand}»; in 420 ms after 200 ms, out in 160.
+          if (fs > 0)
+            Positioned(
+              left: 64,
+              right: 64,
+              top: 12 + widget.toppLuft,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: (widget.fullskjermMaal ? (fs - .34) / .66 : (fs - .72) / .28).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, -10 * (1 - (widget.fullskjermMaal ? (fs - .34) / .66 : 1.0).clamp(0.0, 1.0))),
+                    child: Center(child: _FullPille(linje1: _pilleLinje1(), linje2: _pilleLinje2())),
+                  ),
+                ),
               ),
             ),
           // The door card (Step 17; its button Step 18).
@@ -817,34 +976,141 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
                 ),
               ),
             ),
-          // The card's inner rim: inset 0 0 0 1 rgba(255,255,255,.28), inset 0 0 34 rgba(10,24,30,.35).
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CssBox(
-                radius: BorderRadius.circular(SpLiveTokens.kortRadius),
-                shadows: [CssShadow.inset(0, 0, 0, 1, rgba(255, 255, 255, .28)), CssShadow.inset(0, 0, 34, 0, rgba(10, 24, 30, .35))],
+          // The card's inner rim: inset 0 0 0 1 rgba(255,255,255,.28), inset 0 0 34 rgba(10,24,30,.35); not in fullscreen.
+          if (fs < 1)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 1 - fs,
+                  child: CssBox(
+                    radius: BorderRadius.circular(SpLiveTokens.kortRadius * (1 - fs)),
+                    shadows: [CssShadow.inset(0, 0, 0, 1, rgba(255, 255, 255, .28)), CssShadow.inset(0, 0, 34, 0, rgba(10, 24, 30, .35))],
+                  ),
+                ),
               ),
+            ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  String _pilleLinje1() {
+    final steg = _vedDora ? SporingCopy.live_stage_door : (_l.likeVed ? SporingCopy.live_stage_near : SporingCopy.stages(false)[2]);
+    return SporingCopy.live_full_live(steg).toUpperCase();
+  }
+
+  String _pilleLinje2() {
+    if (_vedDora) return _l.langtUnna ? SporingCopy.live_time_override : SporingCopy.live_full_pill_door;
+    if (_status) return SporingCopy.live_full_pill_status;
+    final k = _l.klokke;
+    final igjen = (_f?.igjenM ?? _s.position?.remainingM?.toDouble())?.round();
+    if (k == null || igjen == null) return SporingCopy.live_full_pill_status;
+    return SporingCopy.live_full_pill(SpTid.klokke(k), SporingCopy.live_distance(igjen), ca: _l.gammel);
+  }
+}
+
+/// The window's clip: the card's rounded rect, growing to the frame.
+class _VinduKlipp extends CustomClipper<RRect> {
+  _VinduKlipp(this.v, this.radius);
+
+  final Rect v;
+  final double radius;
+
+  @override
+  RRect getClip(Size size) => RRect.fromRectAndRadius(v, Radius.circular(radius));
+
+  @override
+  bool shouldReclip(covariant _VinduKlipp old) => old.v != v || old.radius != radius;
+}
+
+/// The fullscreen pill (§3.2): 42 high, padding 0 16 0 6, the Æ badge 30, «LIVE · {STAGE}» 8.5 w800 +.16em `#9FF0D4`
+/// with the pulsing dot, and the line in Jakarta 13.5 w800 with an ellipsis.
+class _FullPille extends StatelessWidget {
+  const _FullPille({required this.linje1, required this.linje2});
+
+  final String linje1, linje2;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('sp-live-fullpille'),
+    height: 42,
+    padding: const EdgeInsets.fromLTRB(6, 0, 16, 0),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(999),
+      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xD60A202A), Color(0xED06161E)]),
+      boxShadow: [
+        BoxShadow(color: rgba(255, 255, 255, .14), spreadRadius: 1),
+        BoxShadow(color: rgba(4, 18, 26, .45), offset: const Offset(0, 3)),
+        BoxShadow(color: rgba(3, 14, 20, .9), offset: const Offset(0, 12), blurRadius: 18, spreadRadius: -10),
+      ],
+    ),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(999),
+      border: Border(top: BorderSide(color: rgba(255, 255, 255, .26), width: 1.5)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(center: Alignment(-.2, -.5), radius: .9, colors: [Colors.white, Color(0xFFEEF4F5), Color(0xFFD3E0E3)], stops: [0, .55, 1]),
+            boxShadow: [BoxShadow(color: Color(0x6604141C), offset: Offset(0, 2))],
+          ),
+          alignment: Alignment.center,
+          child: Image.asset('assets/Logo/aerend_mark_navy.png', width: 21, height: 16, fit: BoxFit.contain),
+        ),
+        const SizedBox(width: 9),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFF8A57))),
+                  const SizedBox(width: 5),
+                  Text(linje1, style: inter(8.5, weight: FontWeight.w800, em: .16, height: 1, color: const Color(0xFF9FF0D4))),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                linje2,
+                key: const Key('sp-live-fullpille-tekst'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: jakarta(13.5, em: -.01, height: 1.1, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The map buttons (§3.2): 42 × 42 (touch 48), radius 15, `rgba(10,32,42,.78)→rgba(6,22,30,.9)`, the top highlight,
 /// the 1 dp ring, `0 3 0 rgba(4,18,26,.45)` and `0 12 18 −10 rgba(3,14,20,.9)`.
 class _Knapp extends StatelessWidget {
-  const _Knapp({super.key, required this.semantikk, required this.onTap, required this.child});
+  const _Knapp({super.key, required this.semantikk, required this.onTap, required this.child, this.semantikkAv});
 
   final String semantikk;
+
+  /// The label while on (fullscreen: «Lukk fullskjerm»).
+  final String? semantikkAv;
   final VoidCallback onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: semantikk,
+    label: semantikkAv ?? semantikk,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

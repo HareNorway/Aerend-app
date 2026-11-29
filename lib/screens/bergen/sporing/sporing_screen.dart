@@ -115,7 +115,7 @@ class SporingScreen extends StatefulWidget {
   State<SporingScreen> createState() => _SporingScreenState();
 }
 
-class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserver {
+class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool _routeRead = false;
   int _id = 0;
   OpsTracking? _t;
@@ -185,6 +185,56 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
 
   /// «Jeg kommer ned»: one key per order on this screen (a retry after an error replays it).
   String? _kommerNedNokkel;
+
+  /// Step 21 (MSA §10): fullscreen — one controller for the map's clip, the sheet, the top row and the courier's pill.
+  late final AnimationController _fsC = AnimationController(vsync: this, duration: const Duration(milliseconds: 580))
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+  bool _fullskjerm = false;
+  Animation<double>? _fsAnim;
+  String? _fsModus;
+
+  /// `tracking.fullscreen_mode`: `clip` (580 ms, (.32,.72,0,1)) or the M12 fallback `fade` (a 250 ms cross-fade).
+  bool get _fsFade => (_snap?.config.fullscreenMode ?? 'clip') == 'fade';
+
+  Animation<double> get _fs {
+    final modus = _fsFade ? 'fade' : 'clip';
+    if (_fsAnim == null || _fsModus != modus) {
+      _fsModus = modus;
+      _fsAnim = CurvedAnimation(parent: _fsC, curve: _fsFade ? const Threshold(.5) : const Cubic(.32, .72, 0, 1));
+    }
+    return _fsAnim!;
+  }
+
+  /// Open or close fullscreen. A second tap while it runs is ignored; [straks] ends without animation (leaving the
+  /// screen, a stage change); reduce motion is at once too (MSA §15). Client event `tracking_fullscreen {on}`.
+  void _settFullskjerm(bool on, {bool straks = false}) {
+    if (on == _fullskjerm) return;
+    if (_fsC.isAnimating && !straks) return;
+    _fsC.duration = Duration(milliseconds: _fsFade ? 250 : 580);
+    setState(() => _fullskjerm = on);
+    if (straks || MediaQuery.of(context).disableAnimations) {
+      _fsC.value = on ? 1 : 0;
+    } else if (on) {
+      _fsC.forward();
+    } else {
+      _fsC.reverse();
+    }
+    CusBeacons.melde('tracking_fullscreen', screen: 'sporing', data: {'order_id': _id, 'on': on});
+  }
+
+  /// The top row and the time block (MSA §10): fade and rise 8 dp in the first 45 % when opening; fade back in during
+  /// the last 60 % when closing. Not touchable while away.
+  Widget _fsVekk(Widget child) {
+    final t = _fsC.value;
+    if (t <= 0) return child;
+    final op = _fullskjerm ? 1 - (t / .45).clamp(0.0, 1.0) : ((.6 - t) / .6).clamp(0.0, 1.0);
+    return IgnorePointer(
+      ignoring: t > .02,
+      child: Opacity(opacity: op, child: Transform.translate(offset: Offset(0, -8 * (1 - op)), child: child)),
+    );
+  }
   final SpRoligKlokke _rolig = SpRoligKlokke();
   Timer? _sekund;
   String? _tikkSist;
@@ -320,6 +370,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     OnbTips.instance.sett('sporing', null);
     WidgetsBinding.instance.removeObserver(this);
     _sync?.dispose();
+    _fsC.dispose();
     _sekund?.cancel();
     _timer?.cancel();
     _conn?.cancel();
@@ -489,6 +540,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   }
 
   Future<void> _onStageChange(OpsTracking next) async {
+    // Step 21: a stage change ends fullscreen without animation.
+    if (_fullskjerm) _settFullskjerm(false, straks: true);
     aeSuccess();
     if (next.stage == 3) _etterLevert(next);
     _visSkifte(next.stage);
@@ -968,9 +1021,15 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     }
     return PopScope(
       // 03 test pass (CUS-A38 b): Android back on a lone Sporing goes to Hjem instead of closing the app.
-      canPop: Navigator.of(context).canPop(),
+      // Step 21: Android back closes fullscreen first.
+      canPop: !_fullskjerm && Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _tilbake();
+        if (didPop) return;
+        if (_fullskjerm) {
+          _settFullskjerm(false);
+        } else {
+          _tilbake();
+        }
       },
       child: Scaffold(
       backgroundColor: const Color(0xFF173E48),
@@ -1155,10 +1214,20 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             onKommerNed: () => _kommerNed(snapNaa),
             onDoerSignal: _doerSignal,
             onHendelse: (cls, data) => CusBeacons.melde(cls, screen: 'sporing', data: data),
-            // Step 14: the fullscreen button shows with `tracking.fullscreen`; its tap opens fullscreen from Step 21.
-            onFullskjerm: snapNaa.flags.fullscreen ? () {} : null,
+            // Step 21: the fullscreen button (with `tracking.fullscreen`); the map is frame-sized under the card's clip.
+            onFullskjerm: snapNaa.flags.fullscreen ? () => _settFullskjerm(!_fullskjerm) : null,
+            ramme: Size(LfFrame.width, rammeH),
+            kort: Rect.fromLTWH(14, sceneTop + 10, 362, 420),
+            fullskjerm: _fs,
+            fullskjermMaal: _fullskjerm,
+            toppLuft: topp,
+            budBrikkeFull: (12.0, 64 + topp, 190.0, 108 + topp),
+            arkKey: _panelKey,
+            bunnLuft: bunn,
           )
         : null;
+    // The moved elements' share (0 card → 1 fullscreen), curved as the clip.
+    final fsE = liveKart == null ? 0.0 : _fs.value;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -1195,7 +1264,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 ),
                 2 => KeyedSubtree(
                   key: const Key('a1_sporing_kort_paavei'),
-                  child: SpSceneKart(info: info, linje: liveLinje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart, utenNedtelling: live != null, live: liveKart),
+                  child: SpSceneKart(info: info, linje: liveLinje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart, utenNedtelling: live != null, live: liveKart == null ? null : const SizedBox.expand()),
                 ),
                 _ => KeyedSubtree(
                   key: const Key('a1_sporing_kort_levert'),
@@ -1205,12 +1274,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             ),
           ),
         ),
+        // Step 21: the moving map — frame-sized, clipped to the card (or the whole frame in fullscreen).
+        if (liveKart != null) Positioned.fill(child: liveKart),
         // The header (top 12).
         Positioned(
           left: 16,
           right: 16,
           top: 12 + topp,
-          child: Row(
+          child: _fsVekk(Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               SpGlassKey(
@@ -1228,7 +1299,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 child: spIkon(kSpIkonHjelp, size: 18, width: 2.4, extra: '<circle cx="12" cy="12" r="9"/>'),
               ),
             ],
-          ),
+          )),
         ),
         if (t.isPartner) Positioned(left: 0, right: 0, top: 0, child: SizedBox(key: const Key('a1_sporing_leveres_av'), width: 0, height: 0)),
         // The ETA block (top 58) and «om N min».
@@ -1236,7 +1307,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
           left: 0,
           right: 0,
           top: 58 + topp,
-          child: Column(
+          child: _fsVekk(Column(
             children: [
               _EtaBlokk(
                 label: live?.etaLabel() ?? _etaLabel(t),
@@ -1284,7 +1355,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 ),
               ],
             ],
-          ),
+          )),
         ),
         if (_offline)
           Positioned(
@@ -1324,17 +1395,17 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               ),
             ),
           ),
-        // The courier pill (stage 3: ten px above the panel).
+        // The courier pill (stage 3: ten px above the panel); in fullscreen it glides to 12 / 64 (Step 21).
         if (visBud && s < 3)
           Positioned(
             left: 0,
             right: 0,
-            top: budTop,
+            top: budTop + (64 + topp - budTop) * fsE,
             child: IgnorePointer(
               child: Align(
                 alignment: s == 2 ? Alignment.centerLeft : Alignment.center,
                 child: Padding(
-                  padding: EdgeInsets.only(left: s == 2 ? 26 : 0),
+                  padding: EdgeInsets.only(left: s == 2 ? 26 - 14 * fsE : 0),
                   child: BudIdentitetPill(tracking: t),
                 ),
               ),
@@ -1343,11 +1414,11 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         // «Kart kommer» marker for the tests' contract (the map scene draws
         // the courier itself).
         if (s == 2 && !hent) Positioned(left: 0, top: 0, child: SizedBox(key: Key(t.livePosition != null && !t.isPartner ? 'a1_sporing_live_marker' : 'a1_sporing_ingen_marker'), width: 0, height: 0)),
-        // The bottom panel.
+        // The bottom panel; in fullscreen it slides out by its height (Step 21).
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: -(_panelH ?? 0) * fsE,
           // Bug-8b: at Levert the courier's pill sits on the panel's top edge (in place of the grab bar) instead of
           // 10 px above it, so it no longer covers the house's door.
           child: Stack(
@@ -1528,8 +1599,11 @@ class _LivePill extends StatelessWidget {
   /// 03 test pass (CUS-A24 b): no «LIVE» pulse on a cancelled order.
   final bool live;
 
+  /// Live Tracking Step 20 (screen readers): the stage pill is a live region — «Like ved», «Ved døra» are told.
   @override
-  Widget build(BuildContext context) => CssBox(
+  Widget build(BuildContext context) => Semantics(liveRegion: true, container: true, child: _bygg());
+
+  Widget _bygg() => CssBox(
     height: 42,
     radius: BorderRadius.circular(999),
     clip: true,
@@ -1632,8 +1706,11 @@ class _EtaBlokk extends StatelessWidget {
   final String label, tid;
   final double stor;
 
+  /// Live Tracking Step 20 (screen readers): the time block is a live region too (a new time, «BUDET ER HER»).
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) => Semantics(liveRegion: true, container: true, child: _bygg());
+
+  Widget _bygg() => ClipRRect(
     borderRadius: BorderRadius.circular(20),
     child: CssBox(
       radius: BorderRadius.circular(20),

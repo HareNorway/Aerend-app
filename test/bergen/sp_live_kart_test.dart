@@ -126,11 +126,11 @@ void main() {
     expect(find.byKey(const Key('sp-live-skala')), findsOneWidget);
   });
 
-  testWidgets('an old position dims Ægil to 50 % and hides the box (MSA §4)', (tester) async {
+  testWidgets('an old position dims Ægil to 50 %, no lines; the box stays (MSA §4, design frame 06)', (tester) async {
     final k = await pump(tester, snap(fixAgeS: 40));
     final aegil = k.currentState!.markers.firstWhere((m) => m.markerId.value == 'aegil');
     expect(aegil.alpha, lessThanOrEqualTo(.5 + 1e-6));
-    expect(ids(k), isNot(contains('boks')));
+    expect(ids(k), contains('boks'), reason: 'frame 06 keeps «1,9 km igjen» over the dimmed Ægil');
     expect(ids(k), isNot(contains('linjer')), reason: 'old: no lines');
   });
 
