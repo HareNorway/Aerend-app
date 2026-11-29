@@ -27,7 +27,11 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 /// (anchored 50 % 92 %), and the card's inner rim. Ægil's line sits under
 /// the card. 390 × 450; the card is left 14 → right 14, top 10, 420 tall.
 class SpSceneKart extends StatelessWidget {
-  const SpSceneKart({super.key, required this.info, required this.linje, this.ankommerTopp = ankommerDesign, this.ankommerKey, this.kart, this.utenNedtelling = false});
+  const SpSceneKart({super.key, required this.info, required this.linje, this.ankommerTopp = ankommerDesign, this.ankommerKey, this.kart, this.utenNedtelling = false, this.live});
+
+  /// Live Tracking Steps 13–17 (`tracking.live_marker`): the moving map ([SpLiveKart]) fills the card; Ægil's line is
+  /// in the sheet (the design's Google-realistic map has no bubble in the card).
+  final Widget? live;
 
   /// Live Tracking Step 6 (v1.1 §2, §5): no countdown in minutes and seconds — with the snapshot the «Ankommer om» card
   /// is gone; the time block and the minute pill are the one time.
@@ -81,7 +85,9 @@ class SpSceneKart extends StatelessWidget {
                 shadows: [CssShadow(0, 26, 44, -22, rgba(15, 31, 43, .6))],
                 // The route ahead of Ægil and Ægil himself share the `kjor`
                 // clock: kept moving in `lite`, resting halfway in `still`.
-                child: kart != null && AeKart.aktiv
+                child: live != null
+                    ? live!
+                    : kart != null && AeKart.aktiv
                     ? _EkteKart(kart: kart!, info: info, ankommerTopp: ankommerTopp, ankommerKey: ankommerKey, utenNedtelling: utenNedtelling)
                     : LfLoop(
                   essential: true,
@@ -128,7 +134,7 @@ class SpSceneKart extends StatelessWidget {
               ),
             ),
             // Ægil's line (left 24, top 394), `bobleInn .5s .4s`.
-            Positioned(
+            if (live == null) Positioned(
               left: 24,
               top: 394,
               child: SpBobleInn(

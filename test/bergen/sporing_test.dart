@@ -15,6 +15,8 @@ import 'package:aerend_customer/screens/bergen/sporing/leveringskode_card.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_copy.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_panel.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_screen.dart';
+import 'package:aerend_customer/screens/bergen/sporing/live/sp_live_bilder.dart';
+import 'package:aerend_customer/screens/bergen/sporing/live/sp_live_kart.dart';
 import 'package:aerend_customer/utils/shared_pref_utill.dart';
 
 import '../layout/reduced_motion_harness.dart';
@@ -42,6 +44,21 @@ class _FakeApi extends OpsCustomerApi {
   final Map<String, dynamic>? referralJson;
   final List<Map<String, dynamic>> contacts = [];
   final List<Map<String, dynamic>> problems = [];
+
+  /// Live Tracking Step 18: «Jeg kommer ned» answers this status (and its keys are kept).
+  int comingDownStatus = 200;
+  final List<String> comingDownKeys = [];
+
+  @override
+  Future<({int status, Map<String, dynamic>? json})> comingDown(int orderId, String idempotencyKey) async {
+    comingDownKeys.add(idempotencyKey);
+    return (
+      status: comingDownStatus,
+      json: comingDownStatus == 200
+          ? <String, dynamic>{'ok': true, 'customer_reply': {'kind': 'coming_down', 'at': DateTime.now().toUtc().toIso8601String()}, 'seq': 10}
+          : <String, dynamic>{'ok': false, 'error': 'NOT_AT_DOOR'},
+    );
+  }
 
   @override
   Future<Map<String, dynamic>> tracking(int orderId) async {
@@ -1017,5 +1034,80 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_eta'))).data, matches(RegExp(r'^\d\d:\d\d–\d\d:\d\d$')));
     expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, 'om ca. 25 min');
     expect(find.textContaining('Budet er på vei til Sandviken Bakeri.'), findsWidgets);
+  });
+
+  // ── Live Tracking Steps 13–18 (app): the moving map in the screen ─────────────────────────────────────────
+
+  testWidgets('Step 13: with tracking.live_marker the «På vei» card is the moving map; without it the old map', (tester) async {
+    SpLiveBilder.glem();
+    SpLiveBilder.googleFont = false;
+    SpLiveBilder.utenTegning = true;
+    addTearDown(() {
+      SpLiveBilder.googleFont = true;
+      SpLiveBilder.utenTegning = false;
+      SpLiveBilder.glem();
+    });
+    final p = v2(state: 'picked_up', status: 'on_the_way');
+    await _pumpSporing(tester, {...p, 'flags': {'snapshot_v2': true, 'live_marker': true}});
+    expect(find.byType(SpLiveKart), findsOneWidget);
+    expect(find.textContaining('Jeg sykler fra Sandviken Bakeri nå.'), findsWidgets, reason: "Ægil's line stays in the sheet");
+    await _pumpSporing(tester, p);
+    expect(find.byType(SpLiveKart), findsNothing, reason: "flag off: today's map");
+  });
+
+  testWidgets('Step 18: «Jeg kommer ned» — on 200 the third form and the toast; one key per order', (tester) async {
+    SpLiveBilder.glem();
+    SpLiveBilder.googleFont = false;
+    SpLiveBilder.utenTegning = true;
+    addTearDown(() {
+      SpLiveBilder.googleFont = true;
+      SpLiveBilder.utenTegning = false;
+      SpLiveBilder.glem();
+    });
+    final p = {
+      ...v2(state: 'arrived_customer', status: 'at_door', arrival: {'by': 'geofence', 'distance_m': 12}),
+      'flags': {'snapshot_v2': true, 'live_marker': true, 'door_card': true, 'coming_down': true},
+    };
+    final api = _FakeApi(payload: p);
+    await _pumpSporing(tester, p, api: api);
+    expect(find.text('Budet er her!'), findsOneWidget);
+    // The sheet covers the card's foot in this 390 × 844 test frame: call the button (the device gate hit-tests it).
+    tester.widget<GestureDetector>(find.byKey(const Key('sp-doer-knapp'))).onTap!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.comingDownKeys, hasLength(1));
+    expect(find.text('Kari vet at du kommer'), findsOneWidget);
+    expect(find.text('Kari har fått beskjed: du kommer ned'), findsOneWidget);
+    expect(find.byKey(const Key('sp-doer-knapp')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Step 18: «Jeg kommer ned» refused — «Fikk ikke sendt. Prøv igjen.» and the button returns; the retry keeps its key', (tester) async {
+    SpLiveBilder.glem();
+    SpLiveBilder.googleFont = false;
+    SpLiveBilder.utenTegning = true;
+    addTearDown(() {
+      SpLiveBilder.googleFont = true;
+      SpLiveBilder.utenTegning = false;
+      SpLiveBilder.glem();
+    });
+    final p = {
+      ...v2(state: 'arrived_customer', status: 'at_door', arrival: {'by': 'geofence', 'distance_m': 12}),
+      'flags': {'snapshot_v2': true, 'live_marker': true, 'door_card': true, 'coming_down': true},
+    };
+    final api = _FakeApi(payload: p)..comingDownStatus = 409;
+    await _pumpSporing(tester, p, api: api);
+    // The sheet covers the card's foot in this 390 × 844 test frame: call the button (the device gate hit-tests it).
+    tester.widget<GestureDetector>(find.byKey(const Key('sp-doer-knapp'))).onTap!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Fikk ikke sendt. Prøv igjen.'), findsOneWidget);
+    expect(find.text('Jeg kommer ned'), findsOneWidget);
+    // The sheet covers the card's foot in this 390 × 844 test frame: call the button (the device gate hit-tests it).
+    tester.widget<GestureDetector>(find.byKey(const Key('sp-doer-knapp'))).onTap!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.comingDownKeys, hasLength(2));
+    expect(api.comingDownKeys.toSet(), hasLength(1), reason: 'the same Idempotency-Key on the retry');
   });
 }

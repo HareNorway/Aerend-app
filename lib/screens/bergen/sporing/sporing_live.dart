@@ -126,6 +126,13 @@ class SpLive {
     };
   }
 
+  /// The box's «ca. N min» (MSA §7.1): the same minutes as the minute pill, from the calm clock.
+  int? boksMinutter() {
+    final k = klokke;
+    if (!paaVei || k == null) return null;
+    return SpTid.punktMinutter(k, naa, gammel: gammel).n;
+  }
+
   /// «Sist oppdatert for 35 s siden» while the position is old (MSA §4).
   String? alderChip() {
     if (!gammel) return null;

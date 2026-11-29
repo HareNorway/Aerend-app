@@ -20,6 +20,9 @@ import '../../../data/ops/tracking_models.dart';
 import '../../../data/ops/tracking_snapshot.dart';
 import '../../../services/tracking/tracking_sync.dart';
 import 'sporing_live.dart';
+import 'live/sp_live_kart.dart';
+import 'live/sp_lyd.dart';
+import '../../../services/customer/beacons.dart' show CusBeacons;
 import 'sporing_tid.dart';
 import '../../../data/points/points_rules.dart';
 import '../../../networking/ops/ops_butikk_api.dart';
@@ -173,6 +176,15 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   // watchdog, the refetch and the ETag poll. Null on the old payload (flag off: today's screen, untouched).
   TrackingSync? _sync;
   TrackingSnapshot? _snap;
+
+  /// Live Tracking Step 13: the newest position (socket or GET) for the moving map's model.
+  TrackingPositionMsg? _posisjon;
+
+  /// The first snapshot's status: opened at the door (or from the at_door push) → no door signal (MSA §9.4).
+  String? _forsteStatus;
+
+  /// «Jeg kommer ned»: one key per order on this screen (a retry after an error replays it).
+  String? _kommerNedNokkel;
   final SpRoligKlokke _rolig = SpRoligKlokke();
   Timer? _sekund;
   String? _tikkSist;
@@ -214,6 +226,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       },
       onOffline: (off) {
         if (mounted && !_forceOffline && off != _offline) setState(() => _offline = off);
+      },
+      onPosition: (p) {
+        if (mounted) setState(() => _posisjon = p);
       },
     );
     _sync!.start(first: json);
@@ -264,6 +279,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (harnessSnap != null) {
       _t = OpsTracking.fromJson(harnessSnap);
       _snap = TrackingSnapshot.fromJson(harnessSnap);
+      _forsteStatus = _snap!.customerStatus;
       _forskyvning = Duration.zero;
       _lastStage = _t!.stage;
       _startSekund();
@@ -275,6 +291,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       _t = widget.preloaded;
       if (TrackingSnapshot.isSnapshot(_t!.raw)) {
         _snap = TrackingSnapshot.fromJson(_t!.raw);
+        _forsteStatus = _snap!.customerStatus;
         _forskyvning = Duration(milliseconds: _snap!.serverMs - DateTime.now().millisecondsSinceEpoch);
         _startSekund();
       }
@@ -311,6 +328,38 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   }
 
   // ── data ────────────────────────────────────────────────────────────────
+
+  /// «Jeg kommer ned» (Step 18, MSA §9.3): one tap, one message to the courier. On 200 the card turns to its third
+  /// form at once (the snapshot with `customer_reply` follows) and the toast says the courier knows.
+  Future<bool> _kommerNed(TrackingSnapshot s) async {
+    final t0 = DateTime.now();
+    final key = _kommerNedNokkel ??= 'coming-down-$_id-${t0.microsecondsSinceEpoch}';
+    try {
+      final r = await _api.comingDown(_id, key);
+      final ok = r.status == 200 || (r.status == 409 && r.json?['error'] == 'ALREADY_REPLIED');
+      CusBeacons.melde('tracking_coming_down', screen: 'sporing', data: {'order_id': _id, 'ms': DateTime.now().difference(t0).inMilliseconds, 'status': r.status});
+      if (!ok || !mounted) return false;
+      final svar = r.json?['customer_reply'];
+      final naa = _snap;
+      if (naa != null && naa.customerReply == null) {
+        setState(() => _snap = TrackingSnapshot.fromJson({...naa.raw, 'customer_reply': svar is Map ? svar : {'kind': 'coming_down', 'at': DateTime.now().toIso8601String()}}));
+      }
+      showBergenToast(context, SporingCopy.live_coming_down_toast(s.courier?.firstName ?? ''));
+      final sync = _sync;
+      if (sync != null) unawaited(sync.refetch());
+      return true;
+    } catch (_) {
+      CusBeacons.melde('tracking_coming_down', screen: 'sporing', data: {'order_id': _id, 'ms': DateTime.now().difference(t0).inMilliseconds, 'status': 0});
+      return false;
+    }
+  }
+
+  /// The door signal (MSA §9.4): a firm tap and a heavy one 120 ms later, and the door sound (silent on mute).
+  void _doerSignal() {
+    AeHaptikk.fast(ny: true);
+    Future<void>.delayed(const Duration(milliseconds: 120), () => AeHaptikk.tung(ny: true));
+    SpLyd.doer();
+  }
 
   Future<void> _refresh() async {
     if (_forceOffline) return;
@@ -349,7 +398,12 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       final changed = _lastStage != null && next.stage != _lastStage;
       setState(() {
         _t = next;
-        if (snap != null) _snap = snap;
+        if (snap != null) {
+          // «Like ved» (MSA §4, plan Step 16): one light tick when it comes.
+          if (snap.near && snap.isOnTheWay && _snap != null && !_snap!.near) AeHaptikk.tikk(ny: true);
+          _snap = snap;
+          _forsteStatus ??= snap.customerStatus;
+        }
         _offline = false;
         _missing = false;
         final iw = next.raw['issue_window'];
@@ -1083,6 +1137,29 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         ? SporingCopy.order_status_finding_courier
         : live?.pille(t.stageLabel) ?? t.stageLabel;
 
+    // Live Tracking Steps 13–17 (`tracking.live_marker`): the moving map in the «På vei» card. The sheet covers its
+    // bottom by [dekkKart]; the courier's pill sits 12 inside its left edge.
+    final snapNaa = _snap;
+    final dekkKart = _panelH == null ? 0.0 : math.max(0.0, sceneTop + 10 + 420 - (rammeH - _panelH!));
+    final Widget? liveKart = live != null && snapNaa != null && snapNaa.flags.liveMarker && !hent && (live.paaVei || live.vedDora)
+        ? SpLiveKart(
+            key: ValueKey('sp-live-kart-$_id'),
+            snap: snapNaa,
+            live: live,
+            naa: () => _naa,
+            posisjon: _posisjon,
+            dekk: dekkKart,
+            budBrikke: visBud ? (12.0, budTop - sceneTop - 10, 190.0, budTop - sceneTop - 10 + 44) : null,
+            apnetIStanden: _forsteStatus == TrackingSnapshot.atDoor,
+            reduserBevegelse: MediaQuery.of(context).disableAnimations,
+            onKommerNed: () => _kommerNed(snapNaa),
+            onDoerSignal: _doerSignal,
+            onHendelse: (cls, data) => CusBeacons.melde(cls, screen: 'sporing', data: data),
+            // Step 14: the fullscreen button shows with `tracking.fullscreen`; its tap opens fullscreen from Step 21.
+            onFullskjerm: snapNaa.flags.fullscreen ? () {} : null,
+          )
+        : null;
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1118,7 +1195,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 ),
                 2 => KeyedSubtree(
                   key: const Key('a1_sporing_kort_paavei'),
-                  child: SpSceneKart(info: info, linje: liveLinje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart, utenNedtelling: live != null),
+                  child: SpSceneKart(info: info, linje: liveLinje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart, utenNedtelling: live != null, live: liveKart),
                 ),
                 _ => KeyedSubtree(
                   key: const Key('a1_sporing_kort_levert'),
