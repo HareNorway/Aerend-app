@@ -524,6 +524,12 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (h == null || _hGjort || s == null) return;
     _hGjort = true;
     final skjerm = '${h['skjerm'] ?? 'start'}';
+    // Screens (the quay, a sheet): the shooter's marker once the route and the sheet have settled.
+    if (const {'start', 'vilkaar', 'pynt', 'liste', 'kart'}.contains(skjerm)) {
+      Timer(const Duration(milliseconds: 1500), () {
+        if (mounted) HjemHarness.lopetHoldt(0);
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       switch (skjerm) {
@@ -1247,6 +1253,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       body: Stack(
         children: [
           Positioned.fill(child: _feltLag()),
+          if (!_laster && _fase == _Fase.start) Positioned.fill(child: _start()),
           SafeArea(
         // Design (9) 1:1 plan Step 4: the delivery strip floats over the scene, as the design's (46 px on the quay and
         // the end screen, the slim 28 px one in play).
@@ -1256,7 +1263,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
               child: _laster
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFF7FF0CB)))
                   : switch (_fase) {
-                      _Fase.start => _start(),
+                      _Fase.start => const SizedBox.shrink(), // edge to edge, under the safe area (above)
                       _Fase.spill || _Fase.pause => _spill(),
                       _Fase.slutt => _sluttOverFelt(),
                     },
@@ -1297,8 +1304,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   Widget _start() {
     final s = _s;
     if (s == null || _stengt) {
-      return _Melding(key: const Key('lopet-stengt'), tekst: LopetCopy.stengt, knapp: LopetCopy.tilSporing, onTap: _tilSporing);
+      return SafeArea(child: _Melding(key: const Key('lopet-stengt'), tekst: LopetCopy.stengt, knapp: LopetCopy.tilSporing, onTap: _tilSporing));
     }
+    // Gamification plan Step 5: the quay is drawn edge to edge (the hill behind the status bar, as the design's frame);
+    // everything on it keeps the safe area.
+    final pad = MediaQuery.paddingOf(context);
     _hentPremier();
     final igjen = _igjen;
     final beste = LopetLager.beste(s.week) ?? s.personalBestM;
@@ -1307,7 +1317,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     final kort = MediaQuery.sizeOf(context).height < 720;
     final liste = ListView(
       key: const Key('lopet-start'),
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 4),
+      padding: EdgeInsets.fromLTRB(14, 16, 14, 4 + pad.bottom),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1385,8 +1395,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         if (_fase == _Fase.start) _kaiTikk.value++;
       });
     }
-    // Short screens (the iPhone SE, T24) keep the quay as a band behind the strip and the sheet right under it.
-    final arkTopp = kort ? 64.0 : 302.0;
+    // Short screens (the iPhone SE, T24) keep the quay as a band behind the strip and the sheet right under it. Else the
+    // sheet at the design's 302 in the scene's scale (Home's scene is the 390 px design scaled to the width), so the
+    // moored boat keeps its place above it.
+    final arkTopp = kort ? 64.0 : 302.0 * MediaQuery.sizeOf(context).width / 390;
     return ClipRect(
       child: TweenAnimationBuilder<double>(
         key: const Key('lopet-kai'),
@@ -1396,11 +1408,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         builder: (_, v, child) => v == 0 ? child! : ClipPath(clipper: _Bolge(v), child: FractionalTranslation(translation: Offset(0, -v * .35), child: child)),
         child: Stack(
           children: [
-            Positioned(left: 0, right: 0, top: 0, height: arkTopp + 40, child: IgnorePointer(child: RepaintBoundary(child: _kaiScene(look, arkTopp + 40)))),
+            Positioned(left: 0, right: 0, top: 0, height: pad.top + arkTopp + 40, child: IgnorePointer(child: RepaintBoundary(child: _kaiScene(look, pad.top + arkTopp + 40, pad.top)))),
             Positioned(
               left: 0,
               right: 0,
-              top: arkTopp,
+              top: pad.top + arkTopp,
               bottom: 0,
               child: DecoratedBox(
                 key: const Key('lopet-start-ark'),
@@ -1413,7 +1425,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                 child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(28)), child: liste),
               ),
             ),
-            if (!kort) Positioned(right: 14, top: 72, child: LopetPyntKnapp(onTap: _pynt)),
+            if (!kort) Positioned(right: 14, top: pad.top + 72, child: LopetPyntKnapp(onTap: _pynt)),
           ],
         ),
       ),
@@ -1423,8 +1435,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
 
   /// Home's scene (the same widget, as a window onto Vågen: no floats, raft or Fjordfiske pill), with the boat moored
   /// at the quay; in widget tests a plain sky-over-water stand-in.
-  Widget _kaiScene(LopetLook look, double kaiH) {
+  Widget _kaiScene(LopetLook look, double kaiH, [double topp = 0]) {
     final atlas = _atlas, s = _s;
+    final k = MediaQuery.sizeOf(context).width / 390; // LfFrame's scale
     final boat = Positioned.fill(
       key: const Key('lopet-kai-baat'),
       child: atlas == null || s == null
@@ -1437,7 +1450,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                 vimpel: _pyntId(s.equipped['pennant']),
                 figur: _pyntId(s.equipped['figurehead']),
                 rolig: MediaQuery.disableAnimationsOf(context),
-                vannTopp: LopetScreen.hjemScene ? 127 : 200,
+                // The scene's water line on the screen (200 design px scaled, under the safe area) in the painter's scale.
+                vannTopp: (200 * k + topp) / math.min(1.1, k),
                 repaint: _kaiTikk,
               ),
             ),
@@ -1456,9 +1470,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       );
     }
     // Design (9) 1:1 plan Step 4: the design's quay is Home's scene with its 73 px offset (`uOff −73`): Bryggen from 73 to
-    // 200, Vågen under it, and the hill's colour above (Bryggen's top row) behind the strip.
-    // Home's scene as on Home (its Bryggen shader draws in screen space, so it is not moved); the moored boat lies on
-    // its waterline (127 design px) as the design's lies on its own.
+    // 200, Vågen under it, and the hill above behind the strip. Gamification plan Step 5 (open item c): Home's scene with
+    // its water line at 200 (`vannTopp`), so Bryggen's canvas is 200 high and the shader draws it 73 px lower, as the
+    // design's; the moored boat lies on that waterline.
     final vaer = _hjemVaer();
     return Stack(
       children: [
@@ -1476,6 +1490,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
               nappAvailable: false,
               vindu: true,
               utenAegil: true,
+              vannTopp: 200 + topp / k,
             ),
           ),
         ),

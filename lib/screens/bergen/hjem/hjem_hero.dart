@@ -82,6 +82,7 @@ class HjemHero extends StatefulWidget {
     this.extraHeight = 0,
     this.vindu = false,
     this.utenAegil = false,
+    this.vannTopp = _kWater,
   });
 
   final HjemVaer vaer;
@@ -114,6 +115,10 @@ class HjemHero extends StatefulWidget {
   /// Design (9) 1:1 plan Step 4: Fjordløpet's quay shows Bryggen and Vågen only — no Ægil fishing on the water (the
   /// moored boat is drawn over the scene).
   final bool utenAegil;
+
+  /// Gamification plan Step 5: where Vågen begins (127 on Hjem). Fjordløpet's quay uses the design's 200: Bryggen's
+  /// canvas is then 200 high (`uOff` −73, the scene above it shows the hill), as the design's quay.
+  final double vannTopp;
 
   @override
   State<HjemHero> createState() => _HjemHeroState();
@@ -269,7 +274,7 @@ class _HjemHeroState extends State<HjemHero> {
             left: 0,
             top: 0,
             width: 390,
-            height: _kWater,
+            height: widget.vannTopp,
             child: KeyedSubtree(
               // Lys plan Step 2: where the Hjem show aims its sun/moon. Only Hjem's own scene carries these global
               // anchors: the window copy (Fjordløpet's quay, `vindu`) is mounted while Hjem's is still in the tree, and
@@ -278,6 +283,7 @@ class _HjemHeroState extends State<HjemHero> {
               child: HjemBryggen(
               key: ValueKey(v),
               kind: BergenWeather.values.byName(v.name),
+              h: widget.vannTopp,
               still: Image.asset(v.bryggen, fit: BoxFit.fill, filterQuality: FilterQuality.medium, gaplessPlayback: true),
               onFrame: _bryggenFrame,
             ),
@@ -287,14 +293,14 @@ class _HjemHeroState extends State<HjemHero> {
           Positioned(
             left: 0,
             right: 0,
-            top: _kWater,
+            top: widget.vannTopp,
             bottom: 0,
             child: Stack(
               children: [
                 Positioned.fill(child: KeyedSubtree(key: vi ? null : ModusAnkre.vann, child: ColoredBox(color: v.seaBase))),
                 Positioned.fill(
                   child: RepaintBoundary(
-                    child: SjoWater(palette: v.sea, regn: v.regn, reflection: v.bryggen, reflectionHeight: _kWater, fogColor: v.fog, ripples: _ripples, onTick: _onWaterTick, liveReflection: _speil),
+                    child: SjoWater(palette: v.sea, regn: v.regn, reflection: v.bryggen, reflectionHeight: widget.vannTopp, fogColor: v.fog, ripples: _ripples, onTick: _onWaterTick, liveReflection: _speil),
                   ),
                 ),
                 const Positioned.fill(
