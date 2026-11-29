@@ -523,7 +523,7 @@ class _PoengKreditertState extends State<PoengKreditert> with TickerProviderStat
               SizedBox(height: 8 * s),
               Text(KrCopy.tittel, textAlign: TextAlign.center, style: bDisplay(context, 27, letterSpacingEm: -.025, color: Colors.white).copyWith(height: 1.1)),
               SizedBox(height: 8 * s),
-              Text(KrCopy.under, textAlign: TextAlign.center, style: bText(context, 13.5, weight: FontWeight.w600, color: const Color.fromRGBO(255, 255, 255, .78))),
+              Text(KrCopy.under, textAlign: TextAlign.center, style: bText(context, 13.5, weight: FontWeight.w600, color: const Color(0xFFD5E3E7))), // design #D5E3E7 (Gamification Step 8)
             ],
           ),
         ),
@@ -770,7 +770,7 @@ class _Rad extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(rad.tittel, style: bText(context, 14, weight: FontWeight.w800, color: Colors.white)),
-                Text(rad.under, style: bText(context, 12, weight: FontWeight.w600, color: const Color.fromRGBO(255, 255, 255, .7))),
+                Text(rad.under, style: bText(context, 12, weight: FontWeight.w600, color: const Color(0xFFB9CDD4))),
               ],
             ),
           ),
@@ -844,7 +844,7 @@ class _Kort extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(KrCopy.saldo, style: bText(context, 11, weight: FontWeight.w800, letterSpacingEm: .1, color: const Color.fromRGBO(255, 255, 255, .62))),
+                          Text(KrCopy.saldo, style: bText(context, 11, weight: FontWeight.w800, letterSpacingEm: .08, color: const Color(0xFFB9CDD4))),
                           Row(
                             children: [
                               Transform.scale(
