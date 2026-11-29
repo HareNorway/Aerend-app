@@ -2235,7 +2235,7 @@ class _AegilArm extends CustomPainter {
         ..color = const Color.fromRGBO(10, 20, 26, .35)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
       c.drawOval(r.inflate(.55), strek);
-      c.drawOval(r, Paint()..shader = const RadialGradient(center: Alignment(-.24, -.4), radius: .7, colors: [Color(0xFFCB8862), Color(0xFFAF6C4B), Color(0xFF8A4F33)], stops: [0, .58, 1]).createShader(r));
+      c.drawOval(r, Paint()..shader = const RadialGradient(center: Alignment(-.24, -.4), radius: .98, /* CSS farthest-corner */ colors: [Color(0xFFCB8862), Color(0xFFAF6C4B), Color(0xFF8A4F33)], stops: [0, .58, 1]).createShader(r));
       // the knuckle line
       c.drawArc(const Rect.fromLTWH(3, -1.4, 5, 6), .3, 2.5, false, Paint()
         ..style = PaintingStyle.stroke

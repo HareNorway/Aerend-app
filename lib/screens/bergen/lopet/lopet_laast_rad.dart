@@ -52,7 +52,7 @@ class _LopetLaastRadState extends State<LopetLaastRad> {
       onTap: () => GameHaptics.felles.play(HaptikkId.u09),
       child: Container(
         key: const Key('lopet-laast-rad'),
-        margin: const EdgeInsets.only(top: 14, bottom: 14),
+        margin: const EdgeInsets.only(bottom: 14), // the screen gives the 14 above
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
@@ -60,9 +60,10 @@ class _LopetLaastRadState extends State<LopetLaastRad> {
           border: Border.all(color: const Color.fromRGBO(255, 255, 255, .14)),
           boxShadow: const [BoxShadow(color: Color.fromRGBO(4, 18, 26, .8), offset: Offset(0, 14), blurRadius: 22, spreadRadius: -16)],
         ),
-        foregroundDecoration: const BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          gradient: RadialGradient(center: Alignment(-.76, -1), radius: .9, colors: [Color.fromRGBO(255, 255, 255, .14), Color.fromRGBO(255, 255, 255, 0)], stops: [0, .6]),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          // Design radial-gradient(90% 60% at 12% 0%): an ellipse 90 % of the width by 60 % of the height.
+          gradient: const RadialGradient(center: Alignment(-.76, -1), radius: .5, colors: [Color.fromRGBO(255, 255, 255, .14), Color.fromRGBO(255, 255, 255, 0)], stops: [0, .6], transform: _Ellipse()),
         ),
         child: Row(
           children: [
@@ -114,4 +115,19 @@ class _Livring extends CustomPainter {
 
   @override
   bool shouldRepaint(_Livring old) => false;
+}
+
+/// Stretches a RadialGradient of radius .5 (half the short side) into the design's 90 % × 60 % ellipse.
+class _Ellipse extends GradientTransform {
+  const _Ellipse();
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    final r = bounds.shortestSide * .5;
+    final c = Offset(bounds.left + bounds.width * .12, bounds.top);
+    return Matrix4.identity()
+      ..translate(c.dx, c.dy)
+      ..scale(bounds.width * .9 / r, bounds.height * .6 / r)
+      ..translate(-c.dx, -c.dy);
+  }
 }

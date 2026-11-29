@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
@@ -17,11 +18,15 @@ class LopetLyd {
 
   bool on;
   final Map<String, AudioPool> _pools = {};
+  final Map<String, int> _iBruk = {}; // low-latency players playing now, per sound
   bool _lastet = false;
   int _kasseN = 0;
   DateTime _kasseT = DateTime.fromMillisecondsSinceEpoch(0);
 
   static const List<String> navn = ['bytte', 'naer', 'full', 'vest', 'port', 'rekord', 'treff', 'blip'];
+
+  /// Each sound's length in ms (assets/game/sounds): a low-latency player goes back to its pool after it.
+  static const Map<String, int> _ms = {'bytte': 200, 'naer': 150, 'full': 350, 'vest': 280, 'port': 600, 'rekord': 800, 'treff': 360, 'blip': 150};
 
   /// Loads every sound (call when the session opens).
   Future<void> last() async {
@@ -50,12 +55,24 @@ class LopetLyd {
   void spill(String n) {
     if (!on || LopetAB.noLyd || DateTime.now().isBefore(_stilleTil)) return;
     try {
-      final f = _pools[n]?.start(volume: .9);
-      // Low latency has no «completed» event: the player goes back to the pool after the sound (all are ≤ 0.8 s).
-      if (f != null && _modus == PlayerMode.lowLatency) {
+      final pool = _pools[n];
+      if (pool == null) return;
+      final lav = _modus == PlayerMode.lowLatency;
+      // A pool with every player busy skips the sound: a new player would be made inside the pool's lock (native calls
+      // on the main thread) and leak when it came back to a full pool (review 2026-11-30).
+      if (lav && (_iBruk[n] ?? 0) >= pool.maxPlayers) return;
+      final f = pool.start(volume: .9);
+      // Low latency has no «completed» event: the player goes back to the pool after its own sound.
+      if (lav) {
+        _iBruk[n] = (_iBruk[n] ?? 0) + 1;
+        final ms = (_ms[n] ?? 180) + 60;
+        void ferdig() => _iBruk[n] = math.max(0, (_iBruk[n] ?? 1) - 1);
         unawaited(f.then<void>((stop) {
-          Timer(const Duration(seconds: 1), () => unawaited(stop().catchError((_) {})));
-        }, onError: (_) {}));
+          Timer(Duration(milliseconds: ms), () {
+            ferdig();
+            unawaited(stop().catchError((_) {}));
+          });
+        }, onError: (_) => ferdig()));
       }
     } catch (_) {}
   }

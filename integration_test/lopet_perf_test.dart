@@ -180,6 +180,7 @@ void main() {
           for (var i = 0; i < 40 && find.byKey(const Key('lopet-spill')).evaluate().isEmpty; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
+          if (find.byKey(const Key('lopet-spill')).evaluate().isEmpty) break;
           runs++;
           start = vsync.length;
         }
@@ -273,7 +274,7 @@ void main() {
       'raster_ms': _stats(r),
       'interval_hist_1ms': hist,
       'long_frames': lange,
-      if (_soakS > 0) 'soak': {'seconds': _soakS, 'runs': runs, 'windows': vinduer.length},
+      if (_soakS > 0) 'soak': {'seconds_asked': _soakS, 'seconds_played': _r(playedMs / 1000), 'runs': runs, 'windows': vinduer.length},
       'refresh_hz_guess': median > 0 ? _r(1000 / median) : null,
       'median_interval_ms': _r(median),
       'display_refresh_hz_reported': _r(display.refreshRate),

@@ -252,6 +252,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _aegLei?.dispose();
     _sluttScroll.dispose();
     _forhand?.dispose();
+    _forhand = null;
     _hudPumpe?.cancel();
     _hudTikk.dispose();
     _hud.dispose();
@@ -576,10 +577,13 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _forhand = FjordLoop(FjordSim(s.course, 'none'));
     setState(() => _overgang = true);
     Future<void>.delayed(LopetScreen.overgang, () {
+      if (!mounted) return; // dispose() has disposed the preview
       _forhand?.dispose();
       _forhand = null;
-      if (!mounted) return;
-      _overgang = false;
+      setState(() => _overgang = false);
+      // Covered or in the background meanwhile: stay on the quay (review 2026-11-30).
+      final ls = WidgetsBinding.instance.lifecycleState;
+      if (ls != null && ls != AppLifecycleState.resumed) return;
       _settSeil();
     });
   }
@@ -1412,7 +1416,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         key: const Key('lopet-kai'),
         tween: Tween<double>(begin: 0, end: _overgang ? 1 : 0),
         duration: LopetScreen.overgang,
-        builder: (_, v, child) => v == 0 ? child! : ClipPath(clipper: _Bolge(v, DateTime.now().microsecondsSinceEpoch / 1e6 % 3600), child: child),
+        // Always the same ClipPath (a swap at the wave's start would remount the quay: its scene, the list's scroll).
+        builder: (_, v, child) => ClipPath(clipper: _Bolge(v, DateTime.now().microsecondsSinceEpoch / 1e6 % 3600), child: child),
         child: Stack(
           children: [
             Positioned(left: 0, right: 0, top: 0, height: pad.top + arkTopp + 40, child: IgnorePointer(child: RepaintBoundary(child: _kaiScene(look, pad.top + arkTopp + 40, pad.top, kort)))),
@@ -2455,6 +2460,7 @@ class _Bolge extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
+    if (v <= 0) return Path()..addRect(Offset.zero & size);
     final u = v.clamp(0.0, 1.0);
     final e = u < .5 ? 4 * u * u * u : 1 - math.pow(-2 * u + 2, 3) / 2;
     final yF = size.height + 40 - (size.height + 110) * e;
@@ -2893,11 +2899,12 @@ class _BaktTekstState extends State<_BaktTekst> {
   String? _nokkel;
   double _marg = 0;
 
-  ui.Image? _lag(double dpr) {
+  ui.Image? _lag(double dpr, TextScaler skala) {
     final st = widget.stil;
-    final key = '${widget.tekst}|${st.hashCode}|$dpr';
+    final key = '${widget.tekst}|${st.hashCode}|$dpr|${skala.scale(100)}';
     if (key == _nokkel && _bilde != null) return _bilde;
-    final tp = TextPainter(text: TextSpan(text: widget.tekst, style: st), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    // The same text scaler as the Text it stands behind (the player's text size), so the glyphs land where it lays out.
+    final tp = TextPainter(text: TextSpan(text: widget.tekst, style: st), textDirection: TextDirection.ltr, maxLines: 1, textScaler: skala)..layout();
     var m = 2.0;
     for (final sh in st.shadows ?? const <Shadow>[]) {
       m = math.max(m, sh.blurRadius * 2 + math.max(sh.offset.dx.abs(), sh.offset.dy.abs()) + 2);
@@ -2907,7 +2914,9 @@ class _BaktTekstState extends State<_BaktTekst> {
     final c = Canvas(rec)..scale(dpr);
     tp.paint(c, Offset(m, m));
     tp.dispose();
-    final ny = rec.endRecording().toImageSync(math.max(1, (w * dpr).ceil()), math.max(1, (h * dpr).ceil()));
+    final bilde = rec.endRecording();
+    final ny = bilde.toImageSync(math.max(1, (w * dpr).ceil()), math.max(1, (h * dpr).ceil()));
+    bilde.dispose();
     _bilde?.dispose(); // the last frame's display list keeps its own reference
     _bilde = ny;
     _nokkel = key;
@@ -2924,7 +2933,7 @@ class _BaktTekstState extends State<_BaktTekst> {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final img = _lag(dpr);
+    final img = _lag(dpr, MediaQuery.textScalerOf(context));
     return CustomPaint(
       painter: img == null ? null : _BaktTekstMaler(img, _marg, dpr),
       child: Text(widget.tekst, key: widget.tekstKey, maxLines: 1, style: widget.stil.copyWith(color: const Color(0x00000000), shadows: const [])),
