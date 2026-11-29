@@ -211,6 +211,10 @@ class LopetSea9 {
   /// A new run starts on clean water: the map is anchored to the course and every run starts at 0 m, so the last run's
   /// rings and streaks (its crash among them) would come back ahead of the boat (2026-11-24, emulator).
   void clearFoam() {
+    _gen++;
+    _flater = false;
+    _siden.clear();
+    _kjede = 0;
     final f = _foam;
     if (f != null) {
       f.dispose();
@@ -253,14 +257,83 @@ class LopetSea9 {
 
   /// Fades the map and adds this frame's stamps. [atlas] is the sprite image, [src]/[geo] its tables, [density] its
   /// px per design px.
+  ///
+  /// Gamification plan Step 11 (soak crash): each frame's map is drawn from the one before, and a `toImageSync` image
+  /// keeps its drawing — so the maps formed a chain as long as the run (60 a second). Released at the next run, that
+  /// chain was destroyed recursively on the raster thread and overflowed its stack (SIGSEGV after a ~90 s run on the
+  /// Vivo). Every 30 maps the current one is flattened into a plain raster image (`Picture.toImage`, which keeps no
+  /// drawing); the frames drawn while that is under way are drawn again on top of it. The chain stays ≤ ~32 deep.
   void updateFoam(double dtf, {required ui.Image atlas, required Float32List src, required Float32List geo, required double density, required bool on}) {
     if (!on) {
       _nSt = 0;
       return;
     }
+    final n = _nSt;
+    if (_flater) _siden.add(_FoamSteg(dtf, Float32List.fromList(Float32List.sublistView(_st, 0, n * 6)), n, atlas, src, geo));
+    final old = _foam;
+    final img = _foamSteg(old, dtf, _st, n, atlas, src, geo);
+    _nSt = 0;
+    if (old != null) {
+      old.dispose();
+      liveImages--;
+    }
+    _foam = img;
+    liveImages++;
+    if (++_kjede >= flatEtter && !_flater) _flat();
+  }
+
+  // The flattening (see [updateFoam]).
+  /// Maps between flattenings (tests may raise it to compare with no flattening).
+  static int flatEtter = 30;
+
+  /// How many maps hang on the last flat one now (tests).
+  int get kjede => _kjede;
+  int _kjede = 0, _gen = 0;
+  bool _flater = false;
+  final List<_FoamSteg> _siden = [];
+
+  void _flat() {
+    final snap = _foam;
+    if (snap == null) return;
+    _flater = true;
+    _siden.clear();
+    final gen = _gen;
+    final rec = ui.PictureRecorder();
+    Canvas(rec).drawImage(snap, Offset.zero, _fadePaint);
+    final pic = rec.endRecording();
+    pic.toImage(fw, fh).then((flat) {
+      pic.dispose();
+      if (gen != _gen || _foam == null) {
+        flat.dispose(); // the map was cleared or disposed meanwhile
+        return;
+      }
+      // Draw again what came after the snapshot, on the flat image.
+      var img = flat;
+      for (final o in _siden) {
+        final ny = _foamSteg(img, o.dtf, o.st, o.n, o.atlas, o.src, o.geo);
+        img.dispose();
+        img = ny;
+      }
+      final gammel = _foam!;
+      gammel.dispose(); // the old chain goes with it (≤ ~32 deep)
+      _foam = img; // liveImages unchanged: one map out, one in
+      _kjede = _siden.length;
+      _siden.clear();
+      _flater = false;
+    }, onError: (_) {
+      pic.dispose();
+      if (gen == _gen) {
+        _flater = false;
+        _siden.clear();
+        _kjede = 0;
+      }
+    });
+  }
+
+  /// One step of the map: [old] faded by [dtf], then [n] stamps from [st].
+  ui.Image _foamSteg(ui.Image? old, double dtf, Float32List st, int n, ui.Image atlas, Float32List src, Float32List geo) {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec, Rect.fromLTWH(0, 0, fw.toDouble(), fh.toDouble()));
-    final old = _foam;
     if (old != null) {
       // The design's fade, max(t − 0.0055·dt, 0) · 0.985^dt, with plain blend modes: a colour matrix on this offscreen
       // image did nothing under Impeller (2026-11-24, emulator: every ring and streak stayed on the water).
@@ -273,12 +346,12 @@ class LopetSea9 {
     } else {
       c.drawColor(const Color(0xFF000000), BlendMode.src);
     }
-    if (_nSt > 0) {
+    if (n > 0) {
       final pos = _fPos, uv = _fUv, col = _fCol;
-      for (var i = 0; i < _nSt; i++) {
-        final o = i * 6, id = _st[o + 5].toInt(), g = id * 4;
-        final sx = _st[o + 2], sy = _st[o + 3];
-        final x0 = _st[o] - geo[g + 2] * sx, y0 = _st[o + 1] - geo[g + 3] * sy, x1 = x0 + geo[g] * sx, y1 = y0 + geo[g + 1] * sy;
+      for (var i = 0; i < n; i++) {
+        final o = i * 6, id = st[o + 5].toInt(), g = id * 4;
+        final sx = st[o + 2], sy = st[o + 3];
+        final x0 = st[o] - geo[g + 2] * sx, y0 = st[o + 1] - geo[g + 3] * sy, x1 = x0 + geo[g] * sx, y1 = y0 + geo[g + 1] * sy;
         final p = i * 12;
         pos[p] = x0;
         pos[p + 1] = y0;
@@ -305,7 +378,7 @@ class LopetSea9 {
         uv[p + 9] = v1;
         uv[p + 10] = u0;
         uv[p + 11] = v1;
-        final a = (_st[o + 4].clamp(0.0, 1.0) * 255).round();
+        final a = (st[o + 4].clamp(0.0, 1.0) * 255).round();
         final cc = (a << 24) | 0x00FF0000;
         for (var j = 0; j < 6; j++) {
           col[i * 6 + j] = cc;
@@ -316,21 +389,16 @@ class LopetSea9 {
         _stampShader = ImageShader(atlas, TileMode.clamp, TileMode.clamp, Matrix4Identity.m, filterQuality: FilterQuality.medium);
       }
       _stampPaint.shader = _stampShader;
-      final n = _nSt;
       c.drawVertices(
           ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(pos, 0, n * 12),
               textureCoordinates: Float32List.sublistView(uv, 0, n * 12), colors: Int32List.sublistView(col, 0, n * 6)),
           BlendMode.modulate,
           _stampPaint);
     }
-    _nSt = 0;
-    final img = rec.endRecording().toImageSync(fw, fh);
-    if (old != null) {
-      old.dispose();
-      liveImages--;
-    }
-    _foam = img;
-    liveImages++;
+    final pic = rec.endRecording();
+    final img = pic.toImageSync(fw, fh);
+    pic.dispose();
+    return img;
   }
 
   // ── the water ─────────────────────────────────────────────────────────────
@@ -456,6 +524,9 @@ class LopetSea9 {
   }
 
   void dispose() {
+    _gen++;
+    _flater = false;
+    _siden.clear();
     final f = _foam;
     if (f != null) {
       f.dispose();
@@ -476,4 +547,14 @@ class LopetSea9 {
 /// The identity matrix for an ImageShader (no allocation per frame).
 class Matrix4Identity {
   static final Float64List m = Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+}
+
+/// A foam step kept while the map is being flattened (drawn again on the flat image).
+class _FoamSteg {
+  _FoamSteg(this.dtf, this.st, this.n, this.atlas, this.src, this.geo);
+  final double dtf;
+  final Float32List st;
+  final int n;
+  final ui.Image atlas;
+  final Float32List src, geo;
 }

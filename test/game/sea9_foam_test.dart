@@ -76,4 +76,38 @@ void main() {
     LopetSea9.dpr = 1;
     s.dispose();
   });
+
+  test('Gamification Step 11: the map is flattened every 30 frames — the same pixels, and no chain as long as the run', () async {
+    final a = await LopetAtlas9.build(density: 2);
+    final p = (await LopetSea9.load())!;
+    Future<List<int>> spill(int flatEtter) async {
+      LopetSea9.flatEtter = flatEtter;
+      final s = LopetSea9(p, LopetMode.dag);
+      var maks = 0;
+      for (var f = 0; f < 150; f++) {
+        if (f % 5 == 0) s.stamp(a.id('ringS'), 20.0 + f % 90, 40.0 + (f * 3) % 400, 1, 1, .8);
+        s.updateFoam(1, atlas: a.image, src: a.src, geo: a.geo, density: a.density, on: true);
+        if (s.kjede > maks) maks = s.kjede;
+        await Future<void>.delayed(Duration.zero); // lets a flattening finish, as frames do
+      }
+      for (var k = 0; k < 20 && s.kjede > 40; k++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final d = (await s.foamImage!.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List().toList();
+      if (flatEtter == 30) expect(maks, lessThan(60), reason: 'the chain stays short');
+      s.dispose();
+      return d;
+    }
+
+    final flat = await spill(30);
+    final kjede = await spill(1 << 30);
+    LopetSea9.flatEtter = 30;
+    var diff = 0;
+    for (var k = 0; k < flat.length; k++) {
+      final d = (flat[k] - kjede[k]).abs();
+      if (d > diff) diff = d;
+    }
+    expect(diff, lessThanOrEqualTo(1), reason: 'flattening does not change the map');
+    a.dispose();
+  });
 }
