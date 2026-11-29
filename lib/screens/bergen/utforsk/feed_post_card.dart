@@ -948,7 +948,8 @@ class _FeedPostCardState extends State<FeedPostCard>
   /// The media tile's box: the product post's height from its media, the
   /// offer post's pictures at 4:3 (the Partner preview's `aspect-ratio:4/3`).
   Widget _tile({required bool tilbud, required double h, required Widget child}) =>
-      tilbud ? AspectRatio(aspectRatio: 4 / 3, child: child) : SizedBox(height: h, child: child);
+      // Gamification plan Step 9 (design «Feed-media»): an offer post's picture is the design's fixed 240 px (was 4:3).
+      tilbud ? SizedBox(height: 240, child: child) : SizedBox(height: h, child: child);
 
   /// The gold «Tilbud» tag of the preview (`#F8D777 → #F2C14E`, a 2px edge).
   static const String _svgMerke =
@@ -1051,7 +1052,7 @@ class _FeedPostCardState extends State<FeedPostCard>
     shadows: [
       CssShadow.inset(0, 1, 0, 0, rgba(255, 255, 255, .6)),
       const CssShadow(0, 2, 0, 0, Color(0xFFB8821A)),
-      CssShadow(0, 8, 12, -8, rgba(35, 32, 29, .7)),
+      CssShadow(0, 8, 12, -8, rgba(3, 16, 24, .8)), // design (Gamification Step 9)
     ],
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -1083,9 +1084,10 @@ class _FeedPostCardState extends State<FeedPostCard>
               height: 6,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3),
+                // Design «Feed · bildeprikker»: inactive .35 (Lys rgba(30,79,92,.25)), active white (Lys the title colour).
                 color: i == _side
-                    ? (lys ? LysPalett.fjord : Colors.white)
-                    : (lys ? const Color.fromRGBO(35, 32, 29, .22) : rgba(255, 255, 255, .3)),
+                    ? (lys ? LysPalett.tittel : Colors.white)
+                    : (lys ? const Color.fromRGBO(30, 79, 92, .25) : rgba(255, 255, 255, .35)),
               ),
             ),
           ],
@@ -1162,7 +1164,7 @@ class _FeedPostCardState extends State<FeedPostCard>
                 Text(
                   FeedTilbud.kr(pris),
                   key: Key('a1_feed_tilbud_belop_${item.id}'),
-                  style: jakarta(28, em: -.03, height: 1.05, color: tittel).copyWith(fontFeatures: tabular),
+                  style: jakarta(21, em: -.03, height: 1.05, color: tittel).copyWith(fontFeatures: tabular), // design 21/800
                 ),
                 if (foer)
                   Padding(
@@ -1170,7 +1172,7 @@ class _FeedPostCardState extends State<FeedPostCard>
                     child: Text(
                       FeedTilbud.kr(o.referencePriceOre!),
                       key: Key('a1_feed_tilbud_foer_${item.id}'),
-                      style: inter(15, weight: FontWeight.w700, color: struket).copyWith(
+                      style: inter(13, weight: FontWeight.w700, color: struket).copyWith(
                         decoration: TextDecoration.lineThrough,
                         decorationColor: struket,
                         fontFeatures: tabular,
@@ -1182,7 +1184,7 @@ class _FeedPostCardState extends State<FeedPostCard>
                     padding: const EdgeInsets.only(bottom: 3),
                     child: CssBox(
                       key: Key('a1_feed_tilbud_pst_${item.id}'),
-                      height: 22,
+                      height: 20,
                       radius: BorderRadius.circular(999),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       bg: lys ? const [CssSolid(Color.fromRGBO(30, 79, 92, .1))] : [CssLinear(180, [rgba(92, 224, 184, .22), rgba(92, 224, 184, .08)])],
@@ -1191,7 +1193,7 @@ class _FeedPostCardState extends State<FeedPostCard>
                         widthFactor: 1,
                         child: Text(
                           UtforskCopy.a1_feed_tilbud_prosent(o.percent!),
-                          style: inter(12, weight: FontWeight.w800, color: lys ? LysPalett.fjord : const Color(0xFF7FF0CB)),
+                          style: inter(11, weight: FontWeight.w800, color: lys ? LysPalett.fjord : const Color(0xFF7FF0CB)),
                         ),
                       ),
                     ),
@@ -1200,13 +1202,13 @@ class _FeedPostCardState extends State<FeedPostCard>
             ),
           ],
           if (slutt != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               slutt,
               key: Key('a1_feed_tilbud_slutt_${item.id}'),
               style: inter(
-                12.5,
-                weight: FontWeight.w700,
+                11.5,
+                weight: FontWeight.w800,
                 color: over ? (lys ? const Color(0xFF7A4F08) : const Color(0xFFF2C14E)) : sekundar,
               ),
             ),
