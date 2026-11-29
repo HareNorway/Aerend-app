@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:flutter/material.dart';
@@ -43,6 +44,9 @@ const _quality = String.fromEnvironment('LOPET_QUALITY');
 const _modeArg = String.fromEnvironment('LOPET_MODE');
 const _sound = bool.fromEnvironment('LOPET_SOUND', defaultValue: true);
 const _playS = int.fromEnvironment('LOPET_PLAY_S', defaultValue: 60);
+/// Gamification plan Step 11 (GT17): a soak of this many seconds — run after run (40 tokens), «Seil igjen» after each
+/// end; the summary counts only the frames inside runs (each run's first 2 s left out).
+const _soakS = int.fromEnvironment('LOPET_SOAK_S');
 const _trace = bool.fromEnvironment('LOPET_TRACE', defaultValue: true);
 
 /// Frames in the first two seconds of play are left out of every statistic (shader warm-up, the first atlas upload).
@@ -66,10 +70,10 @@ class _FakeApi extends LopetApi {
 Map<String, dynamic> _stateJson(Map<String, dynamic> course) {
   // Unique tokens per launch, so a token is never «already played on this phone».
   final stamp = DateTime.now().millisecondsSinceEpoch;
-  final tokens = ['perf_${stamp}_a', 'perf_${stamp}_b', 'perf_${stamp}_c'];
+  final tokens = [for (var i = 0; i < (_soakS > 0 ? 40 : 3); i++) 'perf_${stamp}_$i'];
   return {
     'status': 1,
-    'session': {'id': 1, 'order_id': 42, 'state': 'open', 'runs_allowed': 3, 'runs_left': 3, 'bonus_granted': false, 'perk': 'none', 'tokens': tokens},
+    'session': {'id': 1, 'order_id': 42, 'state': 'open', 'runs_allowed': tokens.length, 'runs_left': tokens.length, 'bonus_granted': false, 'perk': 'none', 'tokens': tokens},
     'course': {...course, 'id': 9001, 'week': '2026-W48'},
     'personal_best_m': null,
     'week_best_m': null,
@@ -157,7 +161,34 @@ void main() {
 
     var ended = false;
     var paused = false;
+    // Soak: the runs' windows as frame indices (the frame timings' own clock).
+    final vinduer = <List<int>>[];
+    var runs = 1;
+    Future<void> soak() async {
+      final end = DateTime.now().add(const Duration(seconds: _soakS));
+      var start = vsync.length;
+      while (DateTime.now().isBefore(end)) {
+        await tester.pump(const Duration(milliseconds: 500));
+        if (find.byKey(const Key('lopet-pause')).evaluate().isNotEmpty) paused = true;
+        if (find.byKey(const Key('lopet-slutt')).evaluate().isNotEmpty) {
+          vinduer.add([start, vsync.length]);
+          start = -1;
+          await tester.pump(const Duration(milliseconds: 1500));
+          final igjen = find.byKey(const Key('lopet-seil-igjen'));
+          if (igjen.evaluate().isEmpty) break;
+          await tester.tap(igjen);
+          for (var i = 0; i < 40 && find.byKey(const Key('lopet-spill')).evaluate().isEmpty; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          runs++;
+          start = vsync.length;
+        }
+      }
+      if (start >= 0) vinduer.add([start, vsync.length]);
+    }
+
     Future<void> play() async {
+      if (_soakS > 0) return soak();
       final end = DateTime.now().add(const Duration(seconds: _playS));
       while (DateTime.now().isBefore(end)) {
         await tester.pump(const Duration(milliseconds: 500));
@@ -189,11 +220,24 @@ void main() {
     final intervals = <double>[];
     final b = <double>[];
     final r = <double>[];
-    for (var i = v0; i < vsync.length; i++) {
-      if (vsync[i] - t0 < _warmUpUs) continue;
-      b.add(build[i]);
-      r.add(raster[i]);
-      if (i > v0) intervals.add((vsync[i] - vsync[i - 1]) / 1000.0);
+    if (_soakS > 0) {
+      for (final w in vinduer) {
+        if (w[0] >= vsync.length) continue;
+        final w0 = vsync[w[0]];
+        for (var i = w[0] + 1; i < math.min(w[1], vsync.length); i++) {
+          if (vsync[i] - w0 < _warmUpUs) continue;
+          b.add(build[i]);
+          r.add(raster[i]);
+          intervals.add((vsync[i] - vsync[i - 1]) / 1000.0);
+        }
+      }
+    } else {
+      for (var i = v0; i < vsync.length; i++) {
+        if (vsync[i] - t0 < _warmUpUs) continue;
+        b.add(build[i]);
+        r.add(raster[i]);
+        if (i > v0) intervals.add((vsync[i] - vsync[i - 1]) / 1000.0);
+      }
     }
     // Every long frame from «Sett seil» on, warm-up included (H4: compile/upload at the start?), with its time in the run.
     final lange = <Map<String, double>>[];
@@ -229,6 +273,7 @@ void main() {
       'raster_ms': _stats(r),
       'interval_hist_1ms': hist,
       'long_frames': lange,
+      if (_soakS > 0) 'soak': {'seconds': _soakS, 'runs': runs, 'windows': vinduer.length},
       'refresh_hz_guess': median > 0 ? _r(1000 / median) : null,
       'median_interval_ms': _r(median),
       'display_refresh_hz_reported': _r(display.refreshRate),
@@ -246,7 +291,7 @@ void main() {
     // ignore: avoid_print
     print('lopet_perf ${jsonEncode({...summary}..remove('interval_hist_1ms'))}');
 
-    expect(ended, isFalse, reason: 'the autopilot crashed before $_playS s — the numbers are not a full run');
+    if (_soakS == 0) expect(ended, isFalse, reason: 'the autopilot crashed before $_playS s — the numbers are not a full run');
     expect(paused, isFalse, reason: 'the run paused (screen covered or app in the background)');
 
     // Leave the screen (the run is kept as «forlatt», as when the app closes it).
