@@ -164,6 +164,8 @@ flutter:
     # Fjordløpet v1.3 plan Step 9: the game's water, seen from above.
     - shaders/lopet_sjo9.frag
     - shaders/lopet_lav9.frag
+    - shaders/lopet_sjo9_ios.frag
+    - shaders/lopet_lav9_ios.frag
 
   fonts:
     - family: CustomIcons

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
@@ -365,6 +366,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
         final w = _water ??= LopetSea9(program, _mode, lav: await LopetSea9.loadLav());
         await w.makeLavTex();
       }
+      if (mounted) unawaited(_varm(a, s));
       LopetSjokortStor.atlas = a;
       setState(() => _atlas = a);
       _harnessGo();
@@ -372,6 +374,59 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       // Without an atlas the field draws only the water (the run itself does not depend on it).
     } finally {
       _atlasLaster = false;
+    }
+  }
+
+  /// Gamification Step 3 (design `glVarm`, H4): while the quay shows, one real frame of the field is drawn off screen at
+  /// each level (Høy, Middels, Lav), so every pipeline the run uses — the water and Lav shaders, the foam map's blend
+  /// modes, the sprite batch — is compiled and its first image made before «Sett seil», not in the run's first frames.
+  /// Not in widget tests: flutter_tester draws the shader on the CPU (T35). Only the levels the phone may use (the cap);
+  /// the frames are painted at once (no await between them, so a run started meanwhile never shares the foam map with
+  /// it) and then rasterized with `Picture.toImage`, which always draws (a `toImageSync` image disposed at once may be
+  /// dropped before it is drawn — review 2026-11-29).
+  Future<void> _varm(LopetAtlas9 a, LopetState s) async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    final sz = MediaQuery.sizeOf(context);
+    if (sz.isEmpty) return;
+    final cap = _water == null ? LopetNivaa.low : (_q?.cap ?? LopetNivaa.high);
+    final nivaaer = [for (final l in const [LopetNivaa.high, LopetNivaa.medium, LopetNivaa.low]) if (l.index <= cap.index) l];
+    final bilder = <ui.Picture>[];
+    final loop = FjordLoop(FjordSim(s.course, 'none'));
+    try {
+      for (final lvl in nivaaer) {
+        final p = LopetScene9(
+          loop: loop,
+          atlas: a,
+          sea: _water,
+          fx: LopetFx9(),
+          flags: LopetFlags9(),
+          milestones: s.milestones,
+          mode: _mode,
+          level: _nivaa(s.boat),
+          rolig: false,
+          quality: LopetQuality(tvungen: lvl, lagre: false),
+          landmarks: s.landmarks,
+        );
+        for (var f = 0; f < 2; f++) {
+          loop.frame(Duration(microseconds: 16667 * f));
+          final rec = ui.PictureRecorder();
+          p.paint(Canvas(rec), sz);
+          bilder.add(rec.endRecording());
+        }
+      }
+    } catch (_) {
+      // A warm-up that fails changes nothing: the run compiles on its first frame, as before.
+    } finally {
+      loop.dispose();
+      // The pictures keep their own references to the foam and water images; the sea starts the run clean.
+      _water?.clearFoam();
+    }
+    final w = math.max(1, (sz.width * .25).round()), h = math.max(1, (sz.height * .25).round());
+    for (final b in bilder) {
+      try {
+        (await b.toImage(w, h)).dispose();
+      } catch (_) {}
+      b.dispose();
     }
   }
 
@@ -881,9 +936,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     // the run (DH9) — after a collision it waits for the next touch.
     if (vis && grunn != 'forlatt' && _nyttMerke(s, res) != null) _hap.play(HaptikkId.u07);
     if (_bankVenter && grunn != 'ved_dora' && grunn != 'kollisjon') _bank();
-    // The shooter's runs are neither kept nor sent.
+    // The shooter's runs are neither kept nor sent; the shooter waits for the end screen's marker.
     if (_h != null) {
       if (mounted) setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) => HjemHarness.lopetHoldt(res.ticks));
+      SchedulerBinding.instance.scheduleFrame();
       return;
     }
     await LopetLager.lagre(token: token, s: s, inputs: loop.inputsJson(), result: res.toJson(), startedMs: _startetMs,

@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -26,11 +27,21 @@ class LopetSea9 {
   static ui.FragmentProgram? _program, _lavProgram;
   static bool _failed = false, _lavFailed = false;
 
+  /// Gamification Step 3: iOS loads the shaders' twins (`*_ios.frag`, made by `tool/lopet_ios_shaders.dart`): the
+  /// same water with its uniforms packed in one vec4 array, because Impeller on Metal gives every uniform its own buffer
+  /// and Metal allows 31 — the plain shaders (62 and 32 uniforms) never compiled on an iPhone, so the water was blank
+  /// and every frame tried to compile them again. Android keeps the plain ones (arrays broke there, e5cc534).
+  /// [ios] overrides the platform (tests).
+  static bool? ios;
+  static bool get _ios => ios ?? (Platform.isIOS || Platform.isMacOS); // Metal's limit, not the UI platform's
+  static String get sjoAsset => _ios ? 'shaders/lopet_sjo9_ios.frag' : 'shaders/lopet_sjo9.frag';
+  static String get lavAsset => _ios ? 'shaders/lopet_lav9_ios.frag' : 'shaders/lopet_lav9.frag';
+
   /// The Lav program (loaded once; null if it cannot load).
   static Future<ui.FragmentProgram?> loadLav() async {
     if (_lavProgram != null || _lavFailed) return _lavProgram;
     try {
-      return _lavProgram = await ui.FragmentProgram.fromAsset('shaders/lopet_lav9.frag');
+      return _lavProgram = await ui.FragmentProgram.fromAsset(lavAsset);
     } catch (_) {
       _lavFailed = true;
       return null;
@@ -38,16 +49,16 @@ class LopetSea9 {
   }
   static int liveImages = 0;
 
-  /// The water's pixels per logical point (the meter's «px per punkt»): 1 as built (the offscreen image is
-  /// [vs] × the logical size); A/B: the design's min(2, DPR), or the device's DPR.
+  /// The water's pixels per logical point (the meter's «px per punkt»): the design's min(2, DPR) (Gamification
+  /// Step 3: the water was drawn at 1 px per point, half the design's resolution); A/B: 1, or the device's DPR.
   static double pxPerPt = 1;
   static double dpr = 1;
-  static double get _r => LopetAB.dpr3 ? dpr : LopetAB.dpr2 ? math.min(2.0, dpr) : 1;
+  static double get _r => LopetAB.dpr3 ? dpr : LopetAB.dpr1 ? 1 : math.min(2.0, dpr);
 
   static Future<ui.FragmentProgram?> load() async {
     if (_program != null || _failed) return _program;
     try {
-      return _program = await ui.FragmentProgram.fromAsset('shaders/lopet_sjo9.frag');
+      return _program = await ui.FragmentProgram.fromAsset(sjoAsset);
     } catch (_) {
       _failed = true;
       return null;
@@ -221,6 +232,11 @@ class LopetSea9 {
   static const int stampCap = 320;
   final Float32List _st = Float32List(stampCap * 6);
   int _nSt = 0;
+  // Gamification Step 3: the stamps' vertex arrays and the atlas shader are kept, not made every frame.
+  final Float32List _fPos = Float32List(stampCap * 12), _fUv = Float32List(stampCap * 12);
+  final Int32List _fCol = Int32List(stampCap * 6);
+  ui.Image? _stampAtlas;
+  ImageShader? _stampShader;
 
   /// A stamp in map px (the painter converts world → map as the design's `stp`).
   void stamp(int sprite, double x, double y, double sx, double sy, double a) {
@@ -258,24 +274,54 @@ class LopetSea9 {
       c.drawColor(const Color(0xFF000000), BlendMode.src);
     }
     if (_nSt > 0) {
-      final pos = Float32List(_nSt * 12), uv = Float32List(_nSt * 12);
-      final col = Int32List(_nSt * 6);
+      final pos = _fPos, uv = _fUv, col = _fCol;
       for (var i = 0; i < _nSt; i++) {
         final o = i * 6, id = _st[o + 5].toInt(), g = id * 4;
         final sx = _st[o + 2], sy = _st[o + 3];
         final x0 = _st[o] - geo[g + 2] * sx, y0 = _st[o + 1] - geo[g + 3] * sy, x1 = x0 + geo[g] * sx, y1 = y0 + geo[g + 1] * sy;
         final p = i * 12;
-        pos.setAll(p, [x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1]);
+        pos[p] = x0;
+        pos[p + 1] = y0;
+        pos[p + 2] = x1;
+        pos[p + 3] = y0;
+        pos[p + 4] = x1;
+        pos[p + 5] = y1;
+        pos[p + 6] = x0;
+        pos[p + 7] = y0;
+        pos[p + 8] = x1;
+        pos[p + 9] = y1;
+        pos[p + 10] = x0;
+        pos[p + 11] = y1;
         final u0 = src[g], v0 = src[g + 1], u1 = src[g + 2], v1 = src[g + 3];
-        uv.setAll(p, [u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1]);
+        uv[p] = u0;
+        uv[p + 1] = v0;
+        uv[p + 2] = u1;
+        uv[p + 3] = v0;
+        uv[p + 4] = u1;
+        uv[p + 5] = v1;
+        uv[p + 6] = u0;
+        uv[p + 7] = v0;
+        uv[p + 8] = u1;
+        uv[p + 9] = v1;
+        uv[p + 10] = u0;
+        uv[p + 11] = v1;
         final a = (_st[o + 4].clamp(0.0, 1.0) * 255).round();
         final cc = (a << 24) | 0x00FF0000;
         for (var j = 0; j < 6; j++) {
           col[i * 6 + j] = cc;
         }
       }
-      _stampPaint.shader = ImageShader(atlas, TileMode.clamp, TileMode.clamp, Matrix4Identity.m, filterQuality: FilterQuality.medium);
-      c.drawVertices(ui.Vertices.raw(ui.VertexMode.triangles, pos, textureCoordinates: uv, colors: col), BlendMode.modulate, _stampPaint);
+      if (!identical(_stampAtlas, atlas)) {
+        _stampAtlas = atlas;
+        _stampShader = ImageShader(atlas, TileMode.clamp, TileMode.clamp, Matrix4Identity.m, filterQuality: FilterQuality.medium);
+      }
+      _stampPaint.shader = _stampShader;
+      final n = _nSt;
+      c.drawVertices(
+          ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(pos, 0, n * 12),
+              textureCoordinates: Float32List.sublistView(uv, 0, n * 12), colors: Int32List.sublistView(col, 0, n * 6)),
+          BlendMode.modulate,
+          _stampPaint);
     }
     _nSt = 0;
     final img = rec.endRecording().toImageSync(fw, fh);
@@ -418,6 +464,10 @@ class LopetSea9 {
     }
     _blank?.dispose();
     _blank = null;
+    _stampPaint.shader = null;
+    _stampShader?.dispose();
+    _stampShader = null;
+    _stampAtlas = null;
     _lavTex?.dispose();
     _lavTex = null;
   }

@@ -201,6 +201,33 @@ mixin LopetSprBatch9 {
   LopetAtlas9 get atlas;
   int _a(String n) => atlas.ids[n] ?? -1;
 
+  // Gamification Step 3: numbered sprites (`bk0`…, `maake3`, `vimpel_mint`) from small tables, so no name string is
+  // built per sprite per frame. Made again when the atlas changes.
+  LopetAtlas9? _idAtlas;
+  final Map<String, List<int>> _idTab = {};
+  final Map<String, Map<String, int>> _idNavn = {};
+
+  void _idSjekk() {
+    if (!identical(_idAtlas, atlas)) {
+      _idAtlas = atlas;
+      _idTab.clear();
+      _idNavn.clear();
+    }
+  }
+
+  /// The id of `<prefix><i>`.
+  int _aI(String prefix, int i) {
+    _idSjekk();
+    final t = _idTab[prefix] ??= List<int>.generate(10, (k) => atlas.ids['$prefix$k'] ?? -1, growable: false);
+    return i >= 0 && i < t.length ? t[i] : _a('$prefix$i');
+  }
+
+  /// The id of `<prefix><name>` for a name that stays the same (a pennant).
+  int _aS(String prefix, String name) {
+    _idSjekk();
+    return (_idNavn[prefix] ??= {})[name] ??= _a('$prefix$name');
+  }
+
   void spr(int id, double x, double y, double sx, double sy, double rot, double r, double g, double b, double a) {
     final n = _n;
     if (n >= cap || id < 0) return;
@@ -553,8 +580,8 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
       for (var j = math.max(-3, (z0 / ls).floor() - 1); j <= (z1 / ls).ceil(); j++) {
         final yb = cy0 - j * ls * 1000 * px;
         final t0 = _bankTyp(j, 0), t1 = _bankTyp(j, 1);
-        spr(_a('bk$t0'), 0, yb, k, k, 0, 1, 1, 1, 1);
-        spr(_a('bk$t1'), w, yb, -k, k, 0, 1, 1, 1, 1);
+        spr(_aI('bk', t0), 0, yb, k, k, 0, 1, 1, 1, 1);
+        spr(_aI('bk', t1), w, yb, -k, k, 0, 1, 1, 1, 1);
         if (_lys) {
           final l0 = bkLys[t0], l1 = bkLys[t1];
           if (l0 > 0) _lysStr((kant + 5) * k, yb - (128 - l0) * k, 40 * k, .28);
@@ -568,8 +595,8 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
       final y = cy0 - lmD * px;
       if (y < -40 || y > h + 110) continue;
       spr(_a('plattform'), side == 1 ? w : 0, y + 2, side == 1 ? -1 : 1, 1, 0, 1, 1, 1, 1);
-      spr(_a('lm$id'), side == 1 ? w : 0, y, side == 1 ? -1 : 1, 1, 0, 1, 1, 1, 1);
-      final tid = _a('lmTx$id');
+      spr(_aI('lm', id), side == 1 ? w : 0, y, side == 1 ? -1 : 1, 1, 0, 1, 1, 1, 1);
+      final tid = _aI('lmTx', id);
       if (tid >= 0) {
         final ew = atlas.ew(tid);
         final cx = (side == 1 ? w - 25 : 25.0).clamp(ew / 2 + 2, w - ew / 2 - 2).toDouble();
@@ -869,7 +896,7 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
     if (y < -90 || y > _h + 90) return;
     final x0 = _lx[a] - _lw * .44, x1 = _lx[b] + _lw * .44, th = _m * 1.25, cx = (x0 + x1) / 2, yy = y + _bobF(cx, id.toDouble(), _k) * .6;
     _obAdd(cx, yy, (x1 - x0) / 2 + 1, th / 2 + 1);
-    final sid = _a('stokkR${(((_tkf / 14).floor() + id) % 4 + 4) % 4}');
+    final sid = _aI('stokkR', (((_tkf / 14).floor() + id) % 4 + 4) % 4);
     final sx = (x1 - x0) / math.max(1, atlas.ew(sid) - 6);
     if (_rimA > 0) spr(_a('stokkR'), cx, yy, sx, _k, 0, 1, 1, 1, _rimA);
     spr(sid, cx, yy, sx, _k, 0, 1, 1, 1, 1);
@@ -953,7 +980,7 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
         spr(_a('hvitM'), x + 32 * math.cos(a), yT + 32 * math.sin(a), 5.4, 3, a + 1.5708, 1, 1, 1, 1);
       }
       final s = (20 - f * 9) / 20, fl = dt * .5;
-      spr(_a('maake${(((fl / 6.2832 * 8).floor() % 8) + 8) % 8}'), x, yT - (1 - f) * 110, s, s, 0, 1, 1, 1, 1);
+      spr(_aI('maake', (((fl / 6.2832 * 8).floor() % 8) + 8) % 8), x, yT - (1 - f) * 110, s, s, 0, 1, 1, 1, 1);
     } else {
       if (fx.gullSplashed[id] != true) {
         fx.gullSplashed[id] = true;
@@ -990,7 +1017,7 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
       final f = q / 16, x = w * .1 + w * .8 * f, yy = y + 48 * f * (1 - f), sw = math.sin(_t * 5 + q * .9) * 2.5, r = q % 3, cc = r == 0 ? hvit3 : r == 1 ? c : c2;
       spr(tri, x, yy, 1, 1, -sw / 13, cc[0], cc[1], cc[2], 1);
     }
-    spr(_a('portTx$i'), w / 2, y - 19.5, 1, 1, 0, 1, 1, 1, 1);
+    spr(_aI('portTx', i), w / 2, y - 19.5, 1, 1, 0, 1, 1, 1, 1);
   }
 
   /// The ghost (the design's `skyggeGL`): the hull at 32 %, a dashed outline, «Din beste» over it at the start.
@@ -1034,7 +1061,7 @@ class LopetScene9 extends CustomPainter with LopetSprBatch9 {
       }
     }
     final vp = vimpel.isNotEmpty ? vimpel : (level == 'Sølv' ? 'mint' : '');
-    if (vp.isNotEmpty) spr(_a('vimpel_$vp'), x - 1.85 * s * u, y + 1.85 * c * u, sc, sc, rot + math.sin(tk * .3) * .04, 1, 1, 1, a);
+    if (vp.isNotEmpty) spr(_aS('vimpel_', vp), x - 1.85 * s * u, y + 1.85 * c * u, sc, sc, rot + math.sin(tk * .3) * .04, 1, 1, 1, a);
     {
       final bob = ro ? -math.sin(ph) * .07 : math.sin(tk * .08) * .025, sq = ro ? 1 - .025 * math.cos(ph) : 1.0, ly = .34 + bob;
       spr(_a('aegil'), x - ly * s * u, y + ly * c * u, sc, sc * sq, rot, 1, 1, 1, a);
@@ -1148,7 +1175,7 @@ class LopetKaiBaat9 extends CustomPainter with LopetSprBatch9 {
       }
     }
     final vp = vimpel.isNotEmpty ? vimpel : (level == 'Sølv' ? 'mint' : '');
-    if (vp.isNotEmpty) spr(_a('vimpel_$vp'), x - 1.85 * s * u, y + 1.85 * c * u, sc, sc, rot + math.sin(tk * .3) * .04, 1, 1, 1, 1);
+    if (vp.isNotEmpty) spr(_aS('vimpel_', vp), x - 1.85 * s * u, y + 1.85 * c * u, sc, sc, rot + math.sin(tk * .3) * .04, 1, 1, 1, 1);
     final bob = ro ? -math.sin(ph) * .07 : math.sin(tk * .08) * .025, sq = ro ? 1 - .025 * math.cos(ph) : 1.0, ly = .34 + bob;
     spr(_a('aegil'), x - ly * s * u, y + ly * c * u, sc, sc * sq, rot, 1, 1, 1, 1);
     spr(_a('toft'), x - .33 * s * u, y + .33 * c * u, sc, sc, rot, 1, 1, 1, 1);

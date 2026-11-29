@@ -174,8 +174,8 @@ class LopetAB {
   /// The water at the device's full pixel ratio (no cap at 2).
   static const bool dpr3 = bool.fromEnvironment('LOPET_A_DPR3');
 
-  /// The water at the design's resolution, min(2, DPR) pixels per point (the look the design has).
-  static const bool dpr2 = bool.fromEnvironment('LOPET_A_DPR2');
+  /// The water at one pixel per point (the build before Step 3; the design's is min(2, DPR)).
+  static const bool dpr1 = bool.fromEnvironment('LOPET_A_DPR1');
 
   /// No haptics calls.
   static const bool noHap = bool.fromEnvironment('LOPET_A_NOHAP');
@@ -194,7 +194,7 @@ class LopetAB {
     if (noFoam) return 'A_NOFOAM';
     if (noWaterOff) return 'A_NOWATER_OFF';
     if (dpr3) return 'A_DPR3';
-    if (dpr2) return 'A_DPR2';
+    if (dpr1) return 'A_DPR1';
     if (noHap) return 'A_NOHAP';
     if (noLyd) return 'A_NOLYD';
     if (noHud) return 'A_NOHUD';
