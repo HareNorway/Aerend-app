@@ -143,6 +143,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   late final LopetHudFx _hud = LopetHudFx(naa: () => LopetScene9.klokke?.call() ?? DateTime.now().microsecondsSinceEpoch / 1000.0);
   final GlobalKey _meterKey = GlobalKey(), _maalerKey = GlobalKey(), _feltKey = GlobalKey();
   final ScrollController _sluttScroll = ScrollController();
+  FjordLoop? _forhand; // the run drawn beneath the quay's wave
   // The overlay's own repaints while the game's ticker is stopped (the crash freeze, a pause): the design's texts and
   // Ægil play on (review 2026-11-29).
   final ValueNotifier<int> _hudTikk = ValueNotifier(0);
@@ -250,6 +251,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _aegGlad?.dispose();
     _aegLei?.dispose();
     _sluttScroll.dispose();
+    _forhand?.dispose();
     _hudPumpe?.cancel();
     _hudTikk.dispose();
     _hud.dispose();
@@ -497,7 +499,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     // The frozen field and the veil are drawn edge to edge behind (_feltLag).
     return Stack(
       children: [
-        Positioned.fill(child: Padding(padding: const EdgeInsets.only(top: 58), child: _slutt())),
+        Positioned.fill(child: Padding(padding: const EdgeInsets.only(top: 58), child: _Inn(ms: 260, child: _slutt()))),
       ],
     );
   }
@@ -570,8 +572,12 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       _settSeil();
       return;
     }
+    _forhand?.dispose();
+    _forhand = FjordLoop(FjordSim(s.course, 'none'));
     setState(() => _overgang = true);
     Future<void>.delayed(LopetScreen.overgang, () {
+      _forhand?.dispose();
+      _forhand = null;
       if (!mounted) return;
       _overgang = false;
       _settSeil();
@@ -1400,17 +1406,16 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     // Short screens (the iPhone SE, T24) keep the quay as a band behind the strip and the sheet right under it. Else the
     // sheet at the design's 302 in the scene's scale (Home's scene is the 390 px design scaled to the width), so the
     // moored boat keeps its place above it.
-    final arkTopp = kort ? 64.0 : 302.0 * MediaQuery.sizeOf(context).width / 390;
+    final arkTopp = kort ? 64.0 : math.min(302.0 * MediaQuery.sizeOf(context).width / 390, MediaQuery.sizeOf(context).height * .45); // a tablet's wide scale stays on screen
     return ClipRect(
       child: TweenAnimationBuilder<double>(
         key: const Key('lopet-kai'),
         tween: Tween<double>(begin: 0, end: _overgang ? 1 : 0),
         duration: LopetScreen.overgang,
-        curve: Curves.easeInCubic,
-        builder: (_, v, child) => v == 0 ? child! : ClipPath(clipper: _Bolge(v), child: FractionalTranslation(translation: Offset(0, -v * .35), child: child)),
+        builder: (_, v, child) => v == 0 ? child! : ClipPath(clipper: _Bolge(v, DateTime.now().microsecondsSinceEpoch / 1e6 % 3600), child: child),
         child: Stack(
           children: [
-            Positioned(left: 0, right: 0, top: 0, height: pad.top + arkTopp + 40, child: IgnorePointer(child: RepaintBoundary(child: _kaiScene(look, pad.top + arkTopp + 40, pad.top)))),
+            Positioned(left: 0, right: 0, top: 0, height: pad.top + arkTopp + 40, child: IgnorePointer(child: RepaintBoundary(child: _kaiScene(look, pad.top + arkTopp + 40, pad.top, kort)))),
             Positioned(
               left: 0,
               right: 0,
@@ -1437,9 +1442,11 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
 
   /// Home's scene (the same widget, as a window onto Vågen: no floats, raft or Fjordfiske pill), with the boat moored
   /// at the quay; in widget tests a plain sky-over-water stand-in.
-  Widget _kaiScene(LopetLook look, double kaiH, [double topp = 0]) {
+  Widget _kaiScene(LopetLook look, double kaiH, [double topp = 0, bool kort = false]) {
     final atlas = _atlas, s = _s;
     final k = MediaQuery.sizeOf(context).width / 390; // LfFrame's scale
+    // Short screens keep Home's own water line (the band behind the strip shows the city, not the hill).
+    final vann = kort ? 127.0 : 200.0;
     final boat = Positioned.fill(
       key: const Key('lopet-kai-baat'),
       child: atlas == null || s == null
@@ -1453,7 +1460,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                 figur: _pyntId(s.equipped['figurehead']),
                 rolig: MediaQuery.disableAnimationsOf(context),
                 // The scene's water line on the screen (200 design px scaled, under the safe area) in the painter's scale.
-                vannTopp: (200 * k + topp) / math.min(1.1, k),
+                vannTopp: (vann * k + topp) / math.min(1.1, k),
                 repaint: _kaiTikk,
               ),
             ),
@@ -1492,7 +1499,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
               nappAvailable: false,
               vindu: true,
               utenAegil: true,
-              vannTopp: 200 + topp / k,
+              vannTopp: vann + topp / k,
             ),
           ),
         ),
@@ -1524,6 +1531,17 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   /// and flights ([LopetHudFx]), repainted with the field. Behind the end of a run, the frozen field under the veil.
   Widget _feltLag() {
     final loop = _loop, s = _s, atlas = _atlas;
+    // Gamification plan Step 7: during the quay's wave the run is drawn beneath it (design `ovStart`: the game under the
+    // photographed quay), a fresh loop at its first tick, repainted with the quay's 30 fps tick.
+    final forhand = _forhand;
+    if (_fase == _Fase.start && _overgang && forhand != null && atlas != null && s != null) {
+      return IgnorePointer(
+        child: ValueListenableBuilder<int>(
+          valueListenable: _kaiTikk,
+          builder: (_, __, ___) => CustomPaint(size: Size.infinite, painter: _felt(forhand, atlas, s, false)),
+        ),
+      );
+    }
     if (loop == null || s == null) return const SizedBox.shrink();
     if (_fase == _Fase.slutt) {
       return Stack(
@@ -1729,7 +1747,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       color: Colors.transparent, // the veil is drawn edge to edge under the safe area (_feltLag); this takes the taps
       alignment: Alignment.center,
       padding: const EdgeInsets.all(24),
-      child: Container(
+      child: _Inn(ms: 280, child: Container(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
@@ -1820,7 +1838,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -2428,25 +2446,33 @@ class _Melding extends StatelessWidget {
 
 /// Design 21 Nov plan Step 9: the Bølge front — the quay is cut along a sine wave that rises from the bottom over
 /// the transition, the water (play) showing below it.
+/// Gamification plan Step 7 (design `ovSteg`): the wave front of the quay → run transition. Over 0.6 s (ease-in-out
+/// cubic) the front rises from h + 40 to −70; the quay keeps only what is above it, with the front's two waves
+/// (14 px · sin(x·.018 + 5t) + 7 px · sin(x·.043 − 3.7t)); the run is drawn beneath.
 class _Bolge extends CustomClipper<Path> {
-  _Bolge(this.v);
+  _Bolge(this.v, this.t);
+
+  /// The transition's progress 0–1 (linear time).
   final double v;
+
+  /// The clock in seconds (the waves move).
+  final double t;
 
   @override
   Path getClip(Size size) {
-    final y0 = size.height * (1 - v);
-    final amp = 14 * (1 - (v - .5).abs() * 2).clamp(0.0, 1.0) + 4;
-    final p = Path()..moveTo(0, 0)..lineTo(size.width, 0)..lineTo(size.width, y0);
-    const steps = 24;
-    for (var i = steps; i >= 0; i--) {
-      final x = size.width * i / steps;
-      p.lineTo(x, y0 + amp * math.sin(i / steps * 2 * math.pi * 1.5 + v * 6));
+    final u = v.clamp(0.0, 1.0);
+    final e = u < .5 ? 4 * u * u * u : 1 - math.pow(-2 * u + 2, 3) / 2;
+    final yF = size.height + 40 - (size.height + 110) * e;
+    final p = Path()..moveTo(0, 0)..lineTo(size.width, 0);
+    for (var i = 12; i >= 0; i--) {
+      final x = size.width * i / 12;
+      p.lineTo(x, math.max(0, yF + 14 * math.sin(x * .018 + t * 5) + 7 * math.sin(x * .043 - t * 3.7)));
     }
     return p..close();
   }
 
   @override
-  bool shouldReclip(_Bolge old) => old.v != v;
+  bool shouldReclip(_Bolge old) => old.v != v || old.t != t;
 }
 
 /// Gamification plan Step 0: the shooter's session (HjemHarness.lopet), answered from the harness file.
@@ -2795,7 +2821,8 @@ class _PulsPrikkState extends State<_PulsPrikk> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final rolig = MediaQuery.disableAnimationsOf(context);
-    if (rolig) {
+    // Still with Reduce Motion, and in widget tests (no endless frames; as the quay's other loops, LopetScreen.hjemScene).
+    if (rolig || !LopetScreen.hjemScene) {
       _t?.cancel();
       _t = null;
       _a.value = 1;
@@ -2827,4 +2854,27 @@ class _PrikkMaler extends CustomPainter {
 
   @override
   bool shouldRepaint(_PrikkMaler old) => old.a != a;
+}
+
+/// The design's `lopInn` (opacity 0 → 1, 14 px up → 0, ease-out): the end screen (.26 s) and the pause card (.28 s).
+/// Not during play (no opacity layer over the running field, T30); still with Reduce Motion.
+class _Inn extends StatelessWidget {
+  const _Inn({required this.ms, required this.child});
+
+  final int ms;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final rolig = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: rolig ? 1 : 0, end: 1),
+      duration: Duration(milliseconds: rolig ? 0 : ms),
+      curve: Curves.easeOut,
+      // The same tree all along (a swap at the end would remount the child and restart its own animations); at
+      // opacity 1 RenderOpacity paints straight through, no layer.
+      builder: (_, u, c) => Opacity(opacity: u, child: Transform.translate(offset: Offset(0, 14 * (1 - u)), child: c)),
+      child: child,
+    );
+  }
 }

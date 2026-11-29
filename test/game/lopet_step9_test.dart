@@ -345,8 +345,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const Key('lopet-spill')), findsNothing, reason: 'moving');
-    final ft = tester.widget<FractionalTranslation>(find.descendant(of: find.byKey(const Key('lopet-kai')), matching: find.byType(FractionalTranslation)));
-    expect(ft.translation.dy, lessThan(0), reason: 'the picture moves up');
+    // Gamification plan Step 7 (design `ovSteg`): the quay is not moved; a wave front rises from the bottom and wipes it.
+    final cp = tester.widget<ClipPath>(find.descendant(of: find.byKey(const Key('lopet-kai')), matching: find.byType(ClipPath)).first);
+    final h = tester.getSize(find.byKey(const Key('lopet-kai'))).height;
+    expect(cp.clipper!.getClip(Size(390, h)).getBounds().bottom, lessThan(h), reason: 'the wave front has risen into the picture');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(find.byKey(const Key('lopet-spill')), findsOneWidget, reason: 'in play within 0.6 s');

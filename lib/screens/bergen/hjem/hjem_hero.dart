@@ -231,7 +231,7 @@ class _HjemHeroState extends State<HjemHero> {
     final n = _rnd.nextInt(_vis.length);
     final p = _floatPos(n);
     // flyter centre x, top + 80% of its 58px → water coordinates.
-    _ripples.add(p.dx, p.dy - 8 + 58 * .8 - _kWater, .55);
+    _ripples.add(p.dx, p.dy - 8 + 58 * .8 - widget.vannTopp, .55);
   }
 
   @override
@@ -284,7 +284,14 @@ class _HjemHeroState extends State<HjemHero> {
               key: ValueKey(v),
               kind: BergenWeather.values.byName(v.name),
               h: widget.vannTopp,
-              still: Image.asset(v.bryggen, fit: BoxFit.fill, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+              // The baked picture is 127 high: on a taller canvas (Fjordløpet's quay) it keeps its size at the bottom, the
+              // fog's colour above it, until the shader's first frame (review 2026-11-30).
+              still: widget.vannTopp == _kWater
+                  ? Image.asset(v.bryggen, fit: BoxFit.fill, filterQuality: FilterQuality.medium, gaplessPlayback: true)
+                  : Column(children: [
+                      Expanded(child: ColoredBox(color: v.fog)),
+                      SizedBox(height: _kWater, width: 390, child: Image.asset(v.bryggen, fit: BoxFit.fill, filterQuality: FilterQuality.medium, gaplessPlayback: true)),
+                    ]),
               onFrame: _bryggenFrame,
             ),
             ),
@@ -362,7 +369,7 @@ class _HjemHeroState extends State<HjemHero> {
                 child: Transform.scale(
                   scale: vi ? 1 : sk,
                   alignment: const FractionalOffset(107 / 160, 84 / 120),
-                  child: HjemFiskestang(hook: hook, selectedAt: _valgtAt, onWater: (x, y, a) => _ripples.add(x + stangL, y + stangT - _kWater, a)),
+                  child: HjemFiskestang(hook: hook, selectedAt: _valgtAt, onWater: (x, y, a) => _ripples.add(x + stangL, y + stangT - widget.vannTopp, a)),
                 ),
               ),
             ),

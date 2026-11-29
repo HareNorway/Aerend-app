@@ -443,7 +443,7 @@ class LopetArk extends StatelessWidget {
         children: [
           Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color.fromRGBO(255, 255, 255, .3)))),
           const SizedBox(height: 14),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 tittelWidget ?? Text(tittel, style: tittelStil),
