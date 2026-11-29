@@ -149,7 +149,9 @@ class UtfPose {
       kap: i(bag['capacity']),
       hent: hent,
       hentLinje: hent != null ? UtforskCopy.a1_pose_hentes(hent) : (reserve.isEmpty ? null : reserve.toLowerCase()),
-      bildeUrl: str(bag['image_url']) ?? store?.bannerUrl,
+      // Partner Feed Step 8 (PFD4): the photo the store took of tonight's bag (`photo_url`; the server clears it when
+      // it fails the picture check) comes first; without it the picture falls back exactly as before.
+      bildeUrl: str(bag['photo_url']) ?? str(bag['image_url']) ?? store?.bannerUrl,
       innhold: str(bag['description']),
       utlagt: idag ? '${posted.hour.toString().padLeft(2, '0')}:${posted.minute.toString().padLeft(2, '0')}' : null,
       avstand: km == null ? null : UtforskCopy.a1_pose_avstand(km),
