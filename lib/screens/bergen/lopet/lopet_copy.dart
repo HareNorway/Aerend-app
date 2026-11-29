@@ -68,6 +68,9 @@ abstract final class LopetCopy {
   static String get popSettSeil => languages.lop_pop_sett_seil;
   static String forbi(String navn) => languages.lop_forbi(navn);
   static String get plussKasse => languages.lop_pluss_kasse;
+  static String get fortsettOmKort => languages.lop_fortsett_om_kort;
+  static String get apneSporing => languages.lop_apne_sporing;
+  static String aapentVann(String port) => languages.lop_aapent_vann(port);
   static String portPoeng(String port, int p) => p > 0 ? '$port · +$p ${languages.lop_port_poeng}' : port;
   static String hindring(String? t) => switch (t) {
         'boye' => languages.lop_hindring,

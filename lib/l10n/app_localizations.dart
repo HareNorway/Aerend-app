@@ -15788,6 +15788,24 @@ abstract class AppLocalizations {
   /// **'+1 crate'**
   String get lop_pluss_kasse;
 
+  /// No description provided for @lop_fortsett_om_kort.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in'**
+  String get lop_fortsett_om_kort;
+
+  /// No description provided for @lop_apne_sporing.
+  ///
+  /// In en, this message translates to:
+  /// **'Open tracking'**
+  String get lop_apne_sporing;
+
+  /// No description provided for @lop_aapent_vann.
+  ///
+  /// In en, this message translates to:
+  /// **'Past {p0} · open water'**
+  String lop_aapent_vann(Object p0);
+
   /// No description provided for @lop_kai_uke.
   ///
   /// In en, this message translates to:

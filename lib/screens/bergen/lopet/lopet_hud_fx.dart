@@ -114,11 +114,17 @@ class LopetHudFx {
   static bool googleFont = true;
   final Map<String, TextPainter> _tp = {};
 
-  TextPainter _tekst(String tx, Color c, double size, List<Shadow> sh) {
-    final key = '$tx|${c.toARGB32()}|$size';
+  /// A text at opacity [o] (16 steps): the alpha is in the text's and the shadows' colours, so no opacity layer is
+  /// drawn over the field (spec T30).
+  TextPainter _tekst(String tx, Color c, double size, List<Shadow> sh, [double o = 1]) {
+    final steg = (o.clamp(0.0, 1.0) * 16).round();
+    final key = '$tx|${c.toARGB32()}|$size|$steg';
     final hit = _tp[key];
     if (hit != null) return hit;
-    if (_tp.length > 40) _tp.clear();
+    if (_tp.length > 64) _tomTp();
+    final a = steg / 16;
+    c = c.withValues(alpha: c.a * a);
+    sh = [for (final x in sh) Shadow(color: x.color.withValues(alpha: x.color.a * a), blurRadius: x.blurRadius, offset: x.offset)];
     final tp = TextPainter(
       text: TextSpan(
           text: tx,
@@ -190,13 +196,13 @@ class LopetHudFx {
       if (u < 0 || u >= 1) continue;
       if (!f.fly) {
         // Linear: y → y + .6 dy at 60 % (opaque), → y + dy fading out.
-        final x = f.x.clamp(70.0, w - 70);
+        final x = math.max(70.0, math.min(w - 70, f.x));
         final y = f.y + f.dy * u;
         final o = u < .6 ? 1.0 : 1 - (u - .6) / .4;
-        _tegn(canvas, _tekst(f.tx, f.c, 15, _ftSkygge), x, y, 1, o);
+        if (o > 0) _tegn(canvas, _tekst(f.tx, f.c, 15, _ftSkygge, o), x, y, 1);
       } else {
         // ease-in-out over 967 ms: scale .7 → 1 (12 %), held to 50 %, halfway (and 10 px up) at .84 (75 %), at the gauge .67.
-        final x0 = f.x.clamp(110.0, w - 110), y0 = f.y;
+        final x0 = math.max(110.0, math.min(w - 110, f.x)), y0 = f.y;
         final mx = (x0 + f.til.dx) / 2, my = (y0 + f.til.dy) / 2 - 10;
         final e = _ease(u);
         double x, y, s;
@@ -219,7 +225,7 @@ class LopetHudFx {
           y = _lerp(my, f.til.dy, t);
           s = _lerp(.84, .67, t);
         }
-        _tegn(canvas, _tekst(f.tx, f.c, 21, _ftSkygge), x, y, s, 1);
+        _tegn(canvas, _tekst(f.tx, f.c, 21, _ftSkygge), x, y, s);
       }
     }
 
@@ -248,26 +254,30 @@ class LopetHudFx {
         s = 1;
         dy = -8 * t;
       }
-      final tp = _tekst(tx, _popC, 22, _popSkygge);
-      _tegn(canvas, tp, w / 2, popTop + tp.height / 2 + dy, s, o);
+      if (o > 0) {
+        final tp = _tekst(tx, _popC, 22, _popSkygge, o);
+        _tegn(canvas, tp, w / 2, popTop + tp.height / 2 + dy, s);
+      }
     }
   }
 
-  void _tegn(Canvas canvas, TextPainter tp, double cx, double cy, double s, double o) {
-    if (o <= 0) return;
+  void _tegn(Canvas canvas, TextPainter tp, double cx, double cy, double s) {
     canvas.save();
     canvas.translate(cx, cy);
     canvas.scale(s, s);
-    final off = Offset(-tp.width / 2, -tp.height / 2);
-    if (o >= .999) {
-      tp.paint(canvas, off);
-    } else {
-      canvas.saveLayer(off & tp.size, Paint()..color = Color.fromRGBO(0, 0, 0, o));
-      tp.paint(canvas, off);
-      canvas.restore();
-    }
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
     canvas.restore();
   }
+
+  void _tomTp() {
+    for (final t in _tp.values) {
+      t.dispose();
+    }
+    _tp.clear();
+  }
+
+  /// The screen is gone.
+  void dispose() => _tomTp();
 }
 
 class _Ft {

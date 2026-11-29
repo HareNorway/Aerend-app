@@ -8944,6 +8944,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lop_pluss_kasse => '+1 crate';
 
   @override
+  String get lop_fortsett_om_kort => 'Continue in';
+
+  @override
+  String get lop_apne_sporing => 'Open tracking';
+
+  @override
+  String lop_aapent_vann(Object p0) {
+    return 'Past $p0 · open water';
+  }
+
+  @override
   String lop_kai_uke(Object p0) {
     return 'Week $p0 · the same course for everyone until Sunday';
   }

@@ -162,9 +162,9 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.tap(find.byKey(const Key('lopet-fortsett')));
     await tester.pump();
-    expect(find.text(LopetCopy.fortsettOm(3)), findsOneWidget);
+    expect(find.byKey(const Key('lopet-teller-3')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 800));
-    expect(find.text(LopetCopy.fortsettOm(2)), findsOneWidget);
+    expect(find.byKey(const Key('lopet-teller-2')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump();

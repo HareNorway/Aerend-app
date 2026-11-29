@@ -36,7 +36,7 @@ import 'lopet_liste.dart';
 import 'lopet_vibrasjon.dart';
 import 'lopet_kai.dart';
 import 'lopet_hud_fx.dart';
-import '../kit/ae_primitiver.dart' show AeKnappPille, AeKollaps;
+import '../kit/ae_primitiver.dart' show AeKnappPille;
 import '../kit/ae_mynt.dart' show AeMynt;
 import 'lopet_data.dart';
 import '../../../utils/shared_pref_utill.dart' show prefGetBoolOr, prefSetBool;
@@ -142,6 +142,12 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   // `hudMaal`.
   late final LopetHudFx _hud = LopetHudFx(naa: () => LopetScene9.klokke?.call() ?? DateTime.now().microsecondsSinceEpoch / 1000.0);
   final GlobalKey _meterKey = GlobalKey(), _maalerKey = GlobalKey(), _feltKey = GlobalKey();
+  final ScrollController _sluttScroll = ScrollController();
+  // The overlay's own repaints while the game's ticker is stopped (the crash freeze, a pause): the design's texts and
+  // Ægil play on (review 2026-11-29).
+  final ValueNotifier<int> _hudTikk = ValueNotifier(0);
+  Timer? _hudPumpe;
+  int _sistMeter = 0;
   List<Offset> _maalerFelt = const [];
   Offset _poengMaal = const Offset(60, 70);
   ui.Image? _aegGlad, _aegLei;
@@ -171,8 +177,6 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   /// Design 21 Nov plan Step 7: how many places win from Premiehylla (the ladder's voucher prizes), for the tile.
   int? _toppVinner;
 
-  /// Design 21 Nov plan Step 8: the end card's «Mer om seilasen» fold.
-  bool _merOm = false;
   bool _premieHentet = false;
   String _sluttGrunn = 'kollisjon'; // kollisjon | ved_dora
   int _sluttPoeng = 0;
@@ -245,6 +249,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _water?.dispose();
     _aegGlad?.dispose();
     _aegLei?.dispose();
+    _sluttScroll.dispose();
+    _hudPumpe?.cancel();
+    _hudTikk.dispose();
+    _hud.dispose();
     _sVn.dispose();
     _perfTekst.dispose();
     _ytelseHold?.cancel();
@@ -608,6 +616,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _hap.hold(false);
     _hap.play(HaptikkId.h14); // control starts
     _hud.tom();
+    _sistMeter = loop.meter.value;
     _hud.pop(LopetCopy.popSettSeil, Colors.white);
     WidgetsBinding.instance.addPostFrameCallback((_) => _hudMaal());
   }
@@ -631,11 +640,24 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (g != null) {
       final o = felt.globalToLocal(g.localToGlobal(Offset.zero));
       // _Maaler: 9 px padding, the 13 px crate, 7 px, then fields of 13 × 10 every 16 px.
-      _maalerFelt = [for (var i = 0; i < full; i++) Offset(o.dx + 9 + 13 + 7 + i * 16 + 6.5, o.dy + g.size.height / 2)];
+      _maalerFelt = [for (var i = 0; i < full; i++) Offset(o.dx + 1 + 9 + 13 + 7 + i * 16 + 6.5, o.dy + g.size.height / 2)]; // + the 1 px border
     }
   }
 
   Offset get _baat => LopetScene9.sistBaat;
+
+  /// Keeps the overlay moving while the ticker is stopped, until nothing in it moves (not in the shooter's frozen time).
+  void _hudPump() {
+    if (_hudPumpe != null || _h != null || !_hud.aktiv) return;
+    _hudPumpe = Timer.periodic(const Duration(milliseconds: 16), (t) {
+      if (!mounted || !_hud.aktiv || _ticker.isActive) {
+        t.cancel();
+        _hudPumpe = null;
+        return;
+      }
+      _hudTikk.value++;
+    });
+  }
 
   /// The design's `flyt`: a text over the boat, rising 62 px in 933 ms.
   void _flyt(String tx, Color c) => _hud.ftNy(tx, c, _baat.dx, _baat.dy - 50, -62, 933);
@@ -668,6 +690,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       _feedback(ev);
       _fx.queue(ev);
     }
+    _sistMeter = loop.meter.value;
     _milepaeler(loop);
     _puls(loop);
     _skript.stop();
@@ -702,6 +725,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (loop.done) {
       // The picture freezes, then the end of the run — within 0.9 s of the collision (spec §4.6, §12.1).
       _ticker.stop();
+      _hudPump();
       _krasjTimer = Timer(const Duration(milliseconds: 740), () {
         _krasjTimer = null;
         _avslutt('kollisjon');
@@ -733,10 +757,13 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     }
     if (ev & FjordSim.evCrate != 0) {
       if (ev & (FjordSim.evNearMiss | FjordSim.evMeterFull | FjordSim.evVest | FjordSim.evHit) == 0) _lyder.kasse(_hap.rad); // the same row as H02 (DH6)
-      // The design's crate: «+1 kasse» over the boat and the crate flying to its field in the gauge.
-      _flyt(LopetCopy.plussKasse, const Color(0xFFE7BE82));
-      final fi = ((_loop?.meter.value ?? 1) - 1).clamp(0, math.max(0, _maalerFelt.length - 1)).toInt();
-      if (_maalerFelt.isNotEmpty) _hud.kasse(_baat.dx, _baat.dy - 24, _maalerFelt[fi]);
+      // The design's crate (`hendelse`): it flies to the gauge field it filled, or — the gauge already full — «+1 kasse».
+      final m = _loop?.meter.value ?? 0;
+      if (m > _sistMeter && m >= 1 && m <= _maalerFelt.length) {
+        _hud.kasse(_baat.dx, _baat.dy - 24, _maalerFelt[m - 1]);
+      } else {
+        _flyt(LopetCopy.plussKasse, const Color(0xFFE7BE82));
+      }
     }
   }
 
@@ -918,6 +945,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       _pauseGrunn = grunn;
       _teller = null;
     });
+    _hudPump();
   }
 
   /// 3 · 2 · 1, 800 ms each, then on — only while the app is in the foreground (spec §7).
@@ -1499,7 +1527,9 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     if (_fase != _Fase.spill && _fase != _Fase.pause) return const SizedBox.shrink();
     final rolig = MediaQuery.of(context).disableAnimations;
     final pad = MediaQuery.paddingOf(context);
-    return Stack(
+    return KeyedSubtree(
+     key: const Key('lopet-felt-lag'),
+     child: Stack(
       key: _feltKey,
       children: [
         // The scene and the HUD are separate repaint boundaries (spec §12.2); the field reads raw pointers (§12.3).
@@ -1525,12 +1555,15 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                 child: CustomPaint(
                   key: const Key('lopet-hud-fx'),
                   // The design's pop at top 196 and Ægil at 98, from the top of its frame (the safe area here).
-                  painter: LopetHudFxMaler(_hud, repaint: loop, popTop: pad.top + 196, aegTop: pad.top + 98, aegil: _aegGlad, sorry: _aegLei),
+                  painter: LopetHudFxMaler(_hud, repaint: Listenable.merge([loop, _hudTikk]), popTop: pad.top + 196, aegTop: pad.top + 98, aegil: _aegGlad, sorry: _aegLei),
                 ),
               ),
             ),
           ),
+        // The pause's veil, edge to edge as the design's (`inset: 0`); the card is in the safe area.
+        if (_fase == _Fase.pause) const Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color.fromRGBO(8, 26, 33, .66)))),
       ],
+     ),
     );
   }
 
@@ -1568,13 +1601,15 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                           break;
                         }
                       }
+                      // Design `nesteTx`: past the last gate, open water (the line stays, so the gauge does not move).
+                      neste ??= LopetCopy.aapentVann(LopetCopy.porter[math.min(2, s.milestones.length - 1).clamp(0, 2)]);
                     }
                     const skygge = [Shadow(color: Color.fromRGBO(4, 18, 26, .8), blurRadius: 12, offset: Offset(0, 2))];
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         KeyedSubtree(key: _meterKey, child: Text('${LopetCopy.tallTekst(m)} m', key: const Key('lopet-meter'), style: BergenTokens.display(40, weight: FontWeight.w800, color: const Color(0xFFF5F3EF), letterSpacingEm: -.03).copyWith(height: 1.02, shadows: skygge, fontFeatures: const [FontFeature.tabularFigures()]))),
-                        if (neste != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(neste, style: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
+                        Padding(padding: const EdgeInsets.only(top: 2), child: Text(neste, style: BergenTokens.display(13, weight: FontWeight.w800, color: nesteFarge).copyWith(shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .9), blurRadius: 6, offset: Offset(0, 1))]))),
                         const SizedBox(height: 6),
                         _Maaler(key: _maalerKey, loop: loop),
                       ],
@@ -1657,29 +1692,63 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   /// Design 21 Nov plan Step 8 (design `Fjordløpet · Pause`): the cause's title and line («Seilasen venter på deg ·
   /// Båten ligger stille til du er klar.», «… · Du var borte et øyeblikk …», «Du har en melding fra budet · Les den i
   /// sporingen, eller seil videre.»), «Fortsett om 3 · 2 · 1», the sound switch (moved here from the quay), «Fortsett».
+  /// Gamification plan Step 5 (design «Fjordløpet · Pause»): the scrim rgba(8,26,33,.66), the 160° card with an inset
+  /// highlight and a drop shadow, the «PAUSE» kicker, «Fortsett om» with three 50 px circles (the current one mint), the
+  /// design's sound switch, a cream «Fortsett» and an outlined «Åpne sporing». The app's «Vibrasjon» row stays under
+  /// the sound (haptics plan DH4, GD5).
   Widget _pauseLag() {
     final (tittel, under) = LopetCopy.pauseTekst(_pauseGrunn);
+    final teller = _teller;
     return Container(
       key: const Key('lopet-pause'),
-      color: const Color(0xCC071C25),
+      color: Colors.transparent, // the veil is drawn edge to edge under the safe area (_feltLag); this takes the taps
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+      padding: const EdgeInsets.all(24),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF235C6A), Color(0xFF173F4A)]),
+          gradient: const LinearGradient(
+              begin: Alignment(-.34, -1), end: Alignment(.34, 1), colors: [Color(0xFF2A6272), Color(0xFF1E4F5C), Color(0xFF173E48)], stops: [0, .6, 1]),
           border: Border.all(color: Colors.white.withValues(alpha: .16)),
+          boxShadow: const [BoxShadow(color: Color.fromRGBO(4, 18, 26, .95), blurRadius: 40, spreadRadius: -22, offset: Offset(0, 24))],
         ),
+        foregroundDecoration: const _InsetTopp(.24, radius: 26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_teller != null ? LopetCopy.fortsettOm(_teller!) : tittel, key: const Key('lopet-pause-tekst'), textAlign: TextAlign.center,
-                style: BergenTokens.display(22, weight: FontWeight.w800, color: Colors.white)),
-            if (_teller == null) ...[
-              const SizedBox(height: 6),
-              Text(under, key: const Key('lopet-pause-under'), textAlign: TextAlign.center, style: BergenTokens.text(14, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .75))),
+            Text(LopetCopy.pause.toUpperCase(), textAlign: TextAlign.center, style: BergenTokens.text(11, weight: FontWeight.w800, color: const Color(0xFFB9CDD4)).copyWith(letterSpacing: .88)),
+            const SizedBox(height: 6),
+            Text(tittel, key: const Key('lopet-pause-tekst'), textAlign: TextAlign.center, style: BergenTokens.display(21, weight: FontWeight.w800, color: Colors.white, letterSpacingEm: -.02)),
+            const SizedBox(height: 6),
+            Text(under, key: const Key('lopet-pause-under'), textAlign: TextAlign.center, style: BergenTokens.text(13.5, weight: FontWeight.w600, color: const Color(0xFFD5E3E7), height: 1.4)),
+            if (teller != null) ...[
+              const SizedBox(height: 16),
+              Text(LopetCopy.fortsettOmKort, textAlign: TextAlign.center, style: BergenTokens.text(13.5, weight: FontWeight.w800, color: const Color(0xFFB9CDD4))),
+              const SizedBox(height: 8),
+              Semantics(
+                label: LopetCopy.fortsettOm(teller),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final n in const [3, 2, 1]) ...[
+                      if (n != 3) const SizedBox(width: 10),
+                      Container(
+                        key: n == teller ? Key('lopet-teller-$n') : null,
+                        width: 50,
+                        height: 50,
+                        alignment: Alignment.center,
+                        decoration: n == teller
+                            ? const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5CE0B8))
+                            : BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .08), border: Border.all(color: Colors.white.withValues(alpha: .18))),
+                        child: Text('$n', style: BergenTokens.display(n == teller ? 22 : 20, weight: FontWeight.w800, color: n == teller ? const Color(0xFF0F3540) : const Color(0xFFB9CDD4))),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ] else ...[
               const SizedBox(height: 16),
               Semantics(
                 toggled: _lyd,
@@ -1692,17 +1761,14 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
                     _api.sound(_lyd);
                   },
                   child: Container(
-                    height: 48,
+                    constraints: const BoxConstraints(minHeight: 50),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.white.withValues(alpha: .07), border: Border.all(color: Colors.white.withValues(alpha: .12))),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color.fromRGBO(6, 26, 33, .35), border: Border.all(color: Colors.white.withValues(alpha: .1))),
                     child: Row(children: [
-                      Icon(_lyd ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: Colors.white.withValues(alpha: .85), size: 20),
+                      Icon(_lyd ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: const Color(0xFFF5F3EF), size: 18),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(LopetCopy.lydTekst(_lyd), style: BergenTokens.text(14, weight: FontWeight.w800, color: Colors.white))),
-                      Switch.adaptive(value: _lyd, activeTrackColor: const Color(0xFF5CE0B8), onChanged: (v) {
-                        setState(() => _settLyd(v));
-                        _api.sound(v);
-                      }),
+                      Expanded(child: Text(LopetCopy.lyd, style: BergenTokens.text(14.5, weight: FontWeight.w800, color: Colors.white))),
+                      _Bryter(paa: _lyd),
                     ]),
                   ),
                 ),
@@ -1710,10 +1776,15 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
               // Haptics plan Step 6 (DH4): «Vibrasjon» under «Lyd».
               const SizedBox(height: 12),
               LopetVibrasjon(haptics: _hap),
-              const SizedBox(height: 14),
-              AeKnappPille(key: const Key('lopet-fortsett'), label: LopetCopy.fortsett, onPressed: _fortsett),
-              const SizedBox(height: 4),
-              TextButton(onPressed: _tilSporing, child: Text(LopetCopy.tilSporing, style: BergenTokens.text(13.5, weight: FontWeight.w800, color: const Color(0xFF7FF0CB)))),
+              const SizedBox(height: 18),
+              _PauseKnappRad(
+                key: const Key('lopet-fortsett'),
+                label: LopetCopy.fortsett,
+                onTap: _fortsett,
+                krem: true,
+              ),
+              const SizedBox(height: 9),
+              _PauseKnappRad(key: const Key('lopet-pause-sporing'), label: LopetCopy.apneSporing, onTap: _tilSporing),
               // Haptics plan Step 8: the lab, from the paused run, in LOPET_PERF builds only.
               if (_perfOverlay)
                 TextButton(
@@ -1727,6 +1798,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       ),
     );
   }
+
 
   /// The badge this run finished (counted on the phone; the server says the same when the run is verified): the
   /// first one, its name, what it unlocks or its stars.
@@ -1745,6 +1817,10 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   /// the coin, the «Nytt merke» card, «Seil igjen · 2 igjen» with «Til kaien» / «Til sporing», and «Mer om seilasen»:
   /// the numbers (Kasser, Tid, Nære på, Vest), the week's badges as rings, Sjøkortet stopped where the run ended, the
   /// ladder link. Lines 1–5 stay in the spec's order and fit the smallest screen (T24).
+  /// Gamification plan Step 5 (design «Fjordløpet · Slutt på seilas»): one scroll. The result fills the first screen
+  /// (padding 70/16/4): the metres at 88 px, «Ny rekord» as a gold ribbon over slowly turning rays, or the cause; the
+  /// nearest goal; the order's points; «Nytt merke»; then «Seil igjen» (60 px), «Til kaien» · «Til sporing» and the
+  /// hint «Mer om seilasen ⌄». Below: two stat tiles, this week's badges, the run on the chart and the Ukeliste link.
   Widget _slutt() {
     final r = _res!;
     final s = _s;
@@ -1753,195 +1829,279 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     final cause = r.endCause;
     final rolig = MediaQuery.disableAnimationsOf(context);
     final kort = MediaQuery.sizeOf(context).height < 720;
-    final linje2 = _sluttRekord
-        ? LopetCopy.nyRekord
-        : vedDora
-            ? LopetCopy.doraRakk(r.distanceM)
-            : _sluttGrunn == 'kollisjon' && cause != null
-                ? LopetCopy.aarsak('${cause['obstacle']}', s?.landmarkName(cause['landmark'] as String?), r.distanceM)
-                : (_sluttFraRekord != null ? LopetCopy.fraRekorden(_sluttFraRekord!) : null);
+    final linje2 = vedDora
+        ? LopetCopy.doraRakk(r.distanceM)
+        : _sluttGrunn == 'kollisjon' && cause != null
+            ? LopetCopy.aarsak('${cause['obstacle']}', s?.landmarkName(cause['landmark'] as String?), r.distanceM)
+            : (_sluttFraRekord != null ? LopetCopy.fraRekorden(_sluttFraRekord!) : null);
     final linje3 = _sluttMaalServer ?? _maalTekst(_sluttMaal);
     final sb = _sluttS ?? s;
     final merke = sb == null ? null : _nyttMerke(sb, r);
     final plass = s?.ladderTop.where((x) => x.me).firstOrNull?.place ?? (s?.rival == null ? null : s!.rival!.place + 1);
     int plus(String m) => switch (m) { 'crates' => r.crates, 'near_misses' => r.nearMisses, 'metres' => r.distanceM, _ => 0 };
-    return ListView(
-      key: const Key('lopet-slutt'),
-      padding: EdgeInsets.fromLTRB(20, kort ? 8 : 20, 20, 28),
-      children: [
-        // 1 · the distance, counting up
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: rolig ? r.distanceM.toDouble() : 0, end: r.distanceM.toDouble()),
-          duration: Duration(milliseconds: rolig ? 0 : 560),
-          curve: Curves.easeOutCubic,
-          builder: (_, v, __) => Text('${v.round()} m', key: const Key('lopet-slutt-meter'), textAlign: TextAlign.center,
-              style: BergenTokens.display(kort ? 44 : 64, weight: FontWeight.w800, color: Colors.white, letterSpacingEm: -0.04)),
+    const lenke = Color(0xFFD5E3E7);
+    Widget tekstKnapp(Key key, String t, VoidCallback onTap) => GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(t, style: BergenTokens.text(13.5, weight: FontWeight.w800, color: lenke)),
+          ),
+        );
+
+    final resultat = <Widget>[
+      // 1 · the distance, counting up
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: rolig ? r.distanceM.toDouble() : 0, end: r.distanceM.toDouble()),
+        duration: Duration(milliseconds: rolig ? 0 : 560),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, __) => Text('${v.round()} m', key: const Key('lopet-slutt-meter'), textAlign: TextAlign.center,
+            style: BergenTokens.display(88, weight: FontWeight.w800, color: Colors.white, letterSpacingEm: -.05)
+                .copyWith(height: .95, fontFeatures: const [FontFeature.tabularFigures()], shadows: const [Shadow(color: Color.fromRGBO(4, 18, 26, .55), blurRadius: 18, offset: Offset(0, 4))])),
+      ),
+      // 2 · the record ribbon, or what ended it (or the door)
+      if (_sluttRekord)
+        _RekordBaand(key: const Key('lopet-slutt-rekord'), tekst: LopetCopy.nyRekordKort, rolig: rolig)
+      else if (linje2 != null)
+        Text(linje2, key: const Key('lopet-slutt-aarsak'), textAlign: TextAlign.center, style: BergenTokens.text(16.5, weight: FontWeight.w700, color: const Color(0xFFF5F3EF), height: 1.3)),
+      // 3 · the nearest goal, one only
+      if (linje3 != null)
+        Container(
+          key: const Key('lopet-slutt-maal'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: const Color.fromRGBO(92, 224, 184, .12), border: Border.all(color: const Color.fromRGBO(127, 240, 203, .42))),
+          foregroundDecoration: const _InsetTopp(.1, radius: 18, dy: 1),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.flag_outlined, size: 18, color: Color(0xFF7FF0CB)),
+            const SizedBox(width: 10),
+            Flexible(child: Text(linje3, style: BergenTokens.display(16, weight: FontWeight.w800, color: const Color(0xFFD4FBEB), height: 1.25))),
+          ]),
         ),
-        // 2 · what ended it, and where — or the record, or the door
-        if (linje2 != null)
-          Text(linje2, key: const Key('lopet-slutt-aarsak'), textAlign: TextAlign.center,
-              style: BergenTokens.text(15, weight: FontWeight.w800, color: _sluttRekord ? const Color(0xFFF7D57E) : Colors.white)),
-        const SizedBox(height: 12),
-        // 3 · the nearest goal, one only
-        if (linje3 != null)
-          Center(
-            child: Container(
-              key: const Key('lopet-slutt-maal'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 18, 10),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: const Color.fromRGBO(127, 240, 203, .1), border: Border.all(color: const Color.fromRGBO(127, 240, 203, .45))),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.flag_outlined, size: 18, color: Color(0xFF7FF0CB)),
-                const SizedBox(width: 10),
-                Flexible(child: Text(linje3, textAlign: TextAlign.center, style: BergenTokens.display(15, weight: FontWeight.w800, color: const Color(0xFFDDFBF0)))),
+      // 4 · the order's points so far, and when they are paid
+      if (_sluttPoeng > 0)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const AeMynt(size: 22, flip: false),
+          const SizedBox(width: 8),
+          Flexible(child: Text(LopetCopy.poengVedLevering(_sluttPoeng), key: const Key('lopet-slutt-poeng'), style: BergenTokens.text(13.5, weight: FontWeight.w700, color: const Color(0xFFFFE3A3), height: 1.3))),
+        ]),
+      if (merke != null && !kort)
+        TweenAnimationBuilder<double>(
+          key: const Key('lopet-slutt-merke'),
+          tween: Tween(begin: rolig ? 1 : 0, end: 1),
+          duration: Duration(milliseconds: rolig ? 0 : 700),
+          builder: (_, v, child) {
+            final u = ((v * 700 - 200) / 500).clamp(0.0, 1.0); // lopTall .5s, .2s late
+            return Opacity(opacity: u, child: Transform.scale(scale: .7 + .3 * Curves.easeOutBack.transform(u), child: child));
+          },
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(9, 9, 14, 9),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: const Color.fromRGBO(242, 193, 78, .12), border: Border.all(color: const Color.fromRGBO(242, 193, 78, .45))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(center: Alignment(-.32, -.44), radius: .8, colors: [Color(0xFFFFF3C9), Color(0xFFF7CF63), Color(0xFFE0A92C), Color(0xFFA97716)], stops: [0, .38, .7, 1]),
+                  boxShadow: [BoxShadow(color: Color.fromRGBO(242, 193, 78, .5), blurRadius: 14)],
+                ),
+                child: const Icon(Icons.military_tech_rounded, size: 20, color: Color(0xFF5A3E08)),
+              ),
+              const SizedBox(width: 11),
+              Flexible(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(merke.$1, style: BergenTokens.display(14.5, weight: FontWeight.w800, color: const Color(0xFFFFE3A3), height: 1.25)),
+                  Text(merke.$2, style: BergenTokens.text(12, weight: FontWeight.w700, color: lenke)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+    ];
+
+    final knapper = <Widget>[
+      if (vedDora) ...[
+        Column(key: const Key('lopet-slutt-dora'), children: [
+          if (_stengt) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(LopetCopy.snartFremme, textAlign: TextAlign.center, style: BergenTokens.display(15.5, weight: FontWeight.w800, color: Colors.white))),
+          _PauseKnappRad(label: LopetCopy.tilSporing, onTap: _tilSporing, krem: true),
+        ]),
+        Center(child: tekstKnapp(const Key('lopet-til-kaien'), LopetCopy.tilKaien, () => setState(() => _fase = _Fase.start))),
+      ] else if (s != null && s.noNewRun)
+        _Melding(tekst: LopetCopy.snartFremme, knapp: LopetCopy.tilSporing, onTap: _tilSporing)
+      else if (igjen > 0)
+        _OransjeKnapp(key: const Key('lopet-seil-igjen'), label: LopetCopy.seilIgjen(igjen), onTap: () => _seil(_settSeil))
+      else
+        _Melding(key: const Key('lopet-slutt-neste'), tekst: LopetCopy.nesteSeilas, knapp: LopetCopy.tilSporing, onTap: _tilSporing),
+      if (!vedDora)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            tekstKnapp(const Key('lopet-til-kaien'), LopetCopy.tilKaien, () => setState(() => _fase = _Fase.start)),
+            // T3 E01/E04: when the main action is already «Til sporing» (no run left, or none coming), not twice.
+            if (igjen > 0 && !(s != null && s.noNewRun)) ...[
+              const SizedBox(width: 18),
+              tekstKnapp(const Key('lopet-slutt-til-sporing'), LopetCopy.tilSporing, _tilSporing),
+            ],
+          ]),
+        ),
+      // The hint: the details are below, in the same scroll.
+      GestureDetector(
+        key: const Key('lopet-mer-om'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          final c = _sluttScroll;
+          if (c.hasClients) c.animateTo(math.min(c.position.maxScrollExtent, c.position.viewportDimension * .6), duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
+        },
+        child: SizedBox(
+          height: 24,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(LopetCopy.merOm, style: BergenTokens.text(11.5, weight: FontWeight.w700, color: const Color(0xFFB9CDD4))),
+            const SizedBox(width: 5),
+            const Icon(Icons.expand_more_rounded, size: 13, color: Color(0xFFB9CDD4)),
+          ]),
+        ),
+      ),
+    ];
+
+    final detaljer = <Widget>[
+      Row(children: [
+        Expanded(child: _Stat(ikon: Icons.inventory_2_outlined, tall: '${r.crates}', etikett: LopetCopy.kasser, farge: const Color(0xFFE7BE82))),
+        const SizedBox(width: 6),
+        Expanded(child: _Stat(ikon: Icons.schedule_rounded, tall: LopetCopy.sek((r.ticks / 60).round()), etikett: LopetCopy.tid, farge: const Color(0xFF7FF0CB))),
+      ]),
+      if (sb != null && sb.badges.isNotEmpty)
+        Container(
+          key: const Key('lopet-merker'),
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(6, 26, 33, .42), Color.fromRGBO(6, 26, 33, .26)]),
+            border: Border.all(color: Colors.white.withValues(alpha: .1)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Row(children: [
+                Expanded(child: Text(LopetCopy.merkerUke.toUpperCase(), style: BergenTokens.text(10.5, weight: FontWeight.w800, color: const Color(0xFFB9CDD4)).copyWith(letterSpacing: .74))),
+                Text(LopetCopy.listeAv(sb.badges.where((b) => b.done || b.progress + plus(b.metric) >= b.target).length, sb.badges.length),
+                    style: BergenTokens.text(10.5, weight: FontWeight.w800, color: const Color(0xFFFFE3A3))),
               ]),
             ),
-          ),
-        // 4 · the order's points so far, and when they are paid
-        if (_sluttPoeng > 0) ...[
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const AeMynt(size: 22, flip: false),
-            const SizedBox(width: 8),
-            Flexible(child: Text(LopetCopy.poengVedLevering(_sluttPoeng), key: const Key('lopet-slutt-poeng'), textAlign: TextAlign.center,
-                style: BergenTokens.text(14.5, weight: FontWeight.w800, color: const Color(0xFFF7D57E)))),
+            const SizedBox(height: 8),
+            LopetMerkeRader(badges: sb.badges, pluss: plus),
           ]),
-        ],
-        if (merke != null && !kort) ...[
-          const SizedBox(height: 12),
-          Container(
-            key: const Key('lopet-slutt-merke'),
-            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: const Color.fromRGBO(242, 193, 78, .1), border: Border.all(color: const Color.fromRGBO(242, 193, 78, .5))),
-            child: Row(children: [
-              const AeMynt(size: 40, flip: false, mark: false, child: Icon(Icons.military_tech_rounded, size: 20, color: AeMynt.ink)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(merke.$1, style: BergenTokens.display(15, weight: FontWeight.w800, color: const Color(0xFFFFE3A3))),
-                  Text(merke.$2, style: BergenTokens.text(12.5, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .82))),
-                ]),
-              ),
-            ]),
-          ),
-        ],
-        SizedBox(height: kort ? 10 : 18),
-        // 5 · the button within reach of the thumb
-        if (vedDora)
-          Column(key: const Key('lopet-slutt-dora'), children: [
-            AeKnappPille(label: LopetCopy.tilSporing, onPressed: _tilSporing),
-          ])
-        else if (s != null && s.noNewRun)
-          _Melding(tekst: LopetCopy.snartFremme, knapp: LopetCopy.tilSporing, onTap: _tilSporing)
-        else if (igjen > 0)
-          AeKnappPille(key: const Key('lopet-seil-igjen'), label: LopetCopy.seilIgjen(igjen), leading: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20), onPressed: () => _seil(_settSeil))
-        else
-          _Melding(key: const Key('lopet-slutt-neste'), tekst: LopetCopy.nesteSeilas, knapp: LopetCopy.tilSporing, onTap: _tilSporing),
-        if (!vedDora)
-          Wrap(alignment: WrapAlignment.center, spacing: 24, children: [
-            TextButton(key: const Key('lopet-til-kaien'), onPressed: () => setState(() => _fase = _Fase.start), child: Text(LopetCopy.tilKaien, style: BergenTokens.text(14, weight: FontWeight.w800, color: Colors.white))),
-            // T3 E01/E04: when the main action is already «Til sporing» (no run left, or none coming), not twice.
-            if (igjen > 0 && !(s != null && s.noNewRun))
-              TextButton(key: const Key('lopet-slutt-til-sporing'), onPressed: _tilSporing, child: Text(LopetCopy.tilSporing, style: BergenTokens.text(14, weight: FontWeight.w800, color: Colors.white))),
-          ]),
-        // Below: «Mer om seilasen».
-        Center(
-          child: TextButton(
-            key: const Key('lopet-mer-om'),
-            onPressed: () => setState(() => _merOm = !_merOm),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(LopetCopy.merOm, style: BergenTokens.text(13.5, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .75))),
-              const SizedBox(width: 6),
-              AnimatedRotation(turns: _merOm ? .5 : 0, duration: const Duration(milliseconds: 260), child: Icon(Icons.expand_more_rounded, size: 18, color: Colors.white.withValues(alpha: .75))),
-            ]),
-          ),
         ),
-        AeKollaps(
-          aapen: _merOm,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 4),
-            Row(children: [
-              Expanded(child: _Stat(ikon: Icons.grid_view_rounded, tall: '${r.crates}', etikett: LopetCopy.kasser)),
+      if (s != null) ...[
+        LopetKaiSjokort(s: s, besteM: [LopetLager.beste(s.week) ?? 0, s.personalBestM ?? 0, r.distanceM].reduce((a, b) => a > b ? a : b), stoppM: r.distanceM),
+        GestureDetector(
+          key: const Key('lopet-slutt-liste'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => LopetListe.vis(context, s: s),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .1), Colors.white.withValues(alpha: .04)]),
+              border: Border.all(color: Colors.white.withValues(alpha: .14)),
+            ),
+            child: Row(children: [
+              const Icon(Icons.emoji_events_outlined, color: Color(0xFFF2C14E), size: 18),
               const SizedBox(width: 10),
-              Expanded(child: _Stat(ikon: Icons.timer_outlined, tall: LopetCopy.sek((r.ticks / 60).round()), etikett: LopetCopy.tid)),
-            ]),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _Stat(ikon: Icons.bolt_rounded, tall: '${r.nearMisses}', etikett: LopetCopy.naerePaaTall)),
-              const SizedBox(width: 10),
-              Expanded(child: _Stat(ikon: Icons.support_rounded, tall: '${r.vestUses}', etikett: LopetCopy.vestBruk)),
-            ]),
-            if (sb != null && sb.badges.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                key: const Key('lopet-merker'),
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                decoration: lopetKort(),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text(LopetCopy.merkerUke, style: BergenTokens.text(12, weight: FontWeight.w800, color: Colors.white.withValues(alpha: .75)).copyWith(letterSpacing: 1.1))),
-                    Text(LopetCopy.listeAv(sb.badges.where((b) => b.done || b.progress + plus(b.metric) >= b.target).length, sb.badges.length), style: BergenTokens.text(12.5, weight: FontWeight.w800, color: const Color(0xFFF7D57E))),
-                  ]),
-                  const SizedBox(height: 12),
-                  LopetMerkeRader(badges: sb.badges, pluss: plus),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(plass == null ? LopetCopy.ukeliste : LopetCopy.nrPaaListen(plass), style: BergenTokens.display(14, weight: FontWeight.w800, color: Colors.white)),
+                  if (s.rival != null)
+                    Text(LopetCopy.seilerForan(s.rival!.name, (s.rival!.distanceM - r.distanceM).clamp(1, 1 << 30)), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: BergenTokens.text(12, weight: FontWeight.w700, color: lenke)),
                 ]),
               ),
-            ],
-            if (s != null) ...[
-              const SizedBox(height: 12),
-              LopetKaiSjokort(s: s, besteM: [LopetLager.beste(s.week) ?? 0, s.personalBestM ?? 0, r.distanceM].reduce((a, b) => a > b ? a : b), stoppM: r.distanceM),
-              const SizedBox(height: 12),
-              GestureDetector(
-                key: const Key('lopet-slutt-liste'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => LopetListe.vis(context, s: s),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  decoration: lopetKort(),
-                  child: Row(children: [
-                    const Icon(Icons.emoji_events_outlined, color: Color(0xFFF2C14E), size: 22),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(plass == null ? LopetCopy.ukeliste : LopetCopy.nrPaaListen(plass), style: BergenTokens.display(15, weight: FontWeight.w800, color: Colors.white)),
-                        if (s.rival != null)
-                          Text(LopetCopy.seilerForan(s.rival!.name, (s.rival!.distanceM - r.distanceM).clamp(1, 1 << 30)), style: BergenTokens.text(12.5, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .8))),
-                      ]),
-                    ),
-                    Text(LopetCopy.seListen, style: BergenTokens.text(13.5, weight: FontWeight.w800, color: const Color(0xFF7FF0CB))),
-                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF7FF0CB)),
-                  ]),
-                ),
-              ),
-            ],
-          ]),
+              Text(LopetCopy.seListen, style: BergenTokens.text(12.5, weight: FontWeight.w800, color: const Color(0xFF7FF0CB))),
+              const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF7FF0CB)),
+            ]),
+          ),
         ),
       ],
+    ];
+
+    return LayoutBuilder(
+      builder: (ctx, c) => SingleChildScrollView(
+        key: const Key('lopet-slutt'),
+        controller: _sluttScroll,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: IntrinsicHeight(
+             child: Padding(
+              // Design 70 from the top; the end screen already sits 58 under it (the strip).
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (_sluttRekord) Positioned.fill(child: Align(alignment: const Alignment(0, -.24), child: _RekordStraaler(rolig: rolig))),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var k = 0; k < resultat.length; k++) ...[if (k > 0) const SizedBox(height: 14), resultat[k]],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...knapper,
+              ]),
+             ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 22),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var k = 0; k < detaljer.length; k++) ...[if (k > 0) const SizedBox(height: 10), detaljer[k]],
+            ]),
+          ),
+        ]),
+      ),
     );
   }
+
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.ikon, required this.tall, required this.etikett});
+  const _Stat({required this.ikon, required this.tall, required this.etikett, this.farge = const Color(0xFFE7BE82)});
   final IconData ikon;
   final String tall;
   final String etikett;
+  final Color farge;
 
+  /// Gamification plan Step 5 (design «Statistikk»): r14, padding 7/8, rgba(6,26,33,.35) / .08, a 28 px r9 tinted icon
+  /// box, the value 16/800, the label 10.5/700 #B9CDD4.
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-    decoration: lopetKort(r: 18),
-    child: Row(children: [
-      Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: Colors.white.withValues(alpha: .08)), child: Icon(ikon, size: 18, color: const Color(0xFFF7D57E))),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tall, style: BergenTokens.display(18, weight: FontWeight.w800, color: Colors.white)),
-          // T3 GAM-E03: «Redningsvest brukt» was cut to «Redningsvest b…» in a half-width tile.
-          Text(etikett, maxLines: 2, overflow: TextOverflow.ellipsis, style: BergenTokens.text(12, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .7))),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color.fromRGBO(6, 26, 33, .35), border: Border.all(color: Colors.white.withValues(alpha: .08))),
+        child: Row(children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), color: farge.withValues(alpha: .16)),
+            child: Icon(ikon, size: 15, color: farge),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(tall, style: BergenTokens.display(16, weight: FontWeight.w800, color: Colors.white, height: 1.05).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              Text(etikett, maxLines: 1, softWrap: false, style: BergenTokens.text(10.5, weight: FontWeight.w700, color: const Color(0xFFB9CDD4))),
+            ]),
+          ),
         ]),
-      ),
-    ]),
-  );
+      );
 }
 
 /// The redningsvest meter (spec §4.4): one field per crate or near miss, a life ring when full.
@@ -2320,25 +2480,282 @@ class _PauseKnapp extends CustomPainter {
 
 /// An inset top highlight (CSS `inset 0 1.5px 0 rgba(255,255,255,a)`) for a pill.
 class _InsetTopp extends Decoration {
-  const _InsetTopp(this.a);
+  const _InsetTopp(this.a, {this.radius, this.dy = 1.5});
 
   final double a;
 
+  /// The highlight's height (CSS `inset 0 <dy>px 0`).
+  final double dy;
+
+  /// The corner radius; null for a pill.
+  final double? radius;
+
   @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _InsetToppMaler(a);
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _InsetToppMaler(a, radius, dy);
 }
 
 class _InsetToppMaler extends BoxPainter {
-  _InsetToppMaler(this.a);
+  _InsetToppMaler(this.a, this.radius, this.dy);
 
   final double a;
+  final double? radius;
+  final double dy;
+
+  Rect? _sist;
+  Path? _sti;
+  late final Paint _p = Paint()..color = Color.fromRGBO(255, 255, 255, a);
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     final size = configuration.size;
     if (size == null) return;
-    final rr = RRect.fromRectAndRadius(offset & size, Radius.circular(size.height / 2));
-    final p = Path()..addRRect(rr);
-    canvas.drawPath(Path.combine(PathOperation.difference, p, p.shift(const Offset(0, 1.5))), Paint()..color = Color.fromRGBO(255, 255, 255, a));
+    final r = offset & size;
+    if (r != _sist) {
+      // The path once per size (the HUD repaints with every metre).
+      final p = Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(radius ?? size.height / 2)));
+      _sti = Path.combine(PathOperation.difference, p, p.shift(Offset(0, dy)));
+      _sist = r;
+    }
+    canvas.drawPath(_sti!, _p);
   }
+}
+
+/// The design's switch (46 × 28): on mint with the white knob right, off .16 with a 1 px .22 border and the knob left.
+class _Bryter extends StatelessWidget {
+  const _Bryter({required this.paa});
+
+  final bool paa;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 46,
+        height: 28,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          color: paa ? const Color(0xFF5CE0B8) : Colors.white.withValues(alpha: .16),
+          border: paa ? null : Border.all(color: Colors.white.withValues(alpha: .22)),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 160),
+          alignment: paa ? Alignment.centerRight : Alignment.centerLeft,
+          child: Padding(
+            padding: EdgeInsets.all(paa ? 3 : 2),
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: paa ? Colors.white : const Color(0xFFF5F3EF),
+                boxShadow: const [BoxShadow(color: Color.fromRGBO(4, 18, 26, .4), blurRadius: 3, offset: Offset(0, 1))],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The pause card's buttons: cream «Fortsett» (h54, shadow 0 3 0 #B9CDD4, 16/800 #173E48, presses 2 px down) or the
+/// outlined one (min-h 48, .08 / .18, 14/800).
+class _PauseKnappRad extends StatefulWidget {
+  const _PauseKnappRad({super.key, required this.label, required this.onTap, this.krem = false});
+
+  final String label;
+  final VoidCallback onTap;
+  final bool krem;
+
+  @override
+  State<_PauseKnappRad> createState() => _PauseKnappRadState();
+}
+
+class _PauseKnappRadState extends State<_PauseKnappRad> {
+  bool _ned = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: widget.label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _ned = true),
+          onTapUp: (_) => setState(() => _ned = false),
+          onTapCancel: () => setState(() => _ned = false),
+          onTap: widget.onTap,
+          child: AnimatedSlide(
+            duration: const Duration(milliseconds: 140),
+            offset: Offset(0, widget.krem && _ned ? 2 / 54 : 0),
+            child: Container(
+              height: widget.krem ? 54 : null,
+              constraints: widget.krem ? null : const BoxConstraints(minHeight: 48),
+              alignment: Alignment.center,
+              decoration: widget.krem
+                  ? BoxDecoration(borderRadius: BorderRadius.circular(999), color: const Color(0xFFF5F3EF), boxShadow: const [BoxShadow(color: Color(0xFFB9CDD4), offset: Offset(0, 3))])
+                  : BoxDecoration(borderRadius: BorderRadius.circular(999), color: Colors.white.withValues(alpha: .08), border: Border.all(color: Colors.white.withValues(alpha: .18))),
+              child: Text(widget.label,
+                  style: BergenTokens.display(widget.krem ? 16 : 14, weight: FontWeight.w800, color: widget.krem ? const Color(0xFF173E48) : const Color(0xFFF5F3EF))),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Gamification plan Step 5 (design «Ny rekord» on the end screen): the gold ribbon (#FFE58F → #F2C14E 58 % → #D9A12A,
+/// notched ends at 6 %), a star and 15/800 #3A2A08, popping in (lopTall .5 s).
+class _RekordBaand extends StatelessWidget {
+  const _RekordBaand({super.key, required this.tekst, required this.rolig});
+
+  final String tekst;
+  final bool rolig;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: rolig ? 1 : 0, end: 1),
+        duration: Duration(milliseconds: rolig ? 0 : 500),
+        curve: Curves.easeOut,
+        builder: (_, u, child) => Opacity(opacity: u.clamp(0.0, 1.0), child: Transform.scale(scale: .6 + .4 * Curves.easeOutBack.transform(u), child: child)),
+        child: ClipPath(
+          clipper: const _BaandKlipp(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 7),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE58F), Color(0xFFF2C14E), Color(0xFFD9A12A)], stops: [0, .58, 1]),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.star_rounded, size: 14, color: Color(0xFF3A2A08)),
+              const SizedBox(width: 7),
+              Text(tekst, style: BergenTokens.display(15, weight: FontWeight.w800, color: const Color(0xFF3A2A08)).copyWith(letterSpacing: .3)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _BaandKlipp extends CustomClipper<Path> {
+  const _BaandKlipp();
+
+  @override
+  Path getClip(Size s) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(s.width, 0)
+    ..lineTo(s.width * .94, s.height / 2)
+    ..lineTo(s.width, s.height)
+    ..lineTo(0, s.height)
+    ..lineTo(s.width * .06, s.height / 2)
+    ..close();
+
+  @override
+  bool shouldReclip(_BaandKlipp old) => false;
+}
+
+/// The design's turning rays behind a record (360 px, gold .22 rays 8° of every 22°, faded out from 14 % to 62 % of the
+/// radius, one turn in 26 s). Drawn at 30 fps (a slow decoration: the heat rule's status motion), still with Reduce Motion.
+class _RekordStraaler extends StatefulWidget {
+  const _RekordStraaler({required this.rolig});
+
+  final bool rolig;
+
+  @override
+  State<_RekordStraaler> createState() => _RekordStraalerState();
+}
+
+class _RekordStraalerState extends State<_RekordStraaler> {
+  final ValueNotifier<double> _vinkel = ValueNotifier(0);
+  Timer? _t;
+  final Stopwatch _sw = Stopwatch()..start();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.rolig) _t = Timer.periodic(const Duration(milliseconds: 33), (_) => _vinkel.value = _sw.elapsedMilliseconds / 26000 * 2 * math.pi);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _vinkel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: RepaintBoundary(child: CustomPaint(size: const Size(360, 360), painter: _StraaleMaler(_vinkel))),
+      );
+}
+
+class _StraaleMaler extends CustomPainter {
+  _StraaleMaler(this.vinkel) : super(repaint: vinkel);
+
+  final ValueNotifier<double> vinkel;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.width / 2;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.saveLayer(rect, Paint());
+    final p = Paint()..color = const Color.fromRGBO(242, 193, 78, .22);
+    final a0 = vinkel.value - math.pi / 2;
+    for (var k = 0; k < 17; k++) {
+      final a = a0 + k * 22 * math.pi / 180;
+      canvas.drawPath(Path()..moveTo(c.dx, c.dy)..arcTo(rect, a, 8 * math.pi / 180, false)..close(), p);
+    }
+    canvas.drawRect(
+        rect,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = const RadialGradient(colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)], stops: [0, .14, .62]).createShader(rect));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StraaleMaler old) => old.vinkel != vinkel;
+}
+
+/// The design's orange «Seil igjen» (h60, #F9A273 → #F26D3D 56 % → #DD5A25, inset .4, a 4 px #B8431A edge and a shadow,
+/// 17.5/800, a 18 px refresh icon; pressed 3 px down).
+class _OransjeKnapp extends StatefulWidget {
+  const _OransjeKnapp({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_OransjeKnapp> createState() => _OransjeKnappState();
+}
+
+class _OransjeKnappState extends State<_OransjeKnapp> {
+  bool _ned = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: widget.label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _ned = true),
+          onTapUp: (_) => setState(() => _ned = false),
+          onTapCancel: () => setState(() => _ned = false),
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            height: 60,
+            transform: Matrix4.translationValues(0, _ned ? 3 : 0, 0),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF9A273), Color(0xFFF26D3D), Color(0xFFDD5A25)], stops: [0, .56, 1]),
+              boxShadow: _ned
+                  ? const [BoxShadow(color: Color(0xFFB8431A), offset: Offset(0, 1))]
+                  : const [BoxShadow(color: Color(0xFFB8431A), offset: Offset(0, 4)), BoxShadow(color: Color.fromRGBO(4, 18, 26, .9), offset: Offset(0, 14), blurRadius: 22, spreadRadius: -12)],
+            ),
+            foregroundDecoration: const _InsetTopp(.4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 10),
+              Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BergenTokens.display(17.5, weight: FontWeight.w800, color: Colors.white))),
+            ]),
+          ),
+        ),
+      );
 }

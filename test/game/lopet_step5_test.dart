@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aerend_customer/game/fjordlopet/input/lopet_input.dart';
 import 'package:aerend_customer/game/fjordlopet/render/lopet_loop.dart';
 import 'package:aerend_customer/game/fjordlopet/sim/engine.dart';
-import 'package:aerend_customer/screens/bergen/lopet/lopet_copy.dart';
 import 'package:aerend_customer/screens/bergen/lopet/lopet_data.dart';
 import 'package:aerend_customer/screens/bergen/lopet/lopet_screen.dart';
 
@@ -198,7 +197,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 16));
     }
     for (final type in [BackdropFilter, ImageFiltered, Opacity, AnimatedOpacity, ShaderMask, FadeTransition]) {
-      expect(find.descendant(of: find.byKey(const Key('lopet-spill')), matching: find.byType(type)), findsNothing, reason: '$type');
+      // The HUD (lopet-spill) and, since Gamification Step 4, the edge-to-edge field with its texts (lopet-felt-lag).
+      for (final k in const ['lopet-spill', 'lopet-felt-lag']) {
+        expect(find.byKey(Key(k)), findsOneWidget);
+        expect(find.descendant(of: find.byKey(Key(k)), matching: find.byType(type)), findsNothing, reason: '$type in $k');
+      }
     }
     expect(find.byType(RepaintBoundary), findsWidgets);
   });
@@ -258,14 +261,14 @@ void main() {
     await t.pump();
     await t.tap(find.byKey(const Key('lopet-fortsett')));
     await t.pump();
-    expect(find.text(LopetCopy.fortsettOm(3)), findsOneWidget);
+    expect(find.byKey(const Key('lopet-teller-3')), findsOneWidget);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await t.pump(const Duration(seconds: 3));
     // Nothing is drawn while the app is in the background; what the customer sees on return is the pause screen.
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pump();
     expect(find.byKey(const Key('lopet-fortsett')), findsOneWidget, reason: 'back on the pause screen, not playing');
-    expect(find.text(LopetCopy.fortsettOm(1)), findsNothing, reason: 'the countdown did not run on');
+    expect(find.byKey(const Key('lopet-teller-1')), findsNothing, reason: 'the countdown did not run on');
     // Engine events reach the phone as haptics (smoke: no platform error).
     expect(SystemChannels.platform, isNotNull);
   });

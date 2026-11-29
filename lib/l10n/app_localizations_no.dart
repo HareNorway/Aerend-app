@@ -8935,6 +8935,17 @@ class AppLocalizationsNo extends AppLocalizations {
   String get lop_pluss_kasse => '+1 kasse';
 
   @override
+  String get lop_fortsett_om_kort => 'Fortsett om';
+
+  @override
+  String get lop_apne_sporing => 'Åpne sporing';
+
+  @override
+  String lop_aapent_vann(Object p0) {
+    return 'Forbi $p0 · åpent vann';
+  }
+
+  @override
   String lop_kai_uke(Object p0) {
     return 'Uke $p0 · samme løp for alle til søndag';
   }
