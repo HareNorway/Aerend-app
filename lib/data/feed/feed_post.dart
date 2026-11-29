@@ -1,5 +1,6 @@
 import 'feed_date_time.dart';
 import 'feed_media.dart';
+import 'feed_offer.dart';
 import 'feed_store.dart';
 
 class FeedPost {
@@ -28,6 +29,11 @@ class FeedPost {
   final int? priceOre;
   final String? storeProductId;
 
+  /// Partner Feed Step 9: `kind`, `offer`, `media_items`, `product_link`.
+  final FeedPostExtras extras;
+
+  bool get isOffer => extras.isOffer;
+
   const FeedPost({
     required this.id,
     required this.store,
@@ -44,10 +50,11 @@ class FeedPost {
     this.priceOre,
     this.storeProductId,
     this.disclosure = false,
+    this.extras = FeedPostExtras.none,
   });
 
   /// The post has a picture or video (a text-only post has none).
-  bool get hasMedia => media.cloudinaryPublicId.isNotEmpty;
+  bool get hasMedia => media.cloudinaryPublicId.isNotEmpty || extras.mediaItems.any((m) => m.url != null && !m.isVideo);
 
   /// Ærend's post with no shop behind it: no store profile, no follow.
   bool get hasStore => store.hasStore;
@@ -62,7 +69,9 @@ class FeedPost {
           : const FeedStore(id: '', name: 'Ærend', slug: '', isFollowing: false),
       caption: json['caption'] as String? ?? '',
       locationName: json['location_name'] as String?,
-      media: FeedMedia.fromJson(json['media'] as Map<String, dynamic>),
+      media: json['media'] is Map<String, dynamic>
+          ? FeedMedia.fromJson(json['media'] as Map<String, dynamic>)
+          : FeedMedia.empty,
       likeCount: (json['like_count'] as num?)?.toInt() ?? 0,
       commentCount: (json['comment_count'] as num?)?.toInt() ?? 0,
       isLiked: json['is_liked'] as bool? ?? false,
@@ -77,6 +86,7 @@ class FeedPost {
       postType: json['post_type'] as String?,
       priceOre: (json['price_ore'] as num?)?.toInt(),
       storeProductId: json['store_product_id'] == null ? null : '${json['store_product_id']}',
+      extras: FeedPostExtras.fromJson(json),
     );
   }
 }

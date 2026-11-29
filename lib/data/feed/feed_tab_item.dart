@@ -1,5 +1,6 @@
 import 'feed_date_time.dart';
 import 'feed_media.dart';
+import 'feed_offer.dart';
 import 'feed_store.dart';
 
 /// One item from `GET /v1/feed/tabs` (feed update spec §3.1).
@@ -30,6 +31,7 @@ class FeedTabItem {
     this.storeProductId,
     this.priceOre,
     this.attributedOrderCount = 0,
+    this.extras = FeedPostExtras.none,
   });
 
   static const String publisherStore = 'store';
@@ -73,6 +75,15 @@ class FeedTabItem {
   final int? priceOre;
   final int attributedOrderCount;
 
+  /// Partner Feed Step 9: `kind`, `offer`, `media_items`, `product_link`.
+  final FeedPostExtras extras;
+
+  /// A post from an offer (the card's offer variant).
+  bool get isOffer => extras.isOffer;
+  FeedOffer? get offer => extras.offer;
+  List<FeedMediaItem> get mediaItems => extras.mediaItems;
+  FeedProductLink? get productLink => extras.productLink;
+
   bool get isFromAerend => publisherType == publisherAerend;
 
   /// A product the customer can add straight from the card.
@@ -112,7 +123,9 @@ class FeedTabItem {
       disclosure: json['disclosure'] == true || json['origin'] == 'agent',
       caption: (json['caption'] ?? '').toString(),
       locationName: json['location_name'] as String?,
-      media: FeedMedia.fromJson(json['media'] as Map<String, dynamic>),
+      media: json['media'] is Map<String, dynamic>
+          ? FeedMedia.fromJson(json['media'] as Map<String, dynamic>)
+          : FeedMedia.empty,
       likeCount: (json['like_count'] as num?)?.toInt() ?? 0,
       commentCount: (json['comment_count'] as num?)?.toInt() ?? 0,
       isLiked: json['is_liked'] as bool? ?? false,
@@ -122,6 +135,7 @@ class FeedTabItem {
       priceOre: (json['price_ore'] as num?)?.toInt(),
       attributedOrderCount:
           (json['attributed_order_count'] as num?)?.toInt() ?? 0,
+      extras: FeedPostExtras.fromJson(json),
     );
   }
 }

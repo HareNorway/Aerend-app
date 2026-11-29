@@ -11288,6 +11288,78 @@ abstract class AppLocalizations {
   /// **'{store}'**
   String ops_feed_store_initials_label(String store);
 
+  /// No description provided for @ops_feed_tilbud_gjelder_til.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {dato}'**
+  String ops_feed_tilbud_gjelder_til(String dato);
+
+  /// No description provided for @ops_feed_tilbud_slutter_i_kveld.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends tonight {kl}'**
+  String ops_feed_tilbud_slutter_i_kveld(String kl);
+
+  /// No description provided for @ops_feed_tilbud_gjelder_periode.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid {periode}'**
+  String ops_feed_tilbud_gjelder_periode(String periode);
+
+  /// No description provided for @ops_feed_tilbud_over.
+  ///
+  /// In en, this message translates to:
+  /// **'The offer is over'**
+  String get ops_feed_tilbud_over;
+
+  /// No description provided for @ops_feed_tilbud_fra.
+  ///
+  /// In en, this message translates to:
+  /// **'from'**
+  String get ops_feed_tilbud_fra;
+
+  /// No description provided for @ops_feed_tilbud_kr.
+  ///
+  /// In en, this message translates to:
+  /// **'{kr} kr'**
+  String ops_feed_tilbud_kr(String kr);
+
+  /// No description provided for @ops_feed_tilbud_prosent.
+  ///
+  /// In en, this message translates to:
+  /// **'−{n} %'**
+  String ops_feed_tilbud_prosent(int n);
+
+  /// No description provided for @ops_feed_tilbud_produkter.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} products on offer'**
+  String ops_feed_tilbud_produkter(int n);
+
+  /// No description provided for @ops_feed_tilbud_se.
+  ///
+  /// In en, this message translates to:
+  /// **'See the offers'**
+  String get ops_feed_tilbud_se;
+
+  /// No description provided for @ops_feed_tilbud_legg.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to basket'**
+  String get ops_feed_tilbud_legg;
+
+  /// No description provided for @ops_feed_tilbud_bilder.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures from the offer'**
+  String get ops_feed_tilbud_bilder;
+
+  /// No description provided for @ops_feed_tilbud_bilde_av.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture {i} of {n}'**
+  String ops_feed_tilbud_bilde_av(int i, int n);
+
   /// No description provided for @ops_fiske_title.
   ///
   /// In en, this message translates to:

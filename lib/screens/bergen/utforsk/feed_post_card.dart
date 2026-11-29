@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../data/feed/feed_offer.dart';
 import '../../../data/feed/feed_tab_item.dart';
 import '../../../data/ops/butikk_models.dart';
 import '../../../networking/feed/feed_cloudinary_config.dart';
@@ -11,6 +12,7 @@ import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart';
 import '../kit/bergen_css.dart' show rgba;
 import 'feed_icons.dart';
+import 'feed_tilbud.dart';
 import '../../../services/customer/client_flags.dart';
 import 'utforsk_copy.dart';
 import '../kit/bergen_motion.dart' show BergenOnce;
@@ -32,6 +34,14 @@ import '../../../theme/lys/modus_scope.dart';
 ///
 /// The flag beside share reports the post (backend plan Step 9; the design
 /// has no report button, and app stores expect one for user content).
+///
+/// Partner Feed Step 9 (spec §7, PFD6): a post from an offer
+/// ([FeedTabItem.isOffer]) mirrors the Partner preview «Innlegg ·
+/// forhåndsvisning av tilbud» inside this frame — up to four pictures to swipe
+/// (4:3) with the gold «Tilbud» pill, the «1/4» counter and the dots; the
+/// price block (`fra` · price · struck before-price · `−21 %`), the end line
+/// and a product row with its CTA. An offer that is over shows «Tilbudet er
+/// over» and the ordinary price. Product posts are unchanged.
 class FeedPostCard extends StatefulWidget {
   const FeedPostCard({
     super.key,
@@ -215,6 +225,10 @@ class _FeedPostCardState extends State<FeedPostCard>
   VideoPlayerController? _video;
   double _progress = 0;
 
+  /// The offer variant's picture strip and the page it shows.
+  PageController? _sider;
+  int _side = 0;
+
   bool get _liked => widget.liked ?? widget.item.isLiked;
   bool get _following =>
       widget.following ?? widget.item.store?.isFollowing ?? false;
@@ -244,6 +258,9 @@ class _FeedPostCardState extends State<FeedPostCard>
     if (widget.playing && !old.playing) _startVideo();
     if (!widget.playing && old.playing) _stopVideo();
     if (widget.liked == true && old.liked != true) _bump();
+    // A reload with fewer pictures must not leave the counter at «4/2».
+    final n = widget.item.mediaItems.length;
+    if (_side > 0 && _side >= n) _side = n == 0 ? 0 : n - 1;
   }
 
   void _bump() {
@@ -297,6 +314,7 @@ class _FeedPostCardState extends State<FeedPostCard>
   void dispose() {
     BergenPerf.foreground.removeListener(_onForeground);
     _pop.dispose();
+    _sider?.dispose();
     final c = _video;
     _video = null;
     if (c != null) {
@@ -349,12 +367,13 @@ class _FeedPostCardState extends State<FeedPostCard>
                 ],
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(21),
-                  child: SizedBox(
-                    height: h,
+                  child: _tile(
+                    tilbud: item.isOffer,
+                    h: h,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        _media(context, h),
+                        if (item.isOffer) _tilbudMedia(context) else _media(context, h),
                         // The tile's inner ring.
                         IgnorePointer(
                           child: CssBox(
@@ -370,7 +389,8 @@ class _FeedPostCardState extends State<FeedPostCard>
                   ),
                 ),
               ),
-              _body(context),
+              if (item.isOffer && item.mediaItems.length > 1) _prikker(context),
+              if (item.isOffer) _tilbudBody(context) else _body(context),
             ],
           ),
         ),
@@ -828,112 +848,9 @@ class _FeedPostCardState extends State<FeedPostCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              _likePill(),
-              if (widget.showShare) ...[
-              const SizedBox(width: 8),
-              Semantics(
-                button: true,
-                label: UtforskCopy.a1_feed_share,
-                child: Builder(
-                  builder: (anker) => LfPress(
-                  key: Key('a1_feed_share_${item.id}'),
-                  onTap: widget.onShare == null ? null : () => widget.onShare!(anker),
-                  dy: 1.5,
-                  scale: .96,
-                  ms: 140,
-                  child: CssBox(
-                    width: 34,
-                    height: 34,
-                    radius: BorderRadius.circular(17),
-                    // `.mk5j`: `--lys-dis`, no shadow in Lys; the icon `.mku` `#1E4F5C`.
-                    bg: lys ? const [CssSolid(LysPalett.dis)] : [CssLinear(180, [rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)])],
-                    shadows: lys ? const [] : _keyShadow,
-                    child: Center(child: feedIcon(FeedIcons.shareLaunch, 16, color: lys ? LysPalett.fjord : null)),
-                  ),
-                ),
-                ),
-              ),
-              ],
-              if (widget.onReport != null) ...[
-                const SizedBox(width: 8),
-                Semantics(
-                  button: true,
-                  label: UtforskCopy.a1_feed_report,
-                  child: LfPress(
-                    key: Key('a1_feed_report_${item.id}'),
-                    onTap: widget.onReport,
-                    dy: 1.5,
-                    scale: .96,
-                    ms: 140,
-                    child: CssBox(
-                      width: 34,
-                      height: 34,
-                      radius: BorderRadius.circular(17),
-                      // Not in the design: drawn like «Del» (`.mk5j`, `.mku`) in Lys.
-                      bg: lys ? const [CssSolid(LysPalett.dis)] : [CssLinear(180, [rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)])],
-                      shadows: lys ? const [] : _keyShadow,
-                      child: Center(child: feedIcon(FeedIcons.flagLaunch, 16, color: lys ? LysPalett.fjord : null)),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              // Shrinks rather than overflow beside the three round buttons.
-              // 29 Oct: a mint glass pill (24 high) instead of bare text.
-              Flexible(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  // `.mk5k`: `--lys-mint-dis`, no shadow, `--lys-mint-tekst` in Lys.
-                  child: CssBox(
-                    height: 24,
-                    radius: BorderRadius.circular(999),
-                    bg: lys ? const [CssSolid(LysPalett.mintDis)] : [CssLinear(180, [rgba(92, 224, 184, .22), rgba(92, 224, 184, .08)])],
-                    shadows: lys
-                        ? const []
-                        : [
-                            CssShadow.inset(0, 1, 0, 0, rgba(255, 255, 255, .24)),
-                            CssShadow.inset(0, 0, 0, 1, rgba(92, 224, 184, .32)),
-                            CssShadow(0, 2.5, 0, 0, rgba(4, 18, 26, .42)),
-                          ],
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Center(
-                      child: Text(
-                        merke.toUpperCase(),
-                        key: Key('a1_feed_merke_${item.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: inter(10, weight: FontWeight.w800, em: .06, color: lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB)),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _handlinger(context, merke: merke),
           const SizedBox(height: 6),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onOpen,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  // `.mkb`: `--lys-tittel` in Lys.
-                  child: Text(item.title, style: jakarta(18, em: -0.02, height: 1.2, color: lys ? LysPalett.tittel : Colors.white)),
-                ),
-                if (!widget.detalj) ...[
-                  const SizedBox(width: 10),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    // `.mk5l`: `rgba(30,79,92,0.5)` in Lys.
-                    child: feedIcon(FeedIcons.chevronLaunch, 16, color: lys ? const Color.fromRGBO(30, 79, 92, .5) : null),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          _tittelRad(context),
           if (body != null) ...[
             const SizedBox(height: 3),
             Text(
@@ -1026,6 +943,470 @@ class _FeedPostCardState extends State<FeedPostCard>
     );
   }
 
+  // ── Offer posts (Partner Feed Step 9) ──────────────────────────────────
+
+  /// The media tile's box: the product post's height from its media, the
+  /// offer post's pictures at 4:3 (the Partner preview's `aspect-ratio:4/3`).
+  Widget _tile({required bool tilbud, required double h, required Widget child}) =>
+      tilbud ? AspectRatio(aspectRatio: 4 / 3, child: child) : SizedBox(height: h, child: child);
+
+  /// The gold «Tilbud» tag of the preview (`#F8D777 → #F2C14E`, a 2px edge).
+  static const String _svgMerke =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#3A2A08" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z M8 8.5v.01"/></svg>';
+
+  Widget _tilbudMedia(BuildContext context) {
+    final item = widget.item;
+    final bilder = item.mediaItems;
+    final n = bilder.length;
+    final sider = _sider ??= PageController();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Semantics(
+          label: UtforskCopy.a1_feed_tilbud_bilder,
+          value: n > 1 ? UtforskCopy.a1_feed_tilbud_bilde_av(_side + 1, n) : null,
+          child: PageView.builder(
+            key: Key('a1_feed_tilbud_sider_${item.id}'),
+            controller: sider,
+            itemCount: n == 0 ? 1 : n,
+            onPageChanged: (i) => setState(() => _side = i),
+            // A tap on a picture opens what the post is about.
+            itemBuilder: (context, i) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onOpen,
+              child: _tilbudBilde(n == 0 ? null : bilder[i]),
+            ),
+          ),
+        ),
+        // The scrim under the header; the swipe goes through it.
+        IgnorePointer(
+          child: CssBox(
+            bg: [
+              CssLinear(
+                180,
+                [rgba(10, 24, 32, .5), rgba(10, 24, 32, .12), rgba(10, 24, 32, 0), rgba(10, 24, 32, 0)],
+                const [0, .24, .44, 1],
+              ),
+            ],
+          ),
+        ),
+        Positioned(top: 10, left: 10, right: 10, child: _header(context)),
+        // The preview's pill and counter sit top-left / top-right of the
+        // picture; here under the card's header row, which owns the top edge.
+        Positioned(left: 10, top: 58, child: IgnorePointer(child: _tilbudMerke())),
+        if (n > 1)
+          Positioned(
+            right: 10,
+            top: 59,
+            child: IgnorePointer(
+              child: Container(
+                key: Key('a1_feed_tilbud_teller_${item.id}'),
+                height: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: rgba(15, 31, 43, .74), borderRadius: BorderRadius.circular(999)),
+                child: Text(
+                  '${_side + 1}/$n',
+                  style: inter(11.5, weight: FontWeight.w800).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tilbudBilde(FeedMediaItem? m) {
+    final item = widget.item;
+    final url = m == null || m.isVideo ? null : m.url;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(decoration: BoxDecoration(gradient: FeedPostCard.tintFor(item.category, video: false))),
+        CssBox(
+          bg: [
+            CssRadial([rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)], stops: const [0, .6], rx: .9, ry: .8, cx: .28, cy: .22),
+            CssLinear(180, [rgba(18, 40, 50, .38), rgba(10, 26, 34, .72)]),
+          ],
+        ),
+        Align(alignment: const Alignment(0, .4), child: _placeholderChip(item.publisherName)),
+        if (url != null && FeedPostCard.loadImages)
+          CachedNetworkImage(
+            memCacheWidth: BergenPerf.decodeWidth,
+            imageUrl: url,
+            fit: BoxFit.cover,
+            fadeInDuration: const Duration(milliseconds: 300),
+            errorWidget: (_, __, ___) => const SizedBox.shrink(),
+          ),
+      ],
+    );
+  }
+
+  Widget _tilbudMerke() => CssBox(
+    key: Key('a1_feed_tilbud_merke_${widget.item.id}'),
+    height: 26,
+    radius: BorderRadius.circular(999),
+    padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
+    bg: const [CssLinear(180, [Color(0xFFF8D777), Color(0xFFF2C14E)])],
+    shadows: [
+      CssShadow.inset(0, 1, 0, 0, rgba(255, 255, 255, .6)),
+      const CssShadow(0, 2, 0, 0, Color(0xFFB8821A)),
+      CssShadow(0, 8, 12, -8, rgba(35, 32, 29, .7)),
+    ],
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SvgPicture.string(_svgMerke, width: 12, height: 12),
+        const SizedBox(width: 5),
+        Text(UtforskCopy.a1_feed_tilbud_merke, style: inter(12, weight: FontWeight.w800, color: const Color(0xFF3A2A08))),
+      ],
+    ),
+  );
+
+  /// The dots under the pictures: the shown one 16 px, the others 6 px.
+  Widget _prikker(BuildContext context) {
+    final n = widget.item.mediaItems.length;
+    final lys = context.lys;
+    return Padding(
+      key: Key('a1_feed_tilbud_prikker_${widget.item.id}'),
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < n; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            AnimatedContainer(
+              key: Key('a1_feed_tilbud_prikk_$i'),
+              duration: const Duration(milliseconds: 200),
+              curve: cssEase,
+              width: i == _side ? 16 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                color: i == _side
+                    ? (lys ? LysPalett.fjord : Colors.white)
+                    : (lys ? const Color.fromRGBO(35, 32, 29, .22) : rgba(255, 255, 255, .3)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tilbudBody(BuildContext context) {
+    final item = widget.item;
+    final o = item.offer!;
+    final lys = context.lys;
+    final over = o.ended;
+    final pris = FeedTilbud.prisOre(o);
+    final foer = !over && o.showsBefore;
+    final slutt = FeedTilbud.sluttLinje(o);
+    final body = item.headline != null && item.caption.trim().isNotEmpty ? item.caption : null;
+    final tittel = lys ? LysPalett.tittel : Colors.white;
+    final sekundar = lys ? LysPalett.sekundar : const Color(0xFFDCE9EC);
+    final struket = lys ? LysPalett.dempet : rgba(255, 255, 255, .62);
+    const tabular = [FontFeature.tabularFigures()];
+    final open = widget.store?.open ?? true;
+    final lenke = item.productLink;
+    final produkt = o.several ? null : lenke?.productId;
+
+    // The product row's CTA: «Legg i kurven» for one product while the offer is
+    // on and the shop open, «Se tilbudene» for several, the shop once the
+    // offer is over or before it starts (never into the basket at a price
+    // that is not on yet).
+    final String ctaLabel;
+    final bool primary;
+    if (over || o.upcoming || (produkt != null && !open) || (produkt == null && !o.several)) {
+      ctaLabel = UtforskCopy.a1_feed_cta_store;
+      primary = false;
+    } else if (o.several) {
+      ctaLabel = UtforskCopy.a1_feed_tilbud_se;
+      primary = false;
+    } else {
+      ctaLabel = UtforskCopy.a1_feed_tilbud_legg;
+      primary = true;
+    }
+    final fra = o.several ? '${UtforskCopy.a1_feed_tilbud_fra} ' : '';
+    final radNavn = o.several
+        ? UtforskCopy.a1_feed_tilbud_produkter(o.productCount)
+        : (o.title.trim().isNotEmpty ? o.title.trim() : item.title);
+    final forste = item.mediaItems.where((m) => m.url != null && !m.isVideo).firstOrNull;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(9, 12, 9, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _handlinger(context, merke: UtforskCopy.a1_feed_badge('tilbud', today: false)),
+          const SizedBox(height: 6),
+          _tittelRad(context),
+          if (body != null) ...[
+            const SizedBox(height: 3),
+            Text(body, style: inter(13.5, weight: FontWeight.w500, height: 1.45, color: sekundar)),
+          ],
+          if (pris != null) ...[
+            const SizedBox(height: 12),
+            // `Innlegg · prisfelt`: fra · the price · the struck before-price · −21 %.
+            Wrap(
+              key: Key('a1_feed_tilbud_pris_${item.id}'),
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 9,
+              runSpacing: 2,
+              children: [
+                if (o.several)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(UtforskCopy.a1_feed_tilbud_fra, style: inter(14, weight: FontWeight.w800, color: sekundar)),
+                  ),
+                Text(
+                  FeedTilbud.kr(pris),
+                  key: Key('a1_feed_tilbud_belop_${item.id}'),
+                  style: jakarta(28, em: -.03, height: 1.05, color: tittel).copyWith(fontFeatures: tabular),
+                ),
+                if (foer)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      FeedTilbud.kr(o.referencePriceOre!),
+                      key: Key('a1_feed_tilbud_foer_${item.id}'),
+                      style: inter(15, weight: FontWeight.w700, color: struket).copyWith(
+                        decoration: TextDecoration.lineThrough,
+                        decorationColor: struket,
+                        fontFeatures: tabular,
+                      ),
+                    ),
+                  ),
+                if (foer && o.showsPercent)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: CssBox(
+                      key: Key('a1_feed_tilbud_pst_${item.id}'),
+                      height: 22,
+                      radius: BorderRadius.circular(999),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      bg: lys ? const [CssSolid(Color.fromRGBO(30, 79, 92, .1))] : [CssLinear(180, [rgba(92, 224, 184, .22), rgba(92, 224, 184, .08)])],
+                      shadows: lys ? const [] : [CssShadow.inset(0, 0, 0, 1, rgba(92, 224, 184, .32))],
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          UtforskCopy.a1_feed_tilbud_prosent(o.percent!),
+                          style: inter(12, weight: FontWeight.w800, color: lys ? LysPalett.fjord : const Color(0xFF7FF0CB)),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (slutt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              slutt,
+              key: Key('a1_feed_tilbud_slutt_${item.id}'),
+              style: inter(
+                12.5,
+                weight: FontWeight.w700,
+                color: over ? (lys ? const Color(0xFF7A4F08) : const Color(0xFFF2C14E)) : sekundar,
+              ),
+            ),
+          ],
+          if (item.store != null || lenke != null) ...[
+            const SizedBox(height: 12),
+            // The product row, in the card's sunken panel.
+            CssBox(
+              key: Key('a1_feed_tilbud_rad_${item.id}'),
+              radius: BorderRadius.circular(20),
+              bg: lys ? const [CssSolid(LysPalett.dis)] : [CssLinear(180, [rgba(4, 18, 26, .24), rgba(4, 18, 26, .1)])],
+              shadows: lys
+                  ? const []
+                  : [
+                      CssShadow.inset(0, 2, 5, 0, rgba(0, 0, 0, .2)),
+                      CssShadow.inset(0, 0, 0, 1, rgba(255, 255, 255, .06)),
+                      CssShadow(0, 1, 0, 0, rgba(255, 255, 255, .1)),
+                    ],
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          DecoratedBox(decoration: BoxDecoration(gradient: FeedPostCard.tintFor(item.category, video: false))),
+                          if (forste != null && FeedPostCard.loadImages)
+                            CachedNetworkImage(
+                              memCacheWidth: 120,
+                              imageUrl: forste.url!,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          radNavn,
+                          key: Key('a1_feed_tilbud_radnavn_${item.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: inter(13, weight: FontWeight.w800, color: tittel),
+                        ),
+                        if (pris != null)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: '$fra${FeedTilbud.kr(pris)}'),
+                                if (foer && !o.several)
+                                  TextSpan(
+                                    text: '  ${FeedTilbud.kr(o.referencePriceOre!)}',
+                                    style: TextStyle(color: struket, decoration: TextDecoration.lineThrough, decorationColor: struket),
+                                  ),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: inter(12, weight: FontWeight.w700, color: sekundar).copyWith(fontFeatures: tabular),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _cta(label: ctaLabel, primary: primary, kompakt: true),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Like, share, report and the post's kind (shared by both variants).
+  Widget _handlinger(BuildContext context, {required String merke}) {
+    final item = widget.item;
+    final lys = context.lys;
+    return Row(
+      children: [
+        _likePill(),
+        if (widget.showShare) ...[
+        const SizedBox(width: 8),
+        Semantics(
+          button: true,
+          label: UtforskCopy.a1_feed_share,
+          child: Builder(
+            builder: (anker) => LfPress(
+            key: Key('a1_feed_share_${item.id}'),
+            onTap: widget.onShare == null ? null : () => widget.onShare!(anker),
+            dy: 1.5,
+            scale: .96,
+            ms: 140,
+            child: CssBox(
+              width: 34,
+              height: 34,
+              radius: BorderRadius.circular(17),
+              // `.mk5j`: `--lys-dis`, no shadow in Lys; the icon `.mku` `#1E4F5C`.
+              bg: lys ? const [CssSolid(LysPalett.dis)] : [CssLinear(180, [rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)])],
+              shadows: lys ? const [] : _keyShadow,
+              child: Center(child: feedIcon(FeedIcons.shareLaunch, 16, color: lys ? LysPalett.fjord : null)),
+            ),
+          ),
+          ),
+        ),
+        ],
+        if (widget.onReport != null) ...[
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            label: UtforskCopy.a1_feed_report,
+            child: LfPress(
+              key: Key('a1_feed_report_${item.id}'),
+              onTap: widget.onReport,
+              dy: 1.5,
+              scale: .96,
+              ms: 140,
+              child: CssBox(
+                width: 34,
+                height: 34,
+                radius: BorderRadius.circular(17),
+                // Not in the design: drawn like «Del» (`.mk5j`, `.mku`) in Lys.
+                bg: lys ? const [CssSolid(LysPalett.dis)] : [CssLinear(180, [rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)])],
+                shadows: lys ? const [] : _keyShadow,
+                child: Center(child: feedIcon(FeedIcons.flagLaunch, 16, color: lys ? LysPalett.fjord : null)),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: 8),
+        // Shrinks rather than overflow beside the three round buttons.
+        // 29 Oct: a mint glass pill (24 high) instead of bare text.
+        Flexible(
+          child: Align(
+            alignment: Alignment.centerRight,
+            // `.mk5k`: `--lys-mint-dis`, no shadow, `--lys-mint-tekst` in Lys.
+            child: CssBox(
+              height: 24,
+              radius: BorderRadius.circular(999),
+              bg: lys ? const [CssSolid(LysPalett.mintDis)] : [CssLinear(180, [rgba(92, 224, 184, .22), rgba(92, 224, 184, .08)])],
+              shadows: lys
+                  ? const []
+                  : [
+                      CssShadow.inset(0, 1, 0, 0, rgba(255, 255, 255, .24)),
+                      CssShadow.inset(0, 0, 0, 1, rgba(92, 224, 184, .32)),
+                      CssShadow(0, 2.5, 0, 0, rgba(4, 18, 26, .42)),
+                    ],
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Center(
+                child: Text(
+                  merke.toUpperCase(),
+                  key: Key('a1_feed_merke_${item.id}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: inter(10, weight: FontWeight.w800, em: .06, color: lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The title with its chevron; a tap opens what the post is about.
+  Widget _tittelRad(BuildContext context) {
+    final item = widget.item;
+    final lys = context.lys;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onOpen,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            // `.mkb`: `--lys-tittel` in Lys.
+            child: Text(item.title, style: jakarta(18, em: -0.02, height: 1.2, color: lys ? LysPalett.tittel : Colors.white)),
+          ),
+          if (!widget.detalj) ...[
+            const SizedBox(width: 10),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              // `.mk5l`: `rgba(30,79,92,0.5)` in Lys.
+              child: feedIcon(FeedIcons.chevronLaunch, 16, color: lys ? const Color.fromRGBO(30, 79, 92, .5) : null),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   static const List<CssShadow> _keyShadow = [
     CssShadow.inset(0, 1, 0, 0, Color.fromRGBO(255, 255, 255, .32)),
     CssShadow.inset(0, 0, 0, 1, Color.fromRGBO(255, 255, 255, .12)),
@@ -1100,7 +1481,7 @@ class _FeedPostCardState extends State<FeedPostCard>
     stops: [0, .56, 1],
   );
 
-  Widget _cta({required String label, required bool primary}) {
+  Widget _cta({required String label, required bool primary, bool kompakt = false}) {
     // feedVals (L20099–20101) in Lys: the secondary CTA white with
     // `--lys-fjord` ink, a `--lys-kant-farge` border and the card shadow; the
     // primary's glow at .5.
@@ -1116,9 +1497,9 @@ class _FeedPostCardState extends State<FeedPostCard>
         scale: .98,
         ms: 160,
         child: CssBox(
-          height: 44,
-          radius: BorderRadius.circular(22),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          height: kompakt ? 40 : 44,
+          radius: BorderRadius.circular(kompakt ? 20 : 22),
+          padding: EdgeInsets.symmetric(horizontal: kompakt ? 14 : 20),
           bg: [
             primary
                 ? const CssLinear(180, [Color(0xFFF9A273), Color(0xFFF26D3D), Color(0xFFDD5A25)], [0, .56, 1])
@@ -1144,10 +1525,10 @@ class _FeedPostCardState extends State<FeedPostCard>
             mainAxisSize: MainAxisSize.min,
             children: [
               if (primary) ...[
-                feedIcon(FeedIcons.bagLaunch, 16),
-                const SizedBox(width: 7),
+                feedIcon(FeedIcons.bagLaunch, kompakt ? 15 : 16),
+                SizedBox(width: kompakt ? 6 : 7),
               ],
-              Text(label, maxLines: 1, style: inter(14, weight: FontWeight.w800, color: ink)),
+              Text(label, maxLines: 1, style: inter(kompakt ? 13 : 14, weight: FontWeight.w800, color: ink)),
             ],
           ),
         ),

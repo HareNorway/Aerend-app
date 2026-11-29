@@ -69,9 +69,14 @@ class RestaurantButikkBody extends StatefulWidget {
     required this.api,
     required this.customerApi,
     this.kasseApi,
+    this.section,
   });
 
   final BergenStoreInfo store;
+
+  /// Partner Feed Step 9: `tilbud` opens the Tilbud orb and scrolls the page
+  /// to the offers (`_TilbudGrid`) once it has landed.
+  final String? section;
   final OpsButikkApi api;
   final OpsCustomerApi customerApi;
 
@@ -122,6 +127,9 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
 
   final ScrollController _scroll = ScrollController();
 
+  /// The menu panel (the Tilbud grid when that orb is on): the `section` scroll target.
+  final GlobalKey _menyPanel = GlobalKey();
+
   BergenStoreInfo get store => widget.store;
   OpsKasseApi get _kasse => widget.kasseApi ?? OpsKasseApi();
 
@@ -153,6 +161,11 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
     _loadSide();
     if (kDebugMode && HjemHarness.butikkOrb != null) {
       _cat = _vist = HjemHarness.butikkOrb!;
+    }
+    if (_seksjonTilbud) {
+      // The Tilbud orb is the second (`bkListe`: Alt, Tilbud, …).
+      _cat = _vist = 1;
+      _tilTilbud();
     }
     if (kDebugMode && HjemHarness.butikkLegg != null) {
       Future.delayed(const Duration(milliseconds: 1200), () async {
@@ -186,6 +199,28 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
         }
       });
     }
+  }
+
+  /// Scroll to the offers after the push has landed (as `_openRequestedProduct`
+  /// waits for it), so the hero is seen first and the page glides down.
+  Future<void> _tilTilbud() async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    final anim = ModalRoute.of(context)?.animation;
+    final t0 = DateTime.now();
+    while (mounted && anim != null && anim.status != AnimationStatus.completed && DateTime.now().difference(t0).inMilliseconds < 2600) {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+    final c = _menyPanel.currentContext;
+    if (!mounted || c == null || !c.mounted) return;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    await Scrollable.ensureVisible(
+      c,
+      alignment: .08,
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 520),
+      curve: const Cubic(.2, .9, .3, 1),
+    );
   }
 
   @override
@@ -344,14 +379,30 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
   /// store's own categories.
   List<String> get _orbNavn => [
     ButikkCopy.a1_butikk_alt,
-    if (store.specials.isNotEmpty) ButikkCopy.a1_butikk_tilbud,
+    if (_harTilbud) ButikkCopy.a1_butikk_tilbud,
     for (final c in store.menu) c.name,
   ];
 
-  int get _menyStart => store.specials.isNotEmpty ? 2 : 1;
+  int get _menyStart => _harTilbud ? 2 : 1;
+
+  /// Partner Feed Step 9: opened from an offer post (`section: tilbud`).
+  bool get _seksjonTilbud => widget.section == 'tilbud';
+
+  /// The Tilbud orb is there when the kitchen has specials — and always when
+  /// an offer post sent the customer here (then, with none, its empty grid).
+  bool get _harTilbud => store.specials.isNotEmpty || _seksjonTilbud;
+
+  /// What the Tilbud grid shows: the top three specials, or — from an offer
+  /// post — every discounted item (an offer's products carry their discount,
+  /// so they all have a before-price), best discount first.
+  List<BergenMenuItem> get _tilbudVarer {
+    if (!_seksjonTilbud) return store.specials.take(3).toList();
+    return store.allItems.where((i) => i.wasPrice != null && i.wasPrice! > i.price).toList()
+      ..sort((a, b) => (b.wasPrice! - b.price).compareTo(a.wasPrice! - a.price));
+  }
 
   /// `visTilbud`: the Tilbud orb shows the specials as offer cards.
-  bool get _erTilbud => store.specials.isNotEmpty && _vist == 1 && _sok.text.trim().isEmpty;
+  bool get _erTilbud => _harTilbud && _vist == 1 && _sok.text.trim().isEmpty;
 
   List<BergenMenuItem> get _visible {
     final q = _sok.text.trim().toLowerCase();
@@ -382,7 +433,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
   Widget build(BuildContext context) {
     final s = context.bs;
     final mq = MediaQuery.of(context);
-    final specials = store.specials.take(3).toList();
+    final specials = _tilbudVarer;
     final items = _visible;
     final hasCart = _lines.isNotEmpty;
     final barBottom = math.max(18 * s, mq.padding.bottom);
@@ -503,6 +554,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                           );
                         },
                         child: OnbMaal(
+                          key: _menyPanel,
                           id: 'legg-panel',
                           radius: 24,
                           child: _erTilbud

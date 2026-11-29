@@ -6167,6 +6167,56 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String ops_feed_tilbud_gjelder_til(String dato) {
+    return 'Valid until $dato';
+  }
+
+  @override
+  String ops_feed_tilbud_slutter_i_kveld(String kl) {
+    return 'Ends tonight $kl';
+  }
+
+  @override
+  String ops_feed_tilbud_gjelder_periode(String periode) {
+    return 'Valid $periode';
+  }
+
+  @override
+  String get ops_feed_tilbud_over => 'The offer is over';
+
+  @override
+  String get ops_feed_tilbud_fra => 'from';
+
+  @override
+  String ops_feed_tilbud_kr(String kr) {
+    return '$kr kr';
+  }
+
+  @override
+  String ops_feed_tilbud_prosent(int n) {
+    return '−$n %';
+  }
+
+  @override
+  String ops_feed_tilbud_produkter(int n) {
+    return '$n products on offer';
+  }
+
+  @override
+  String get ops_feed_tilbud_se => 'See the offers';
+
+  @override
+  String get ops_feed_tilbud_legg => 'Add to basket';
+
+  @override
+  String get ops_feed_tilbud_bilder => 'Pictures from the offer';
+
+  @override
+  String ops_feed_tilbud_bilde_av(int i, int n) {
+    return 'Picture $i of $n';
+  }
+
+  @override
   String get ops_fiske_title => 'Fjordfiske';
 
   @override

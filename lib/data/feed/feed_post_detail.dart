@@ -18,6 +18,10 @@ class FeedPostDetail extends FeedPost {
     super.publisherType,
     super.headline,
     super.disclosure,
+    super.postType,
+    super.priceOre,
+    super.storeProductId,
+    super.extras,
     required this.comments,
   });
 
@@ -37,6 +41,10 @@ class FeedPostDetail extends FeedPost {
       publisherType: post.publisherType,
       headline: post.headline,
       disclosure: post.disclosure,
+      postType: post.postType,
+      priceOre: post.priceOre,
+      storeProductId: post.storeProductId,
+      extras: post.extras,
       comments: FeedPage.fromJson(
         commentsJson is Map<String, dynamic>
             ? commentsJson

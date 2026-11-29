@@ -24,6 +24,16 @@ class FeedMedia {
     this.thumbnailPublicId,
   });
 
+  /// No picture (a payload without `media`).
+  static const FeedMedia empty = FeedMedia(
+    cloudinaryPublicId: '',
+    cloudinaryVersion: '',
+    format: 'jpg',
+    width: 0,
+    height: 0,
+    resourceType: 'image',
+  );
+
   bool get isVideo => resourceType == 'video';
 
   /// `0:24` — the design's `varighet` pill on a video card.

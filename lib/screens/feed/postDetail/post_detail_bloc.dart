@@ -367,6 +367,11 @@ class PostDetailBloc extends Bloc {
       publishedAt: p.publishedAt,
       publisherType: p.publisherType,
       headline: p.headline,
+      disclosure: p.disclosure,
+      postType: p.postType,
+      priceOre: p.priceOre,
+      storeProductId: p.storeProductId,
+      extras: p.extras,
     );
   }
 

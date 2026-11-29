@@ -15,6 +15,8 @@ import '../kit/bergen_perf.dart';
 import '../kit/perf_video_test.dart';
 import '../kit/lag_cache.dart';
 import 'hjem_hero.dart';
+import '../utforsk/feed_tilbud.dart';
+import '../utforsk/feed_tilbud_fikse.dart';
 
 /// Debug builds only: `Documents/kunde_state.json` (Customer plan Step 0;
 /// `hjem_state.json` when it is absent) pins Hjem's weather, uses the
@@ -293,6 +295,19 @@ abstract final class HjemHarness {
   /// Parity Step 8: `feedRapport` (post id) opens its «Rapporter» reasons
   /// sheet once the feed has loaded; `feedInnlegg` (post id) opens its detail.
   static String? feedRapport, feedInnlegg;
+
+  /// Partner Feed Step 9: `feedFikse` puts offer posts (`FeedTilbudFikse`:
+  /// `t1`, `t2`, `t4`, `siste`, `kommende`; `true` = all) at the top of the
+  /// feed tab, for store `feedFikseButikk` (default 95, `feedFikseNavn`),
+  /// one-product posts on product `feedFikseProdukt`, pictures from
+  /// `feedFikseBilder` (URLs, up to four). `feedFikseInnlegg` (a fixture name,
+  /// e.g. `over`) opens that post's page once the tab has loaded. `feedKlokke`
+  /// (ISO time) pins the clock of the offer's end line.
+  static List<String>? feedFikse;
+  static int feedFikseButikk = 95;
+  static String? feedFikseNavn, feedFikseInnlegg;
+  static int? feedFikseProdukt;
+  static List<String> feedFikseBilder = const [];
   static double? utfScroll;
   static bool feedDrift = false, automat = false;
   static int? autoValg;
@@ -573,6 +588,12 @@ abstract final class HjemHarness {
         logg = false;
         utfSeg = feedFane = feedKat = feedSpill = autoAct = null;
         feedRapport = feedInnlegg = null;
+        feedFikse = null;
+        feedFikseButikk = 95;
+        feedFikseNavn = feedFikseInnlegg = null;
+        feedFikseProdukt = null;
+        feedFikseBilder = const [];
+        FeedTilbud.klokke = DateTime.now;
         fiskeFase = fiskeAgn = null;
         aegil = aegTekst = guide = null;
         rute = ruteArg = null;
@@ -806,6 +827,15 @@ abstract final class HjemHarness {
       feedSpill = m['feedSpill']?.toString();
       utfScroll = (m['utfScroll'] as num?)?.toDouble();
       feedDrift = m['feedDrift'] == true;
+      final fikse = m['feedFikse'];
+      feedFikse = fikse == true ? FeedTilbudFikse.alle.where((x) => x != 'over').toList() : (fikse as List?)?.map((e) => '$e').toList();
+      feedFikseButikk = (m['feedFikseButikk'] as num?)?.toInt() ?? 95;
+      feedFikseNavn = m['feedFikseNavn'] as String?;
+      feedFikseProdukt = (m['feedFikseProdukt'] as num?)?.toInt();
+      feedFikseBilder = ((m['feedFikseBilder'] as List?) ?? const []).map((e) => '$e').toList();
+      feedFikseInnlegg = m['feedFikseInnlegg']?.toString();
+      final klokke = DateTime.tryParse('${m['feedKlokke'] ?? ''}');
+      FeedTilbud.klokke = klokke == null ? DateTime.now : () => klokke;
       automat = m['automat'] == true;
       autoValg = m['autoValg'] as int?;
       autoHentet = (m['autoHentet'] as List?)?.cast<int>();

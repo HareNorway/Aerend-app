@@ -18,7 +18,7 @@ class FeedApiHelper {
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 30),
         sendTimeout: const Duration(seconds: 30),
-        headers: const {'Accept': 'application/json'},
+        headers: const {'Accept': 'application/json', featuresHeader: features},
       ),
     );
     _dio.interceptors.add(FeedAuthInterceptor());
@@ -42,7 +42,16 @@ class FeedApiHelper {
   }
 
   @visibleForTesting
-  FeedApiHelper.withDio(this._dio);
+  FeedApiHelper.withDio(this._dio) {
+    _dio.options.headers[featuresHeader] = features;
+  }
+
+  /// Partner Feed Step 9: what this app can draw. The feed hands posts from an
+  /// offer only to a client that announces `offer_posts` (an older build never
+  /// gets one), so every feed call — tabs, explore, store posts, a post, the
+  /// legacy feed — carries it.
+  static const String featuresHeader = 'X-Feed-Features';
+  static const String features = 'offer_posts';
 
   late final Dio _dio;
   Dio get dio => _dio;

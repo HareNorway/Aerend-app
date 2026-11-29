@@ -6174,6 +6174,56 @@ class AppLocalizationsNo extends AppLocalizations {
   }
 
   @override
+  String ops_feed_tilbud_gjelder_til(String dato) {
+    return 'Gjelder til $dato';
+  }
+
+  @override
+  String ops_feed_tilbud_slutter_i_kveld(String kl) {
+    return 'Slutter i kveld $kl';
+  }
+
+  @override
+  String ops_feed_tilbud_gjelder_periode(String periode) {
+    return 'Gjelder $periode';
+  }
+
+  @override
+  String get ops_feed_tilbud_over => 'Tilbudet er over';
+
+  @override
+  String get ops_feed_tilbud_fra => 'fra';
+
+  @override
+  String ops_feed_tilbud_kr(String kr) {
+    return '$kr kr';
+  }
+
+  @override
+  String ops_feed_tilbud_prosent(int n) {
+    return '−$n %';
+  }
+
+  @override
+  String ops_feed_tilbud_produkter(int n) {
+    return '$n produkter på tilbud';
+  }
+
+  @override
+  String get ops_feed_tilbud_se => 'Se tilbudene';
+
+  @override
+  String get ops_feed_tilbud_legg => 'Legg i kurven';
+
+  @override
+  String get ops_feed_tilbud_bilder => 'Bilder fra tilbudet';
+
+  @override
+  String ops_feed_tilbud_bilde_av(int i, int n) {
+    return 'Bilde $i av $n';
+  }
+
+  @override
   String get ops_fiske_title => 'Fjordfiske';
 
   @override

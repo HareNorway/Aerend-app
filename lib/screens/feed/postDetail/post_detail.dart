@@ -9,6 +9,7 @@ import '../../../utils/shared_pref_utill.dart';
 import '../../../utils/utils.dart';
 import '../../bergen/meg/meg_ark.dart';
 import '../../bergen/utforsk/feed_innlegg.dart';
+import '../../bergen/utforsk/feed_tilbud.dart';
 import '../../bergen/utforsk/utforsk_copy.dart';
 import '../components/feed_post_kebab_sheet.dart';
 import '../storeProfile/store_profile.dart';
@@ -71,6 +72,29 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     // An Ærend post without a shop has no profile to open (Step 13).
     if (storeId.isEmpty) return;
     openScreen(context, StoreProfileScreen(storeId: storeId));
+  }
+
+  /// Partner Feed Step 9: an offer post opens its product, or the store's
+  /// Tilbud section — or, once the offer is over, the product / the store.
+  void _openOffer(FeedPost post) => FeedTilbud.aapne(
+    context,
+    postId: post.id,
+    offer: post.extras.offer!,
+    lenke: post.extras.productLink,
+    butikkId: int.tryParse(post.store.id),
+    butikkNavn: post.store.name,
+  );
+
+  /// «Legg i kurven» on a one-product offer that is on; otherwise as a tap.
+  void _offerCta(FeedPost post) {
+    final o = post.extras.offer!;
+    final produkt = o.several ? null : post.extras.productLink?.productId;
+    final butikk = post.extras.productLink?.storeId ?? int.tryParse(post.store.id) ?? 0;
+    if (produkt != null && !o.ended && !o.upcoming) {
+      FeedTilbud.leggI(context, postId: post.id, storeId: butikk, productId: produkt);
+      return;
+    }
+    _openOffer(post);
   }
 
   /// Long-press on a comment: delete for the customer's own, «Rapporter
@@ -149,7 +173,10 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         comments: comments,
         onLike: () => bloc?.handleEvent(const PostDetailLikeToggleRequested()),
         // Ærend's own post without a shop: nothing to open (Step 13).
-        onStore: post.hasStore ? () => _openStore(post.store.id) : null,
+        onStore: post.isOffer
+            ? () => _openOffer(post)
+            : (post.hasStore ? () => _openStore(post.store.id) : null),
+        onCta: post.isOffer ? () => _offerCta(post) : null,
         onShare: sharing ? (anker) => _share(anker, post) : null,
         onReport: () => reportFeedPost(context, post.id),
         onCommentLongPress: _showCommentSheet,

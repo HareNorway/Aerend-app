@@ -23,7 +23,8 @@ export 'restaurant_body.dart'
     show RestaurantButikkBody, RestaurantButikkBodyState;
 
 /// `/bergen/butikk/{id}` (arguments: `id`, optional `name`, `category`,
-/// `product_id`). Loads the store and shows the restaurant page
+/// `product_id`, `section` — `tilbud` opens the Tilbud orb and scrolls to the
+/// offers, Partner Feed Step 9). Loads the store and shows the restaurant page
 /// (`erButikk` ≈L3035–3520) or, for a fashion / gift store, the
 /// `{{ butSideLabel }}` page (≈L2705–3033, [MoteButikkScreen]).
 class ButikkScreen extends StatefulWidget {
@@ -33,6 +34,7 @@ class ButikkScreen extends StatefulWidget {
     this.name,
     this.category,
     this.productId,
+    this.section,
     this.api,
     this.customerApi,
     this.kasseApi,
@@ -43,6 +45,9 @@ class ButikkScreen extends StatefulWidget {
   final String? name;
   final String? category;
   final int? productId;
+
+  /// `tilbud`: open at the restaurant's Tilbud section (an offer post with several products).
+  final String? section;
   final OpsButikkApi? api;
   final OpsCustomerApi? customerApi;
 
@@ -62,6 +67,7 @@ class _ButikkScreenState extends State<ButikkScreen> {
   String? _name;
   String? _category;
   int? _productId;
+  String? _section;
   BergenStoreInfo? _store;
   bool _missing = false;
   final GlobalKey<RestaurantButikkBodyState> _bodyKey = GlobalKey();
@@ -94,6 +100,7 @@ class _ButikkScreenState extends State<ButikkScreen> {
     _name = widget.name ?? args['name'];
     _category = widget.category ?? args['category'];
     _productId = widget.productId ?? int.tryParse(args['product_id'] ?? '');
+    _section = widget.section ?? args['section'];
     if (widget.preloaded != null) {
       _store = widget.preloaded;
       WidgetsBinding.instance.addPostFrameCallback(
@@ -203,6 +210,7 @@ class _ButikkScreenState extends State<ButikkScreen> {
             api: _api,
             customerApi: _customer,
             kasseApi: widget.kasseApi,
+            section: _section,
           );
     // The Ægil-guide (L9495) over the store page: «+» and the store's own
     // free-delivery threshold.

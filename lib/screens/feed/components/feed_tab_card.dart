@@ -42,7 +42,11 @@ class FeedTabCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String mediaUrl =
-        item.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName);
+        item.media.cloudinaryPublicId.isNotEmpty
+            ? item.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName)
+            // Partner Feed Step 9: an offer post's first picture.
+            : (item.extras.coverUrl(item.media, FeedCloudinaryConfig.cloudName) ??
+                item.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName));
 
     return Card(
       key: Key('feed_tab_card_${item.id}'),

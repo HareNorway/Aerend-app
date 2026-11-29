@@ -28,6 +28,8 @@ import '../../feed/components/feed_post_kebab_sheet.dart';
 import '../kit/bergen_kit.dart';
 import 'feed_icons.dart';
 import 'feed_post_card.dart';
+import 'feed_tilbud.dart';
+import 'feed_tilbud_fikse.dart';
 import 'utforsk_bits.dart';
 import 'utforsk_copy.dart';
 import '../kit/bergen_motion.dart' show BergenOnce;
@@ -189,7 +191,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
       final page = await _repo.fetchFeedTab(tab: UtforskFeedTab.tabFor(widget.fane), limit: 30, lat: at?.lat, lng: at?.lng);
       if (!mounted) return;
       setState(() {
-        _items = page.items;
+        _items = [..._fikse(), ...page.items];
         if (kDebugMode && HjemHarness.feedSpill != null) _playing = HjemHarness.feedSpill;
       });
       widget.onPostsLoaded?.call(page.items);
@@ -203,6 +205,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
           if (mounted) reportFeedPost(context, rapport, repo: _repo);
         }));
       }
+      _aapneFikse();
       final innlegg = kDebugMode ? HjemHarness.feedInnlegg : null;
       if (innlegg != null) {
         HjemHarness.feedInnlegg = null;
@@ -212,11 +215,46 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
       }
     } catch (_) {
       if (!mounted) return;
+      final fikse = _fikse();
       setState(() {
-        _items = const [];
-        _error = true;
+        _items = fikse;
+        _error = fikse.isEmpty;
       });
+      if (fikse.isNotEmpty) _aapneFikse();
     }
+  }
+
+  /// Debug harness (`feedFikse`, Partner Feed Step 9): offer posts in every state on top of the page.
+  List<FeedTabItem> _fikse() {
+    final navn = kDebugMode ? HjemHarness.feedFikse : null;
+    if (navn == null || navn.isEmpty) return const [];
+    return [
+      for (final n in navn)
+        FeedTilbudFikse.item(
+          n,
+          butikkId: HjemHarness.feedFikseButikk,
+          butikkNavn: HjemHarness.feedFikseNavn ?? 'Red Sun (Test)',
+          produktId: HjemHarness.feedFikseProdukt,
+          bilder: HjemHarness.feedFikseBilder,
+        ),
+    ];
+  }
+
+  /// `feedFikseInnlegg`: that fixture's own page (e.g. `over` — «Tilbudet er over»).
+  void _aapneFikse() {
+    final navn = kDebugMode ? HjemHarness.feedFikseInnlegg : null;
+    if (navn == null) return;
+    HjemHarness.feedFikseInnlegg = null;
+    final post = FeedTilbudFikse.post(
+      navn,
+      butikkId: HjemHarness.feedFikseButikk,
+      butikkNavn: HjemHarness.feedFikseNavn ?? 'Red Sun (Test)',
+      produktId: HjemHarness.feedFikseProdukt,
+      bilder: HjemHarness.feedFikseBilder,
+    );
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) openScreen(context, PostDetailScreen(postId: post.id, previewPost: post));
+    }));
   }
 
   /// One store read per shop on the page, in parallel; a failed read leaves
@@ -319,6 +357,18 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
 
   void _open(FeedTabItem item) {
     setState(() => _playing = null);
+    // Partner Feed Step 9: an offer post opens its product, or the store's Tilbud section.
+    if (item.isOffer) {
+      FeedTilbud.aapne(
+        context,
+        postId: item.id,
+        offer: item.offer!,
+        lenke: item.productLink,
+        butikkId: int.tryParse(item.store?.id ?? ''),
+        butikkNavn: item.store?.name ?? item.publisherName,
+      );
+      return;
+    }
     final store = item.store;
     if (store != null) {
       BergenRoutes.push(context, '/bergen/butikk/${store.id}', arguments: {'name': store.name});
@@ -334,6 +384,20 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
     final store = item.store;
     final storeId = int.tryParse(store?.id ?? '') ?? 0;
     final open = _stores[storeId]?.open ?? true;
+    if (item.isOffer) {
+      // «Legg i kurven» (one product, offer on, shop open) puts it in the
+      // basket as today's «Legg til» does; anything else opens it.
+      final o = item.offer!;
+      final produkt = o.several ? null : item.productLink?.productId;
+      final butikk = item.productLink?.storeId ?? storeId;
+      // Not before it starts either: an upcoming offer's price is not on yet.
+      if (produkt != null && !o.ended && !o.upcoming && open) {
+        FeedTilbud.leggI(context, postId: item.id, storeId: butikk, productId: produkt);
+        return;
+      }
+      _open(item);
+      return;
+    }
     if (item.hasProduct && open) {
       // The order this basket becomes is counted on the post (Step 9).
       BergenCart.add(context, storeId: storeId, productId: item.storeProductId!).then((ok) {
@@ -380,7 +444,9 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
     final pinnedId = _naer ? '${widget.drift?['post_id'] ?? ''}' : '';
     final all = [
       for (final i in _items ?? const <FeedTabItem>[])
-        if (pinnedId.isEmpty || i.id != pinnedId) i,
+        // An offer post whose offer is over or paused is out of the stream
+        // (spec §4.5); the feed takes it out, this is the belt to its braces.
+        if ((pinnedId.isEmpty || i.id != pinnedId) && !(i.isOffer && (i.offer!.ended || i.offer!.state == 'paused'))) i,
     ];
     if (_filter == 'alle') return all;
     return [

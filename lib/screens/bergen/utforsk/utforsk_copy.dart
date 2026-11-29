@@ -103,6 +103,41 @@ abstract final class UtforskCopy {
     'drift' => languages.ops_feed_badge_drift,
     _ => today ? languages.ops_feed_badge_today : languages.ops_feed_badge_generic,
   };
+  // ── Offer posts (Partner Feed Step 9, spec §7 / §14) ───────────────────
+  static String get a1_feed_tilbud_merke => languages.ops_feed_badge_tilbud;
+  static String a1_feed_tilbud_gjelder_til(String dato) => languages.ops_feed_tilbud_gjelder_til(dato);
+  static String a1_feed_tilbud_slutter_i_kveld(String kl) => languages.ops_feed_tilbud_slutter_i_kveld(kl);
+  static String a1_feed_tilbud_gjelder_periode(String periode) => languages.ops_feed_tilbud_gjelder_periode(periode);
+  static String get a1_feed_tilbud_over => languages.ops_feed_tilbud_over;
+  static String get a1_feed_tilbud_fra => languages.ops_feed_tilbud_fra;
+  static String a1_feed_tilbud_kr(String kr) => languages.ops_feed_tilbud_kr(kr);
+  static String a1_feed_tilbud_prosent(int n) => languages.ops_feed_tilbud_prosent(n);
+  static String a1_feed_tilbud_produkter(int n) => languages.ops_feed_tilbud_produkter(n);
+  static String get a1_feed_tilbud_se => languages.ops_feed_tilbud_se;
+  static String get a1_feed_tilbud_legg => languages.ops_feed_tilbud_legg;
+  static String get a1_feed_tilbud_bilder => languages.ops_feed_tilbud_bilder;
+  static String a1_feed_tilbud_bilde_av(int i, int n) => languages.ops_feed_tilbud_bilde_av(i, n);
+
+  /// `søn 29. nov` / `Sun 29 Nov` (the design's `F.dag`), from an Oslo wall-clock time.
+  static String a1_feed_tilbud_dag(DateTime t) => _en
+      ? '${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][t.weekday - 1]} ${t.day} ${_mndEn[t.month - 1]}'
+      : '${const ['man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn'][t.weekday - 1]} ${t.day}. ${_mndNo[t.month - 1]}';
+
+  /// `27.–29. nov` / `30. nov–2. des` (the design's `F.periode`); `27–29 Nov` in English.
+  static String a1_feed_tilbud_periode(DateTime a, DateTime b) {
+    if (_en) {
+      return a.month == b.month
+          ? '${a.day}–${b.day} ${_mndEn[b.month - 1]}'
+          : '${a.day} ${_mndEn[a.month - 1]}–${b.day} ${_mndEn[b.month - 1]}';
+    }
+    return a.month == b.month
+        ? '${a.day}.–${b.day}. ${_mndNo[b.month - 1]}'
+        : '${a.day}. ${_mndNo[a.month - 1]}–${b.day}. ${_mndNo[b.month - 1]}';
+  }
+
+  static const _mndNo = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'];
+  static const _mndEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
   static String get a1_feed_video_muted => languages.ops_feed_video_muted;
   static String get a1_feed_video_muted_stop => languages.ops_feed_video_muted_stop;
   static String get a1_feed_video_play => languages.ops_feed_video_play;

@@ -37,7 +37,11 @@ class FeedPostCard extends StatelessWidget {
         ? post.store.name[0].toUpperCase()
         : '?';
     final imageUrl =
-        post.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName);
+        post.media.cloudinaryPublicId.isNotEmpty
+            ? post.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName)
+            // Partner Feed Step 9: an offer post's first picture.
+            : (post.extras.coverUrl(post.media, FeedCloudinaryConfig.cloudName) ??
+                post.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName));
     final timeLabel = feedTimeAgo(post.publishedAt, context);
 
     return Padding(

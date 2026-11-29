@@ -115,7 +115,7 @@ FeedTabItem feedInnleggItem(FeedPost post) => FeedTabItem(
   publisherName: post.hasStore ? post.store.name : 'Ærend',
   publisherLogoUrl: post.hasStore ? post.store.logoUrl : null,
   store: post.hasStore ? post.store : null,
-  postType: 'generic',
+  postType: post.isOffer ? 'tilbud' : 'generic',
   headline: post.headline,
   disclosure: post.disclosure,
   caption: post.caption,
@@ -125,6 +125,10 @@ FeedTabItem feedInnleggItem(FeedPost post) => FeedTabItem(
   commentCount: post.commentCount,
   isLiked: post.isLiked,
   publishedAt: post.publishedAt,
+  // Partner Feed Step 9: an offer post keeps its offer, pictures and link —
+  // opened from a link or a notification after the offer ended, the card
+  // says «Tilbudet er over» with the ordinary price (spec §4.5).
+  extras: post.extras,
 );
 
 /// Loading, gone or failed: one glass card in the middle of the page.
@@ -184,6 +188,7 @@ class FeedInnleggInnhold extends StatefulWidget {
     this.paging,
     required this.onLike,
     this.onStore,
+    this.onCta,
     this.onShare,
     required this.onReport,
     required this.onCommentLongPress,
@@ -197,6 +202,9 @@ class FeedInnleggInnhold extends StatefulWidget {
   final List<FeedComment> comments;
   final VoidCallback onLike;
   final VoidCallback? onStore;
+
+  /// The card's CTA when it differs from [onStore] (an offer's «Legg i kurven»).
+  final VoidCallback? onCta;
   final ValueChanged<BuildContext>? onShare;
   final VoidCallback onReport;
   final void Function(FeedComment comment) onCommentLongPress;
@@ -238,7 +246,7 @@ class _FeedInnleggInnholdState extends State<FeedInnleggInnhold> {
                 onShare: widget.onShare,
                 onReport: widget.onReport,
                 onOpen: widget.onStore,
-                onCta: widget.onStore,
+                onCta: widget.onCta ?? widget.onStore,
                 showLikeCount: widget.showLikeCount,
                 showShare: widget.onShare != null,
               ),

@@ -23,6 +23,7 @@ import '../kit/bergen_cart.dart';
 import '../kit/bergen_perf.dart';
 import '../kit/bergen_routes.dart';
 import '../kit/bergen_toast.dart';
+import 'feed_tilbud.dart';
 import 'utforsk_copy.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../kit/laster_skjerm.dart';
@@ -485,7 +486,8 @@ String _dato(DateTime? d) {
   return '${UtforskCopy.a1_bp_ukedag(l.weekday)} ${l.day.toString().padLeft(2, '0')}.${l.month.toString().padLeft(2, '0')}';
 }
 
-String _bildeUrl(FeedPost p) => p.media.isVideo ? p.media.posterUrl(FeedCloudinaryConfig.cloudName) : p.media.cloudinaryUrl(FeedCloudinaryConfig.cloudName);
+// Partner Feed Step 9: an offer post's first picture when it has no `media` of its own.
+String _bildeUrl(FeedPost p) => p.extras.coverUrl(p.media, FeedCloudinaryConfig.cloudName) ?? '';
 
 // ── Pieces ─────────────────────────────────────────────────────────────────
 
@@ -1226,6 +1228,8 @@ class _PostViserState extends State<_PostViser> {
       postType: p.postType,
       priceOre: p.priceOre,
       storeProductId: p.storeProductId,
+      disclosure: p.disclosure,
+      extras: p.extras,
     );
     setState(() {
       _poster = [for (final x in _poster) x.id == p.id ? ny : x];
@@ -1258,6 +1262,18 @@ class _PostViserState extends State<_PostViser> {
   Future<void> _cta(FeedPost p) async {
     final id = int.tryParse(p.storeProductId ?? '');
     final butikk = int.tryParse(widget.profil.id) ?? 0;
+    // Partner Feed Step 9: an offer post goes where the feed card goes (its
+    // product, or the store's Tilbud section), carrying the post as it does.
+    final o = p.extras.offer;
+    if (p.isOffer && o != null) {
+      final produkt = o.several ? null : p.extras.productLink?.productId;
+      if (produkt != null && !o.ended && !o.upcoming) {
+        await FeedTilbud.leggI(context, postId: p.id, storeId: p.extras.productLink?.storeId ?? butikk, productId: produkt);
+        return;
+      }
+      await FeedTilbud.aapne(context, postId: p.id, offer: o, lenke: p.extras.productLink, butikkId: butikk, butikkNavn: widget.profil.name);
+      return;
+    }
     if (id != null) {
       await BergenCart.add(context, storeId: butikk, productId: id);
       return;
@@ -1523,9 +1539,9 @@ class _ViserKort extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    if (p.priceOre != null)
-                      // `.mkab`: `--lys-tittel` in Lys.
-                      Text(UtforskCopy.a1_utforsk_pose_price(p.priceOre! ~/ 100), style: jakarta(15, color: lys ? LysPalett.tittel : Colors.white).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()])),
+                    if ((p.priceOre ?? (p.isOffer ? FeedTilbud.prisOre(p.extras.offer!) : null)) case final pris?)
+                      // `.mkab`: `--lys-tittel` in Lys. An offer post: its offer price (the ordinary one once over).
+                      Text(UtforskCopy.a1_utforsk_pose_price(pris ~/ 100), style: jakarta(15, color: lys ? LysPalett.tittel : Colors.white).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()])),
                   ],
                 ),
                 if (tittel.isNotEmpty) ...[
