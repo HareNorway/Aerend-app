@@ -139,7 +139,15 @@ class _HjemModusShowState extends State<HjemModusShow> with SingleTickerProvider
     // The debug harness slowed time for shots; back to normal once the moment ends.
     if (kDebugMode) timeDilation = 1.0;
     if (mounted) setState(() {});
-    if (p != null) BergenModus.i.visToast?.call(p.lys);
+    if (p == null) return;
+    // From didUpdateWidget (Hjem left mid-show) the tree is mid-build, and the
+    // toast's Overlay.insert would call setState during build: toast once the
+    // frame is done instead.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => BergenModus.i.visToast?.call(p.lys));
+    } else {
+      BergenModus.i.visToast?.call(p.lys);
+    }
   }
 
   Rect? _rect(GlobalKey k) {
