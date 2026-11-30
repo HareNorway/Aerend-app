@@ -13,6 +13,7 @@ import '../../common/auth/launch/lf_widgets.dart';
 import '../../common/home/bergen/bergen_kit.dart' show bergenSvg;
 import '../ai/ai_bits.dart';
 import 'leveringskode_card.dart';
+import 'sp_lopet_flis.dart';
 import 'sporing_bits.dart';
 import 'sporing_copy.dart';
 import '../../../networking/ops/cus_api.dart' show CusIssue;
@@ -360,7 +361,11 @@ class SpPanel extends StatelessWidget {
                 else
                   _Avslutt(onTap: onAvslutt),
               ] else
-                Row(
+                Builder(builder: (context) {
+                  // The game tile is 70 high (design): the chat and call keys stretch with it, as the design's flex row does.
+                  final g0 = t.raw['game'];
+                  final double keyH = !hentKlar && g0 is Map && g0['open'] == true ? 70 : 54;
+                  return Row(
                   children: [
                     Expanded(
                       child: hentKlar
@@ -377,13 +382,15 @@ class SpPanel extends StatelessWidget {
                               // the order's session is open (the order snapshot's `game`); Fjordfiske otherwise.
                               final g = t.raw['game'];
                               final lop = g is Map && g['open'] == true;
+                              // Device report 2026-11-30: the design's «Fjordløpet · flis», not the plain key.
+                              if (lop) {
+                                return SpLopetFlis(key: const Key('a1_sporing_lopet'), runsLeft: (g['runs_left'] as num?)?.toInt() ?? 0, onTap: onFjordfiske);
+                              }
                               return _BredNokkel(
-                                key: Key(lop ? 'a1_sporing_lopet' : 'a1_sporing_fjordfiske'),
+                                key: const Key('a1_sporing_fjordfiske'),
                                 ikon: bergenSvg('sveipstakk', width: 20, height: 18),
-                                tittel: lop ? LopetCopy.mensDuVenter : SporingCopy.a1_sporing_fjordfiske,
-                                under: lop
-                                    ? LopetCopy.flisUnder((g['runs_left'] as num?)?.toInt() ?? 0, (g['my_best_m'] as num?)?.toInt(), (g['week_best_m'] as num?)?.toInt())
-                                    : SporingCopy.a1_sporing_mens_du_venter_kort,
+                                tittel: SporingCopy.a1_sporing_fjordfiske,
+                                under: SporingCopy.a1_sporing_mens_du_venter_kort,
                                 onTap: onFjordfiske,
                               );
                             })(),
@@ -393,7 +400,7 @@ class SpPanel extends StatelessWidget {
                       SpGlass(
                         key: const Key('a1_sporing_chat'),
                         width: 54,
-                        height: 54,
+                        height: keyH,
                         onTap: onChat,
                         semantics: SporingCopy.a1_sporing_chat_bud,
                         child: Center(child: spIkon(kSpIkonChat, size: 18, width: 2)),
@@ -402,7 +409,7 @@ class SpPanel extends StatelessWidget {
                       SpGlass(
                         key: const Key('a1_sporing_vis_veien'),
                         width: 54,
-                        height: 54,
+                        height: keyH,
                         onTap: onVisVeien,
                         semantics: SporingCopy.a1_sporing_vis_veien_knapp,
                         child: Center(child: spIkon(kSpIkonPin, size: 18, width: 2, extra: kSpIkonPinExtra)),
@@ -417,7 +424,7 @@ class SpPanel extends StatelessWidget {
                         dy: 2.5,
                         child: CssBox(
                           width: 54,
-                          height: 54,
+                          height: keyH,
                           radius: BorderRadius.circular(16),
                           bg: const [
                             CssLinear(180, [Color(0xFFF9A273), Color(0xFFF26D3D), Color(0xFFDD5A25)], [0, .56, 1]),
@@ -428,7 +435,8 @@ class SpPanel extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
+                );
+                }),
             ],
           ),
         ),

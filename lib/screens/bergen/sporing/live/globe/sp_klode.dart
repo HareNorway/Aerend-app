@@ -179,7 +179,10 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
                     child: Transform.rotate(
                       angle: (iFart ? 0 : -3.5) * math.pi / 180 + vink * math.pi / 180,
                       alignment: const Alignment(0, .76),
-                      child: _KlodeAegil(kjoretoy: widget.kjoretoy, hjul: _hjul, linjer: iFart ? ((widget.fart - .25) * 1.8).clamp(0.0, 1.0) : 0, bjelle: rock >= 0 && rock < .8 ? rock / .8 : null),
+                      child: _gange(
+                        iFart && !widget.reduserBevegelse,
+                        _KlodeAegil(kjoretoy: widget.kjoretoy, hjul: _hjul, linjer: iFart ? ((widget.fart - .25) * 1.8).clamp(0.0, 1.0) : 0, bjelle: rock >= 0 && rock < .8 ? rock / .8 : null),
+                      ),
                     ),
                   ),
                 ),
@@ -192,6 +195,26 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
   }
 
   /// The rock on the bell (0, −9°, 6°, −4°, 0 at 0, 20, 45, 70, 100 %).
+  /// The ride's bob while he moves (design `gmKlodeTegn` → the inner layer's animation): on the bike `hopp .55s`, in
+  /// the car `hopp 1.1s` (translateY 0 → −6 → 0, ease-in-out), on foot `aegGang .5s` (−5 dp twice a step, ±2.5°).
+  /// Still when standing, with a stale position, or with reduced motion. Device report 2026-11-30: it was missing.
+  Widget _gange(bool paa, Widget child) {
+    if (!paa) return child;
+    final t = _sist;
+    if (widget.kjoretoy == Kjoretoy.fots) {
+      final u = (t / .5) % 1;
+      // Keyframes 0/25/50/75/100 %: (0, −2.5°) → (−5, 0°) → (0, 2.5°) → (−5, 0°) → (0, −2.5°), linear.
+      final q = (u * 4) % 1, k = (u * 4).floor();
+      final dy = -5 * (k.isEven ? q : 1 - q);
+      final grad = switch (k) { 0 => -2.5 + 2.5 * q, 1 => 2.5 * q, 2 => 2.5 - 2.5 * q, _ => -2.5 * q };
+      return Transform.translate(offset: Offset(0, dy), child: Transform.rotate(angle: grad * math.pi / 180, child: child));
+    }
+    final periode = widget.kjoretoy == Kjoretoy.bil ? 1.1 : .55;
+    final u = (t / periode) % 1;
+    final dy = -6 * Curves.easeInOut.transform(u < .5 ? u * 2 : 2 - u * 2);
+    return Transform.translate(offset: Offset(0, dy), child: child);
+  }
+
   static double _vink(double u) {
     const k = [(0.0, 0.0), (.2, -9.0), (.45, 6.0), (.7, -4.0), (1.0, 0.0)];
     for (var i = 1; i < k.length; i++) {

@@ -73,7 +73,8 @@ abstract final class UtforskCopy {
   static const String a1_feed_report = 'Rapporter innlegget';
   // TestFlight 6: gen-l10n orders the parameters by the ARB metadata (`store`, `title`), not by the text — passed as
   // (title, store) the sheet read «Torgboden hos Fiskekaker …».
-  static String a1_feed_share_text(String title, String store) => languages.ops_feed_share_text(store, title);
+  // Owner 2026-11-30: a shared post carries only its title until post links exist — say so in the shared text.
+  static String a1_feed_share_text(String title, String store) => '${languages.ops_feed_share_text(store, title)} (Links coming soon)';
   static String get a1_feed_published_by_aerend => languages.ops_feed_published_by_aerend;
   static String a1_feed_distance_m(int m) => languages.ops_feed_distance_m(m);
   static String a1_feed_distance_km(String km) => languages.ops_feed_distance_km(km);

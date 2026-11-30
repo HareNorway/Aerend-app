@@ -1626,11 +1626,17 @@ class _LivePill extends StatelessWidget {
       CssShadow(0, 3, 0, 0, rgba(4, 20, 28, .55)),
       CssShadow(0, 12, 18, -10, rgba(3, 14, 20, .85)),
     ],
+    // centerStart (device report 2026-11-30): the pill gives this stack its full 42 px, and the default topStart put
+    // the 32 px badge-and-text row at the top — the badge and the two lines sat high, not on the pill's middle line
+    // (the design's `align-items:center`).
     child: Stack(
+      alignment: AlignmentDirectional.centerStart,
+      clipBehavior: Clip.none,
       children: [
+        // The sheen: 14 px in from the pill's edges (the stack sits inside its 5 / 16 px padding).
         Positioned(
-          left: 14,
-          right: 14,
+          left: 14 - 5,
+          right: 14 - 16,
           top: 3,
           height: 42 * .42,
           child: IgnorePointer(

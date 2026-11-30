@@ -33,7 +33,7 @@ void main() {
   }
 
   test('the share text reads «{title} hos {store}» (gen-l10n orders the parameters store, title)', () {
-    expect(UtforskCopy.a1_feed_share_text('Fiskekaker 4 stk til kvelds', 'Torgboden'), 'Fiskekaker 4 stk til kvelds hos Torgboden — på Ærend');
+    expect(UtforskCopy.a1_feed_share_text('Fiskekaker 4 stk til kvelds', 'Torgboden'), 'Fiskekaker 4 stk til kvelds hos Torgboden — på Ærend (Links coming soon)');
   });
 
   testWidgets('the feed card\'s share key hands its own context: a 34 pt anchor inside the screen', (tester) async {

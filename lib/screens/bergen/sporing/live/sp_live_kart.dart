@@ -210,6 +210,26 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
 
   double get _minZoom => _verdensZoom ? _kp.mapMinZoom : math.max(_kp.mapMinZoom, _kp.ladderMin - 1);
 
+  // The map's own floor (device pass 2026-11-30, Vivo V40): Google can stop zooming out above `map_min_zoom` — the
+  // floor depends on the map view's size — and then «at min zoom» never held, so the globe never opened by zoom.
+  // The floor is learnt: a zoom-out pinch that no longer moves the camera for 200 ms. Wiped when the camera goes lower.
+  double? _gulv;
+  double? _utZoom;
+  double _utT = 0;
+
+  /// Min zoom as the globe and the world map see it: `map_min_zoom`, or the map's own higher floor once learnt.
+  double get _gulvZoom => _gulv == null ? _minZoom : math.max(_minZoom, _gulv!);
+
+  void _laerGulv(double zoom) {
+    if (_gulv != null && zoom < _gulv! - .02) _gulv = null;
+    if (_utZoom == null || zoom < _utZoom! - .005) {
+      _utZoom = zoom;
+      _utT = _t;
+    } else if (_t - _utT > .2 && zoom <= _minZoom + 3) {
+      _gulv = zoom;
+    }
+  }
+
   final GlobalKey _doerKey = GlobalKey();
   double? _doerH;
 
@@ -811,10 +831,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   void _klodeRamme(MotionFrame f, double dt) {
     final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
     // The world map's first visit (`tracking_world_zoom`) and the tip, once per customer.
-    if (_verdensZoom && zoom <= _minZoom * 1.03 + .01) {
+    if (_verdensZoom && zoom <= _gulvZoom * 1.03 + .01) {
       if (!_verdenMeldt) {
         _verdenMeldt = true;
-        widget.onHendelse?.call('tracking_world_zoom', {'order_id': _s.orderId});
+        widget.onHendelse?.call('tracking_world_zoom', {'order_id': _s.orderId, 'zoom': double.parse(zoom.toStringAsFixed(2))});
       }
       if (_globus && !_tipsVist && !_klode.apen && !_folger.folger && _s.seen['globe_tip'] != true) {
         _tipsVist = true;
@@ -903,7 +923,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
 
   void _ned(PointerDownEvent e) {
     _pekere[e.pointer] = e.localPosition;
-    if (_pekere.length == 2) _pinchD0 = (_pekere.values.first - _pekere.values.last).distance;
+    if (_pekere.length == 2) {
+      _pinchD0 = (_pekere.values.first - _pekere.values.last).distance;
+      _utZoom = null; // each pinch judges the floor from its own start
+    }
     _klode.rort(_t);
     final naa = _t;
     if (_pekere.length >= 2) {
@@ -929,7 +952,8 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         if (g != null) _klodeLukket(g);
       } else if (d1 / d0 < .92) {
         final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
-        if (_klode.vedMin(t: _t, zoom: zoom, minZoom: _minZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
+        _laerGulv(zoom);
+        if (_klode.vedMin(t: _t, zoom: zoom, minZoom: _gulvZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
           widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': 'zoom'});
           setState(() {});
         }

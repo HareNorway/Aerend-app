@@ -284,6 +284,11 @@ abstract final class SporingCopy {
   static String a1_sporing_fullfort_poeng(int poeng) => _t('Oppdrag fullført · +$poeng poeng totalt', 'Errand complete · +$poeng points in all');
   static String get a1_sporing_avslutt_bestillingen => _t('Avslutt bestillingen', 'Finish the order');
   static String get a1_sporing_mens_du_venter_kort => _t('mens du venter', 'while you wait');
+  // «Fjordløpet · flis» (design latest, device report 2026-11-30).
+  static String get a1_sporing_lopet_poeng => _t('Tjen Ærend-poeng', 'Earn Ærend points');
+  static String get a1_sporing_lopet_premier => _t('Vinn ukens premier', 'Win this week’s prizes');
+  static String get a1_sporing_lopet_aria =>
+      _t('Fjordløpet · spill mens du venter, tjen Ærend-poeng og vinn premier', 'Fjordløpet · play while you wait, earn Ærend points and win prizes');
   static String get a1_sporing_vis_veien_knapp => _t('Vis veien', 'Show the way');
   static String a1_sporing_min_aa_gaa(String adr, int min) => _t('$adr · $min min å gå', '$adr · $min min walk');
   static String get a1_sporing_chat_bud => _t('Chat med budet', 'Chat with the courier');
