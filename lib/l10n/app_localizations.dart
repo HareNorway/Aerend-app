@@ -16195,6 +16195,354 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'points'**
   String get lop_levert_3;
+
+  /// No description provided for @ops_sporing_live_line_to_store.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier is on the way to {store}.'**
+  String ops_sporing_live_line_to_store(String store);
+
+  /// No description provided for @ops_sporing_live_line_at_store.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier is at {store}, waiting for the food.'**
+  String ops_sporing_live_line_at_store(String store);
+
+  /// No description provided for @ops_sporing_live_line_on_way_bike.
+  ///
+  /// In en, this message translates to:
+  /// **'I am cycling from {store} now. {min} to {address}.'**
+  String ops_sporing_live_line_on_way_bike(
+    String store,
+    String min,
+    String address,
+  );
+
+  /// No description provided for @ops_sporing_live_line_on_way_car.
+  ///
+  /// In en, this message translates to:
+  /// **'I am driving from {store} now. {min} to {address}.'**
+  String ops_sporing_live_line_on_way_car(
+    String store,
+    String min,
+    String address,
+  );
+
+  /// No description provided for @ops_sporing_live_line_on_way_foot.
+  ///
+  /// In en, this message translates to:
+  /// **'I am walking from {store} now. {min} to {address}.'**
+  String ops_sporing_live_line_on_way_foot(
+    String store,
+    String min,
+    String address,
+  );
+
+  /// No description provided for @ops_sporing_live_line_waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'I am waiting a moment. {min} to {address}.'**
+  String ops_sporing_live_line_waiting(String min, String address);
+
+  /// No description provided for @ops_sporing_live_line_stop_first.
+  ///
+  /// In en, this message translates to:
+  /// **'I have one delivery on the way. {min} to you.'**
+  String ops_sporing_live_line_stop_first(String min);
+
+  /// No description provided for @ops_sporing_live_line_near.
+  ///
+  /// In en, this message translates to:
+  /// **'I am close.'**
+  String get ops_sporing_live_line_near;
+
+  /// No description provided for @ops_sporing_live_line_at_door.
+  ///
+  /// In en, this message translates to:
+  /// **'I am outside {address}.'**
+  String ops_sporing_live_line_at_door(String address);
+
+  /// No description provided for @ops_sporing_live_line_override.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier reports having arrived. I am looking.'**
+  String get ops_sporing_live_line_override;
+
+  /// No description provided for @ops_sporing_live_line_lost.
+  ///
+  /// In en, this message translates to:
+  /// **'We have lost contact with the courier for a moment. Your order is still on its way.'**
+  String get ops_sporing_live_line_lost;
+
+  /// No description provided for @ops_sporing_live_line_status.
+  ///
+  /// In en, this message translates to:
+  /// **'The store delivers this itself. You can follow the status here.'**
+  String get ops_sporing_live_line_status;
+
+  /// No description provided for @ops_sporing_live_line_globe_tip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out once more to see me from space.'**
+  String get ops_sporing_live_line_globe_tip;
+
+  /// No description provided for @ops_sporing_live_line_globe.
+  ///
+  /// In en, this message translates to:
+  /// **'I am down here. {distance} to go.'**
+  String ops_sporing_live_line_globe(String distance);
+
+  /// No description provided for @ops_sporing_live_min_words_n.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} minutes'**
+  String ops_sporing_live_min_words_n(int n);
+
+  /// No description provided for @ops_sporing_live_min_words_one.
+  ///
+  /// In en, this message translates to:
+  /// **'1 minute'**
+  String get ops_sporing_live_min_words_one;
+
+  /// No description provided for @ops_sporing_live_min_words_under.
+  ///
+  /// In en, this message translates to:
+  /// **'Under a minute'**
+  String get ops_sporing_live_min_words_under;
+
+  /// No description provided for @ops_sporing_live_stage_near.
+  ///
+  /// In en, this message translates to:
+  /// **'Close by'**
+  String get ops_sporing_live_stage_near;
+
+  /// No description provided for @ops_sporing_live_stage_door.
+  ///
+  /// In en, this message translates to:
+  /// **'At the door'**
+  String get ops_sporing_live_stage_door;
+
+  /// No description provided for @ops_sporing_live_time_door.
+  ///
+  /// In en, this message translates to:
+  /// **'THE COURIER IS HERE'**
+  String get ops_sporing_live_time_door;
+
+  /// No description provided for @ops_sporing_live_time_override.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier reports having arrived'**
+  String get ops_sporing_live_time_override;
+
+  /// No description provided for @ops_sporing_live_time_ca.
+  ///
+  /// In en, this message translates to:
+  /// **'about {time}'**
+  String ops_sporing_live_time_ca(String time);
+
+  /// No description provided for @ops_sporing_live_min_ca.
+  ///
+  /// In en, this message translates to:
+  /// **'in about {n} min'**
+  String ops_sporing_live_min_ca(int n);
+
+  /// No description provided for @ops_sporing_live_min_under.
+  ///
+  /// In en, this message translates to:
+  /// **'under 1 min'**
+  String get ops_sporing_live_min_under;
+
+  /// No description provided for @ops_sporing_live_min_straks.
+  ///
+  /// In en, this message translates to:
+  /// **'any moment'**
+  String get ops_sporing_live_min_straks;
+
+  /// No description provided for @ops_sporing_live_new_time.
+  ///
+  /// In en, this message translates to:
+  /// **'New time {time}'**
+  String ops_sporing_live_new_time(String time);
+
+  /// No description provided for @ops_sporing_live_stale_s.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {s} s ago'**
+  String ops_sporing_live_stale_s(int s);
+
+  /// No description provided for @ops_sporing_live_stale_min.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {min} min ago'**
+  String ops_sporing_live_stale_min(int min);
+
+  /// No description provided for @ops_sporing_live_stop_chip.
+  ///
+  /// In en, this message translates to:
+  /// **'One stop before you'**
+  String get ops_sporing_live_stop_chip;
+
+  /// No description provided for @ops_sporing_live_box_km.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km to go'**
+  String ops_sporing_live_box_km(String km);
+
+  /// No description provided for @ops_sporing_live_box_m.
+  ///
+  /// In en, this message translates to:
+  /// **'{m} m to go'**
+  String ops_sporing_live_box_m(int m);
+
+  /// No description provided for @ops_sporing_live_box_corner.
+  ///
+  /// In en, this message translates to:
+  /// **'Just around the corner'**
+  String get ops_sporing_live_box_corner;
+
+  /// No description provided for @ops_sporing_live_box_outside.
+  ///
+  /// In en, this message translates to:
+  /// **'Right outside'**
+  String get ops_sporing_live_box_outside;
+
+  /// No description provided for @ops_sporing_live_box_min.
+  ///
+  /// In en, this message translates to:
+  /// **'about {n} min'**
+  String ops_sporing_live_box_min(int n);
+
+  /// No description provided for @ops_sporing_live_box_under.
+  ///
+  /// In en, this message translates to:
+  /// **'under 1 min'**
+  String get ops_sporing_live_box_under;
+
+  /// No description provided for @ops_sporing_live_offline.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline. Showing the last known.'**
+  String get ops_sporing_live_offline;
+
+  /// No description provided for @ops_sporing_live_door_title.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier is here!'**
+  String get ops_sporing_live_door_title;
+
+  /// No description provided for @ops_sporing_live_door_text.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is outside {address} with your food.'**
+  String ops_sporing_live_door_text(String name, String address);
+
+  /// No description provided for @ops_sporing_live_door_title_far.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier reports having arrived'**
+  String get ops_sporing_live_door_title_far;
+
+  /// No description provided for @ops_sporing_live_door_text_far.
+  ///
+  /// In en, this message translates to:
+  /// **'We cannot see the courier at the door yet. Look for {name} outside.'**
+  String ops_sporing_live_door_text_far(String name);
+
+  /// No description provided for @ops_sporing_live_door_button.
+  ///
+  /// In en, this message translates to:
+  /// **'I am coming down'**
+  String get ops_sporing_live_door_button;
+
+  /// No description provided for @ops_sporing_live_door_done_title.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} knows you are coming'**
+  String ops_sporing_live_door_done_title(String name);
+
+  /// No description provided for @ops_sporing_live_door_done_text.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is waiting outside {address}.'**
+  String ops_sporing_live_door_done_text(String name, String address);
+
+  /// No description provided for @ops_sporing_live_coming_down_toast.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has been told: you are coming down'**
+  String ops_sporing_live_coming_down_toast(String name);
+
+  /// No description provided for @ops_sporing_live_coming_down_error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send. Try again.'**
+  String get ops_sporing_live_coming_down_error;
+
+  /// No description provided for @ops_sporing_live_full_pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Arriving {time} · {distance}'**
+  String ops_sporing_live_full_pill(String time, String distance);
+
+  /// No description provided for @ops_sporing_live_full_pill_ca.
+  ///
+  /// In en, this message translates to:
+  /// **'Arriving about {time} · {distance}'**
+  String ops_sporing_live_full_pill_ca(String time, String distance);
+
+  /// No description provided for @ops_sporing_live_full_pill_door.
+  ///
+  /// In en, this message translates to:
+  /// **'The courier is here'**
+  String get ops_sporing_live_full_pill_door;
+
+  /// No description provided for @ops_sporing_live_full_pill_status.
+  ///
+  /// In en, this message translates to:
+  /// **'The store delivers'**
+  String get ops_sporing_live_full_pill_status;
+
+  /// No description provided for @ops_sporing_live_full_live.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE · {stage}'**
+  String ops_sporing_live_full_live(String stage);
+
+  /// No description provided for @ops_sporing_live_a11y_full_open.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the map full screen'**
+  String get ops_sporing_live_a11y_full_open;
+
+  /// No description provided for @ops_sporing_live_a11y_full_close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close full screen'**
+  String get ops_sporing_live_a11y_full_close;
+
+  /// No description provided for @ops_sporing_live_a11y_recenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre the map'**
+  String get ops_sporing_live_a11y_recenter;
+
+  /// No description provided for @ops_sporing_live_a11y_globe_aegil.
+  ///
+  /// In en, this message translates to:
+  /// **'Ægil on the globe. Tap to ring the bell'**
+  String get ops_sporing_live_a11y_globe_aegil;
+
+  /// No description provided for @ops_sporing_live_a11y_map.
+  ///
+  /// In en, this message translates to:
+  /// **'The map'**
+  String get ops_sporing_live_a11y_map;
+
+  /// No description provided for @ops_sporing_live_map_data.
+  ///
+  /// In en, this message translates to:
+  /// **'Map data'**
+  String get ops_sporing_live_map_data;
 }
 
 class _AppLocalizationsDelegate

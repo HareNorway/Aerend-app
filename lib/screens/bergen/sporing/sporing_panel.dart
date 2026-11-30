@@ -201,7 +201,12 @@ class SpPanel extends StatelessWidget {
     this.maksHoyde,
     this.rull,
     this.onApne,
+    this.stegNavn,
   });
+
+  /// Live Tracking Step 6 (v1.1 §4.5): the four step names when the snapshot says otherwise — the third reads «Ved
+  /// døra» at the door. Null: [SporingCopy.stages].
+  final List<String>? stegNavn;
 
   /// Bug-8b (TestFlight feedback 2026-11-14): how far the courier's pill (42 high) sits into the panel when it rides on
   /// its top edge at Levert — half of it.
@@ -261,7 +266,7 @@ class SpPanel extends StatelessWidget {
     final t = tracking;
     final s = t.stage.clamp(0, 3);
     final hent = t.isPickup;
-    final navn = SporingCopy.stages(hent);
+    final navn = stegNavn ?? SporingCopy.stages(hent);
     final hentKlar = hent && s == 2;
     final kode = t.deliveryCode;
     // The screen's one blur layer: `backdrop-filter: blur(30px)` on the panel.

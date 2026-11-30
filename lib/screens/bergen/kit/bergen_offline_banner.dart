@@ -5,11 +5,14 @@ import '../../../theme/bergen_tokens.dart';
 /// "Uten nett · viser siste kjente status" (design `.offline`). Grows in
 /// above the content when [visible]; the copy is the contract wording.
 class BergenOfflineBanner extends StatelessWidget {
-  const BergenOfflineBanner({super.key, this.visible = true});
+  const BergenOfflineBanner({super.key, this.visible = true, this.tekst});
 
   static const String copy = 'Uten nett · viser siste kjente status';
 
   final bool visible;
+
+  /// Live Tracking (v1.1 §8.5): the tracking screen's own words; [copy] otherwise.
+  final String? tekst;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +40,7 @@ class BergenOfflineBanner extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        copy,
+                        tekst ?? copy,
                         style: BergenTokens.text(
                           BergenTokens.textSmall,
                           weight: FontWeight.w700,

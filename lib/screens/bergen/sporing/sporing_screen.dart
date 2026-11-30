@@ -17,6 +17,13 @@ import 'package:share_plus/share_plus.dart';
 import '../onboarding/onb_status.dart';
 
 import '../../../data/ops/tracking_models.dart';
+import '../../../data/ops/tracking_snapshot.dart';
+import '../../../services/tracking/tracking_sync.dart';
+import 'sporing_live.dart';
+import 'live/sp_live_kart.dart';
+import 'live/sp_lyd.dart';
+import '../../../services/customer/beacons.dart' show CusBeacons;
+import 'sporing_tid.dart';
 import '../../../data/points/points_rules.dart';
 import '../../../networking/ops/ops_butikk_api.dart';
 import '../../../networking/ops/cus_api.dart';
@@ -108,7 +115,7 @@ class SporingScreen extends StatefulWidget {
   State<SporingScreen> createState() => _SporingScreenState();
 }
 
-class _SporingScreenState extends State<SporingScreen> {
+class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool _routeRead = false;
   int _id = 0;
   OpsTracking? _t;
@@ -164,6 +171,135 @@ class _SporingScreenState extends State<SporingScreen> {
 
   OpsCustomerApi get _api => widget.api ?? OpsCustomerApi();
 
+  // ── Live Tracking Step 6 (v1.1 §4): with `tracking.snapshot_v2` the payload is the order's numbered snapshot, and
+  // the screen is drawn from it (and from nothing else): TrackingSync replaces the 10 s poll with the socket, the tick
+  // watchdog, the refetch and the ETag poll. Null on the old payload (flag off: today's screen, untouched).
+  TrackingSync? _sync;
+  TrackingSnapshot? _snap;
+
+  /// Live Tracking Step 13: the newest position (socket or GET) for the moving map's model.
+  TrackingPositionMsg? _posisjon;
+
+  /// The first snapshot's status: opened at the door (or from the at_door push) → no door signal (MSA §9.4).
+  String? _forsteStatus;
+
+  /// «Jeg kommer ned»: one key per order on this screen (a retry after an error replays it).
+  String? _kommerNedNokkel;
+
+  /// Step 21 (MSA §10): fullscreen — one controller for the map's clip, the sheet, the top row and the courier's pill.
+  late final AnimationController _fsC = AnimationController(vsync: this, duration: const Duration(milliseconds: 580))
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+  bool _fullskjerm = false;
+
+  /// Step 22: Ægil's line from the map (the zoom tip, the globe's «Jeg er her nede.»); null = the snapshot's line.
+  String? _kartLinje;
+  Animation<double>? _fsAnim;
+  String? _fsModus;
+
+  /// `tracking.fullscreen_mode`: `clip` (580 ms, (.32,.72,0,1)) or the M12 fallback `fade` (a 250 ms cross-fade).
+  bool get _fsFade => (_snap?.config.fullscreenMode ?? 'clip') == 'fade';
+
+  Animation<double> get _fs {
+    final modus = _fsFade ? 'fade' : 'clip';
+    if (_fsAnim == null || _fsModus != modus) {
+      _fsModus = modus;
+      _fsAnim = CurvedAnimation(parent: _fsC, curve: _fsFade ? const Threshold(.5) : const Cubic(.32, .72, 0, 1));
+    }
+    return _fsAnim!;
+  }
+
+  /// Open or close fullscreen. A second tap while it runs is ignored; [straks] ends without animation (leaving the
+  /// screen, a stage change); reduce motion is at once too (MSA §15). Client event `tracking_fullscreen {on}`.
+  void _settFullskjerm(bool on, {bool straks = false}) {
+    if (on == _fullskjerm) return;
+    if (_fsC.isAnimating && !straks) return;
+    _fsC.duration = Duration(milliseconds: _fsFade ? 250 : 580);
+    setState(() => _fullskjerm = on);
+    if (straks || MediaQuery.of(context).disableAnimations) {
+      _fsC.value = on ? 1 : 0;
+    } else if (on) {
+      _fsC.forward();
+    } else {
+      _fsC.reverse();
+    }
+    CusBeacons.melde('tracking_fullscreen', screen: 'sporing', data: {'order_id': _id, 'on': on});
+  }
+
+  /// The top row and the time block (MSA §10): fade and rise 8 dp in the first 45 % when opening; fade back in during
+  /// the last 60 % when closing. Not touchable while away.
+  Widget _fsVekk(Widget child) {
+    final t = _fsC.value;
+    if (t <= 0) return child;
+    final op = _fullskjerm ? 1 - (t / .45).clamp(0.0, 1.0) : ((.6 - t) / .6).clamp(0.0, 1.0);
+    return IgnorePointer(
+      ignoring: t > .02,
+      child: Opacity(opacity: op, child: Transform.translate(offset: Offset(0, -8 * (1 - op)), child: child)),
+    );
+  }
+  final SpRoligKlokke _rolig = SpRoligKlokke();
+  Timer? _sekund;
+  String? _tikkSist;
+
+  /// The server's clock offset for a preloaded snapshot (tests, the harness); the sync keeps its own.
+  Duration _forskyvning = Duration.zero;
+
+  /// The server's clock now (T16: «om N min» is right on a phone whose clock is wrong).
+  DateTime get _naa => _sync?.serverNow ?? DateTime.now().add(_forskyvning);
+
+  SpLive? _live(OpsTracking t) {
+    final s = _snap;
+    if (s == null) return null;
+    _rolig
+      ..senereMin = s.config.laterLineMin
+      ..senereS = s.config.laterLineS;
+    return SpLive(t: t, s: s, naa: _naa, rolig: _rolig);
+  }
+
+  /// One 1 Hz ticker (v1.1 §4.2): it only recomputes the texts the clock drives, and redraws when one of them changed.
+  void _startSekund() {
+    _sekund ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      final t = _t;
+      final l = t == null ? null : _live(t);
+      if (!mounted || l == null) return;
+      final k = l.tikkNokkel;
+      if (k != _tikkSist) setState(() => _tikkSist = k);
+    });
+  }
+
+  void _startV2(Map<String, dynamic> json) {
+    _timer?.cancel();
+    _timer = null;
+    _sync ??= TrackingSync(
+      orderId: _id,
+      api: _api,
+      onApplied: (j, snap, {required full}) {
+        if (mounted) _anvend(j, snap: snap);
+      },
+      onOffline: (off) {
+        if (mounted && !_forceOffline && off != _offline) setState(() => _offline = off);
+      },
+      onPosition: (p) {
+        if (mounted) setState(() => _posisjon = p);
+      },
+    );
+    _sync!.start(first: json);
+    _startSekund();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final sync = _sync;
+    if (sync == null) return;
+    // Everything stops when the screen is not visible (v1.1 §11); back in front it refetches at once (path 3).
+    if (state == AppLifecycleState.resumed) {
+      sync.start();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      sync.stop();
+    }
+  }
+
   /// 2026-11-14: the real «På vei» map (store, door, courier, road) — read while the order is on its way.
   AeKartData? _kart;
   DateTime? _kartLest;
@@ -191,8 +327,27 @@ class _SporingScreenState extends State<SporingScreen> {
     final args = BergenRoutes.argsOf(context);
     _id = widget.orderId ?? int.tryParse(args['id'] ?? '') ?? 0;
     _fersk = widget.fersk || args['fersk'] == '1';
+    WidgetsBinding.instance.addObserver(this);
+    final harnessSnap = kDebugMode && widget.preloaded == null && HjemHarness.sporingSnapshot != null ? _harnessPayload(HjemHarness.sporingSnapshot!) : null;
+    if (harnessSnap != null) {
+      _t = OpsTracking.fromJson(harnessSnap);
+      _snap = TrackingSnapshot.fromJson(harnessSnap);
+      _forsteStatus = _snap!.customerStatus;
+      _forskyvning = Duration.zero;
+      _lastStage = _t!.stage;
+      _startSekund();
+      _registerDemo();
+      _harnessStart();
+      return;
+    }
     if (widget.preloaded != null) {
       _t = widget.preloaded;
+      if (TrackingSnapshot.isSnapshot(_t!.raw)) {
+        _snap = TrackingSnapshot.fromJson(_t!.raw);
+        _forsteStatus = _snap!.customerStatus;
+        _forskyvning = Duration(milliseconds: _snap!.serverMs - DateTime.now().millisecondsSinceEpoch);
+        _startSekund();
+      }
       _lastStage = _t!.stage;
       if (_t!.stage == 3) _etterLevert(_t!);
     } else {
@@ -216,6 +371,10 @@ class _SporingScreenState extends State<SporingScreen> {
   @override
   void dispose() {
     OnbTips.instance.sett('sporing', null);
+    WidgetsBinding.instance.removeObserver(this);
+    _sync?.dispose();
+    _fsC.dispose();
+    _sekund?.cancel();
     _timer?.cancel();
     _conn?.cancel();
     _panelRull.dispose();
@@ -224,13 +383,67 @@ class _SporingScreenState extends State<SporingScreen> {
 
   // ── data ────────────────────────────────────────────────────────────────
 
+  /// «Jeg kommer ned» (Step 18, MSA §9.3): one tap, one message to the courier. On 200 the card turns to its third
+  /// form at once (the snapshot with `customer_reply` follows) and the toast says the courier knows.
+  Future<bool> _kommerNed(TrackingSnapshot s) async {
+    final t0 = DateTime.now();
+    final key = _kommerNedNokkel ??= 'coming-down-$_id-${t0.microsecondsSinceEpoch}';
+    try {
+      final r = await _api.comingDown(_id, key);
+      final ok = r.status == 200 || (r.status == 409 && r.json?['error'] == 'ALREADY_REPLIED');
+      CusBeacons.melde('tracking_coming_down', screen: 'sporing', data: {'order_id': _id, 'ms': DateTime.now().difference(t0).inMilliseconds, 'status': r.status});
+      if (!ok || !mounted) return false;
+      final svar = r.json?['customer_reply'];
+      final naa = _snap;
+      if (naa != null && naa.customerReply == null) {
+        setState(() => _snap = TrackingSnapshot.fromJson({...naa.raw, 'customer_reply': svar is Map ? svar : {'kind': 'coming_down', 'at': DateTime.now().toIso8601String()}}));
+      }
+      showBergenToast(context, SporingCopy.live_coming_down_toast(s.courier?.firstName ?? ''));
+      final sync = _sync;
+      if (sync != null) unawaited(sync.refetch());
+      return true;
+    } catch (_) {
+      CusBeacons.melde('tracking_coming_down', screen: 'sporing', data: {'order_id': _id, 'ms': DateTime.now().difference(t0).inMilliseconds, 'status': 0});
+      return false;
+    }
+  }
+
+  /// The door signal (MSA §9.4): a firm tap and a heavy one 120 ms later, and the door sound (silent on mute).
+  void _doerSignal() {
+    AeHaptikk.fast(ny: true);
+    Future<void>.delayed(const Duration(milliseconds: 120), () => AeHaptikk.tung(ny: true));
+    SpLyd.doer();
+  }
+
   Future<void> _refresh() async {
     if (_forceOffline) return;
+    if (_sync != null) return _sync!.refetch();
     try {
       final json = await _api.tracking(_id);
       if (!mounted || _forceOffline) return;
+      if (widget.poll && TrackingSnapshot.isSnapshot(json)) {
+        _startV2(json);
+        return;
+      }
+      _anvend(json);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_t == null) _missing = true;
+        _offline = true;
+      });
+    }
+  }
+
+  /// One payload on the screen: the old one from the poll, or (v2) a snapshot TrackingSync applied — then the stage
+  /// follows the snapshot's `customer_status` (a socket snapshot is merged over the last GET's old fields).
+  void _anvend(Map<String, dynamic> json, {TrackingSnapshot? snap}) {
+    {
       // Design 21 Nov plan Steps 5–6 (debug harness `sporingSpill`): a played session on the snapshot for the gate.
-      if (kDebugMode && HjemHarness.sporingSpill != null) json['game'] = HjemHarness.sporingSpill;
+      if (kDebugMode && HjemHarness.sporingSpill != null) json = {...json, 'game': HjemHarness.sporingSpill};
+      if (snap != null && '${json['mode'] ?? 'delivery'}' != OpsTracking.modePickup) {
+        json = {...json, 'state': snap.state, 'stage': SpLive.steg(snap, fallback: (json['stage'] as num?)?.toInt() ?? 0)};
+      }
       final next = OpsTracking.fromJson(json);
       // Points plan Step 7: the order snapshot's Fjordløpet session drives every entry point (LopetPort).
       LopetPort.fraSporing(_id, next.raw['game']);
@@ -239,6 +452,12 @@ class _SporingScreenState extends State<SporingScreen> {
       final changed = _lastStage != null && next.stage != _lastStage;
       setState(() {
         _t = next;
+        if (snap != null) {
+          // «Like ved» (MSA §4, plan Step 16): one light tick when it comes.
+          if (snap.near && snap.isOnTheWay && _snap != null && !_snap!.near) AeHaptikk.tikk(ny: true);
+          _snap = snap;
+          _forsteStatus ??= snap.customerStatus;
+        }
         _offline = false;
         _missing = false;
         final iw = next.raw['issue_window'];
@@ -266,12 +485,6 @@ class _SporingScreenState extends State<SporingScreen> {
         unawaited(NtfLiveCard.start(_id));
       }
       _lastStage = next.stage;
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        if (_t == null) _missing = true;
-        _offline = true;
-      });
     }
   }
 
@@ -330,6 +543,8 @@ class _SporingScreenState extends State<SporingScreen> {
   }
 
   Future<void> _onStageChange(OpsTracking next) async {
+    // Step 21: a stage change ends fullscreen without animation.
+    if (_fullskjerm) _settFullskjerm(false, straks: true);
     aeSuccess();
     if (next.stage == 3) _etterLevert(next);
     _visSkifte(next.stage);
@@ -532,6 +747,26 @@ class _SporingScreenState extends State<SporingScreen> {
   }
 
   // ── harness (debug only) ────────────────────────────────────────────────
+
+  /// `sporingSnapshot` (design gate): times relative to now, so the frame reads «om 4 min» whenever it is shot.
+  static Map<String, dynamic> _harnessPayload(Map<String, dynamic> m) {
+    final now = DateTime.now().toUtc();
+    final j = Map<String, dynamic>.from(m);
+    j['v'] ??= 2;
+    j['seq'] ??= 1;
+    j['server_ms'] = now.millisecondsSinceEpoch;
+    final eta = Map<String, dynamic>.from((j['eta'] as Map?) ?? const {});
+    if (eta['at_in_s'] is num) eta['at'] = now.add(Duration(seconds: (eta['at_in_s'] as num).toInt())).toIso8601String();
+    if (eta['from_in_s'] is num) eta['from'] = now.add(Duration(seconds: (eta['from_in_s'] as num).toInt())).toIso8601String();
+    if (eta['to_in_s'] is num) eta['to'] = now.add(Duration(seconds: (eta['to_in_s'] as num).toInt())).toIso8601String();
+    j['eta'] = eta;
+    final pos = (j['position'] as Map?)?.cast<String, dynamic>();
+    if (pos != null && pos['fix_age_s'] is num) j['position'] = {...pos, 'fix_ts': now.subtract(Duration(seconds: (pos['fix_age_s'] as num).toInt())).toIso8601String()};
+    final times = Map<String, dynamic>.from((j['times'] as Map?) ?? const {});
+    times['picked_up_at'] ??= now.subtract(const Duration(minutes: 4)).toIso8601String();
+    j['times'] = times;
+    return j;
+  }
 
   void _harnessStart() {
     if (!kDebugMode || _harness || HjemHarness.sporing == null) return;
@@ -789,9 +1024,15 @@ class _SporingScreenState extends State<SporingScreen> {
     }
     return PopScope(
       // 03 test pass (CUS-A38 b): Android back on a lone Sporing goes to Hjem instead of closing the app.
-      canPop: Navigator.of(context).canPop(),
+      // Step 21: Android back closes fullscreen first.
+      canPop: !_fullskjerm && Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _tilbake();
+        if (didPop) return;
+        if (_fullskjerm) {
+          _settFullskjerm(false);
+        } else {
+          _tilbake();
+        }
       },
       child: Scaffold(
       backgroundColor: const Color(0xFF173E48),
@@ -876,6 +1117,15 @@ class _SporingScreenState extends State<SporingScreen> {
         : lines[s];
     final minutes = t.minutesLeft(DateTime.now());
     final klarLev = !hent && t.state == 'ready' && !t.isCancelled;
+    // Live Tracking Step 6: with the snapshot every time, name and line on the screen is the snapshot's.
+    final live = _live(t);
+    final liveLinje = (live != null ? _kartLinje : null) ?? live?.linje(linje) ?? linje;
+    final liveMin = live?.minutter();
+    final liveChips = <Widget>[
+      if (live?.stoppChip() case final c?) SpLiveChip(key: const Key('sp-live-stopp'), tekst: c, prikk: kSpGull),
+      if (live?.alderChip() case final c?) SpLiveChip(key: const Key('sp-live-alder'), tekst: c, klokke: true),
+      if (live?.nyTid() case final c?) SpLiveChip(key: const Key('sp-live-ny-tid'), tekst: c),
+    ];
     // Bug-7a / Bug-8 (TestFlight feedback 2026-11-13/14): the bottom panel covered the map's arrival card, the river and
     // the boat at Bekreftet, the house at Levert. A first fix scaled each scene down to fit above the measured panel —
     // and on the Vivo that left bare strips of sky at both sides of the pictures. Every scene now stays at full width:
@@ -947,7 +1197,45 @@ class _SporingScreenState extends State<SporingScreen> {
         ? SporingCopy.a1_sporing_avbestilt
         : t.findingCourier
         ? SporingCopy.order_status_finding_courier
-        : t.stageLabel;
+        : live?.pille(t.stageLabel) ?? t.stageLabel;
+
+    // Live Tracking Steps 13–17 (`tracking.live_marker`): the moving map in the «På vei» card. The sheet covers its
+    // bottom by [dekkKart]; the courier's pill sits 12 inside its left edge.
+    final snapNaa = _snap;
+    final dekkKart = _panelH == null ? 0.0 : math.max(0.0, sceneTop + 10 + 420 - (rammeH - _panelH!));
+    final Widget? liveKart = live != null && snapNaa != null && snapNaa.flags.liveMarker && !hent && (live.paaVei || live.vedDora)
+        ? SpLiveKart(
+            key: ValueKey('sp-live-kart-$_id'),
+            snap: snapNaa,
+            live: live,
+            naa: () => _naa,
+            posisjon: _posisjon,
+            dekk: dekkKart,
+            budBrikke: visBud ? (12.0, budTop - sceneTop - 10, 190.0, budTop - sceneTop - 10 + 44) : null,
+            apnetIStanden: _forsteStatus == TrackingSnapshot.atDoor,
+            reduserBevegelse: MediaQuery.of(context).disableAnimations,
+            onKommerNed: () => _kommerNed(snapNaa),
+            onDoerSignal: _doerSignal,
+            onHendelse: (cls, data) => CusBeacons.melde(cls, screen: 'sporing', data: data),
+            // Step 21: the fullscreen button (with `tracking.fullscreen`); the map is frame-sized under the card's clip.
+            onFullskjerm: snapNaa.flags.fullscreen ? () => _settFullskjerm(!_fullskjerm) : null,
+            ramme: Size(LfFrame.width, rammeH),
+            kort: Rect.fromLTWH(14, sceneTop + 10, 362, 420),
+            fullskjerm: _fs,
+            fullskjermMaal: _fullskjerm,
+            toppLuft: topp,
+            budBrikkeFull: (12.0, 64 + topp, 190.0, 108 + topp),
+            arkKey: _panelKey,
+            bunnLuft: bunn,
+            onLinje: (l) {
+              if (mounted && l != _kartLinje) setState(() => _kartLinje = l);
+            },
+            onSett: (what) => unawaited(_api.trackingSeen(_id, what)),
+            klodeTvang: kDebugMode && HjemHarness.sporingKlode,
+          )
+        : null;
+    // The moved elements' share (0 card → 1 fullscreen), curved as the clip.
+    final fsE = liveKart == null ? 0.0 : _fs.value;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -984,7 +1272,7 @@ class _SporingScreenState extends State<SporingScreen> {
                 ),
                 2 => KeyedSubtree(
                   key: const Key('a1_sporing_kort_paavei'),
-                  child: SpSceneKart(info: info, linje: linje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart),
+                  child: SpSceneKart(info: info, linje: liveLinje, ankommerTopp: ankommerTopp, ankommerKey: _ankommerKey, kart: _kart, utenNedtelling: live != null, live: liveKart == null ? null : const SizedBox.expand()),
                 ),
                 _ => KeyedSubtree(
                   key: const Key('a1_sporing_kort_levert'),
@@ -994,12 +1282,14 @@ class _SporingScreenState extends State<SporingScreen> {
             ),
           ),
         ),
+        // Step 21: the moving map — frame-sized, clipped to the card (or the whole frame in fullscreen).
+        if (liveKart != null) Positioned.fill(child: liveKart),
         // The header (top 12).
         Positioned(
           left: 16,
           right: 16,
           top: 12 + topp,
-          child: Row(
+          child: _fsVekk(Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               SpGlassKey(
@@ -1017,7 +1307,7 @@ class _SporingScreenState extends State<SporingScreen> {
                 child: spIkon(kSpIkonHjelp, size: 18, width: 2.4, extra: '<circle cx="12" cy="12" r="9"/>'),
               ),
             ],
-          ),
+          )),
         ),
         if (t.isPartner) Positioned(left: 0, right: 0, top: 0, child: SizedBox(key: const Key('a1_sporing_leveres_av'), width: 0, height: 0)),
         // The ETA block (top 58) and «om N min».
@@ -1025,10 +1315,24 @@ class _SporingScreenState extends State<SporingScreen> {
           left: 0,
           right: 0,
           top: 58 + topp,
-          child: Column(
+          child: _fsVekk(Column(
             children: [
-              _EtaBlokk(label: _etaLabel(t), tid: _etaBig(t), stor: s == 3 ? 28 : 40),
-              if (minutes != null && s < 3 && !hent && !t.isCancelled) ...[
+              _EtaBlokk(
+                label: live?.etaLabel() ?? _etaLabel(t),
+                tid: live?.etaTid() ?? _etaBig(t),
+                stor: live?.etaStorrelse() ?? (s == 3 ? 28 : 40),
+              ),
+              if (live != null && (liveMin != null || liveChips.isNotEmpty)) ...[
+                const SizedBox(height: 7),
+                Row(
+                  key: const Key('sp-live-minuttrad'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (liveMin != null) _MinuttPille(key: ValueKey('min-$liveMin'), tekst: liveMin),
+                    for (final c in liveChips) ...[const SizedBox(width: 6), c],
+                  ],
+                ),
+              ] else if (live == null && minutes != null && s < 3 && !hent && !t.isCancelled) ...[
                 const SizedBox(height: 7),
                 SpEtaPopp(
                   key: ValueKey('min-$minutes'),
@@ -1059,14 +1363,14 @@ class _SporingScreenState extends State<SporingScreen> {
                 ),
               ],
             ],
-          ),
+          )),
         ),
         if (_offline)
           Positioned(
             left: 16,
             right: 16,
             top: 62 + topp,
-            child: const Center(child: BergenOfflineBanner(key: Key('a1_sporing_offline'))),
+            child: Center(child: BergenOfflineBanner(key: const Key('a1_sporing_offline'), tekst: live == null ? null : SporingCopy.live_offline)),
           ),
         if (gift.isNotEmpty && s < 3)
           Positioned(
@@ -1099,17 +1403,17 @@ class _SporingScreenState extends State<SporingScreen> {
               ),
             ),
           ),
-        // The courier pill (stage 3: ten px above the panel).
+        // The courier pill (stage 3: ten px above the panel); in fullscreen it glides to 12 / 64 (Step 21).
         if (visBud && s < 3)
           Positioned(
             left: 0,
             right: 0,
-            top: budTop,
+            top: budTop + (64 + topp - budTop) * fsE,
             child: IgnorePointer(
               child: Align(
                 alignment: s == 2 ? Alignment.centerLeft : Alignment.center,
                 child: Padding(
-                  padding: EdgeInsets.only(left: s == 2 ? 26 : 0),
+                  padding: EdgeInsets.only(left: s == 2 ? 26 - 14 * fsE : 0),
                   child: BudIdentitetPill(tracking: t),
                 ),
               ),
@@ -1118,11 +1422,11 @@ class _SporingScreenState extends State<SporingScreen> {
         // «Kart kommer» marker for the tests' contract (the map scene draws
         // the courier itself).
         if (s == 2 && !hent) Positioned(left: 0, top: 0, child: SizedBox(key: Key(t.livePosition != null && !t.isPartner ? 'a1_sporing_live_marker' : 'a1_sporing_ingen_marker'), width: 0, height: 0)),
-        // The bottom panel.
+        // The bottom panel; in fullscreen it slides out by its height (Step 21).
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: -(_panelH ?? 0) * fsE,
           // Bug-8b: at Levert the courier's pill sits on the panel's top edge (in place of the grab bar) instead of
           // 10 px above it, so it no longer covers the house's door.
           child: Stack(
@@ -1135,7 +1439,8 @@ class _SporingScreenState extends State<SporingScreen> {
                 child: SpPanel(
                 pilleOppe: visBud && s >= 3,
                 tracking: t,
-                linje: linje,
+                linje: liveLinje,
+                stegNavn: live?.stegNavn(),
                 offline: _offline,
                 slotKode: slotKode,
                 slotVerv: slotVerv,
@@ -1260,6 +1565,38 @@ class _SporingScreenState extends State<SporingScreen> {
   }
 }
 
+/// The minute pill (step plan §3.2): white gradient, padding 4/11, 11 dp w800 #1B4A57, a 5 dp #3F8F5F pulsing dot;
+/// pops in with `etaPopp` when its text changes.
+class _MinuttPille extends StatelessWidget {
+  const _MinuttPille({super.key, required this.tekst});
+
+  final String tekst;
+
+  @override
+  Widget build(BuildContext context) => SpEtaPopp(
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(11, 4, 11, 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFEFF3F4)]),
+        boxShadow: [
+          BoxShadow(color: rgba(255, 255, 255, .9), spreadRadius: 1),
+          const BoxShadow(color: Color(0xFFCFDADD), offset: Offset(0, 2)),
+          BoxShadow(color: rgba(10, 40, 50, .6), offset: const Offset(0, 4), blurRadius: 8, spreadRadius: -4),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tekst, key: const Key('a1_sporing_om_min'), style: inter(11, weight: FontWeight.w800, color: const Color(0xFF1B4A57))),
+          const SizedBox(width: 5),
+          const SpPuls(size: 5, color: Color(0xFF3F8F5F), dur: 2400),
+        ],
+      ),
+    ),
+  );
+}
+
 /// The LIVE pill in the header: the flat Æ disc, «LIVE» with its pulse,
 /// the stage name.
 class _LivePill extends StatelessWidget {
@@ -1270,8 +1607,11 @@ class _LivePill extends StatelessWidget {
   /// 03 test pass (CUS-A24 b): no «LIVE» pulse on a cancelled order.
   final bool live;
 
+  /// Live Tracking Step 20 (screen readers): the stage pill is a live region — «Like ved», «Ved døra» are told.
   @override
-  Widget build(BuildContext context) => CssBox(
+  Widget build(BuildContext context) => Semantics(liveRegion: true, container: true, child: _bygg());
+
+  Widget _bygg() => CssBox(
     height: 42,
     radius: BorderRadius.circular(999),
     clip: true,
@@ -1374,8 +1714,11 @@ class _EtaBlokk extends StatelessWidget {
   final String label, tid;
   final double stor;
 
+  /// Live Tracking Step 20 (screen readers): the time block is a live region too (a new time, «BUDET ER HER»).
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) => Semantics(liveRegion: true, container: true, child: _bygg());
+
+  Widget _bygg() => ClipRRect(
     borderRadius: BorderRadius.circular(20),
     child: CssBox(
       radius: BorderRadius.circular(20),

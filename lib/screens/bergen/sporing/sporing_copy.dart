@@ -442,4 +442,83 @@ abstract final class SporingCopy {
   // ── Customer Step 11: partner-delivered tracking (self-delivery spec §5) ──
   static String get cus_sporing_butikken_regner => _t('Butikkens tid', "The store's time");
   static String get cus_sporing_butikkens_tid => _t('butikkens eget anslag', "the store's own estimate");
+
+  // ── Live Tracking (step plan §7, ARB `ops_sporing_live_*`) ─────────────────────────────────────────────────
+
+  /// Ægil's lines (v1.1 §14, MSA §16): templates filled by code from the snapshot, never a model call.
+  static String live_line_to_store(String store) => languages.ops_sporing_live_line_to_store(store);
+  static String live_line_at_store(String store) => languages.ops_sporing_live_line_at_store(store);
+
+  /// «Jeg sykler / kjører / går fra {butikk} nå. {min} til {adresse}.» — the verb follows the vehicle.
+  static String live_line_on_way(String? vehicle, String store, String min, String address) => switch (vehicle) {
+    'car' || 'moped' => languages.ops_sporing_live_line_on_way_car(store, min, address),
+    'foot' => languages.ops_sporing_live_line_on_way_foot(store, min, address),
+    _ => languages.ops_sporing_live_line_on_way_bike(store, min, address),
+  };
+  static String live_line_waiting(String min, String address) => languages.ops_sporing_live_line_waiting(min, address);
+  static String live_line_stop_first(String min) => languages.ops_sporing_live_line_stop_first(min);
+  static String get live_line_near => languages.ops_sporing_live_line_near;
+  static String live_line_at_door(String address) => languages.ops_sporing_live_line_at_door(address);
+  static String get live_line_override => languages.ops_sporing_live_line_override;
+  static String get live_line_lost => languages.ops_sporing_live_line_lost;
+  static String get live_line_status => languages.ops_sporing_live_line_status;
+  static String get live_line_globe_tip => languages.ops_sporing_live_line_globe_tip;
+  static String live_line_globe(String distance) => languages.ops_sporing_live_line_globe(distance);
+
+  /// «6 minutter» · «1 minutt» · «Under ett minutt» (MSA §5.3).
+  static String live_min_words(int n) => n <= 0
+      ? languages.ops_sporing_live_min_words_under
+      : n == 1
+      ? languages.ops_sporing_live_min_words_one
+      : languages.ops_sporing_live_min_words_n(n);
+
+  static String get live_stage_near => languages.ops_sporing_live_stage_near;
+  static String get live_stage_door => languages.ops_sporing_live_stage_door;
+  static String get live_time_door => languages.ops_sporing_live_time_door;
+  static String get live_time_override => languages.ops_sporing_live_time_override;
+  static String live_time_ca(String time) => languages.ops_sporing_live_time_ca(time);
+  static String live_min_om(int n) => languages.ops_sporing_om_min(n);
+  static String live_min_ca(int n) => languages.ops_sporing_live_min_ca(n);
+  static String get live_min_under => languages.ops_sporing_live_min_under;
+  static String get live_min_straks => languages.ops_sporing_live_min_straks;
+  static String live_new_time(String time) => languages.ops_sporing_live_new_time(time);
+  static String live_stale({int? s, int? min}) => min != null ? languages.ops_sporing_live_stale_min(min) : languages.ops_sporing_live_stale_s(s ?? 0);
+  static String get live_stop_chip => languages.ops_sporing_live_stop_chip;
+  static String live_box_km(String km) => languages.ops_sporing_live_box_km(km);
+  static String live_box_m(int m) => languages.ops_sporing_live_box_m(m);
+  static String get live_box_corner => languages.ops_sporing_live_box_corner;
+  static String get live_box_outside => languages.ops_sporing_live_box_outside;
+  static String live_box_min(int n) => n <= 0 ? languages.ops_sporing_live_box_under : languages.ops_sporing_live_box_min(n);
+  static String get live_offline => languages.ops_sporing_live_offline;
+  static String get live_door_title => languages.ops_sporing_live_door_title;
+  static String live_door_text(String name, String address) => languages.ops_sporing_live_door_text(name, address);
+  static String get live_door_title_far => languages.ops_sporing_live_door_title_far;
+  static String live_door_text_far(String name) => languages.ops_sporing_live_door_text_far(name);
+  static String get live_door_button => languages.ops_sporing_live_door_button;
+  static String live_door_done_title(String name) => languages.ops_sporing_live_door_done_title(name);
+  static String live_door_done_text(String name, String address) => languages.ops_sporing_live_door_done_text(name, address);
+  static String live_coming_down_toast(String name) => languages.ops_sporing_live_coming_down_toast(name);
+  static String get live_coming_down_error => languages.ops_sporing_live_coming_down_error;
+  static String live_full_pill(String time, String distance, {bool ca = false}) =>
+      ca ? languages.ops_sporing_live_full_pill_ca(time, distance) : languages.ops_sporing_live_full_pill(time, distance);
+  static String get live_full_pill_door => languages.ops_sporing_live_full_pill_door;
+  static String get live_full_pill_status => languages.ops_sporing_live_full_pill_status;
+  static String live_full_live(String stage) => languages.ops_sporing_live_full_live(stage);
+  static String get live_a11y_full_open => languages.ops_sporing_live_a11y_full_open;
+  static String get live_a11y_full_close => languages.ops_sporing_live_a11y_full_close;
+  static String get live_a11y_recenter => languages.ops_sporing_live_a11y_recenter;
+  static String get live_a11y_globe_aegil => languages.ops_sporing_live_a11y_globe_aegil;
+  static String get live_a11y_map => languages.ops_sporing_live_a11y_map;
+  static String get live_map_data => languages.ops_sporing_live_map_data;
+
+  /// The distance in words or numbers (v1.1 §5): «1,3 km», «450 m», «Rett rundt hjørnet», «Like utenfor».
+  static String live_distance(int meter, {bool box = false}) {
+    if (meter < 40) return live_box_outside;
+    if (meter < 150) return live_box_corner;
+    final km = meter >= 975;
+    final dec = _en ? '.' : ',';
+    final v = km ? ((meter / 100).round() / 10).toStringAsFixed(1).replaceAll('.', dec) : '${(meter / 50).round() * 50}';
+    if (box) return km ? live_box_km(v) : live_box_m(int.parse(v));
+    return km ? '$v km' : '$v m';
+  }
 }

@@ -9196,4 +9196,242 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String get lop_levert_3 => 'poeng';
+
+  @override
+  String ops_sporing_live_line_to_store(String store) {
+    return 'Budet er på vei til $store.';
+  }
+
+  @override
+  String ops_sporing_live_line_at_store(String store) {
+    return 'Budet er hos $store og venter på maten.';
+  }
+
+  @override
+  String ops_sporing_live_line_on_way_bike(
+    String store,
+    String min,
+    String address,
+  ) {
+    return 'Jeg sykler fra $store nå. $min til $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_on_way_car(
+    String store,
+    String min,
+    String address,
+  ) {
+    return 'Jeg kjører fra $store nå. $min til $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_on_way_foot(
+    String store,
+    String min,
+    String address,
+  ) {
+    return 'Jeg går fra $store nå. $min til $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_waiting(String min, String address) {
+    return 'Jeg venter et øyeblikk. $min til $address.';
+  }
+
+  @override
+  String ops_sporing_live_line_stop_first(String min) {
+    return 'Jeg leverer ett ærende på veien. $min til deg.';
+  }
+
+  @override
+  String get ops_sporing_live_line_near => 'Jeg er like ved.';
+
+  @override
+  String ops_sporing_live_line_at_door(String address) {
+    return 'Jeg står utenfor $address.';
+  }
+
+  @override
+  String get ops_sporing_live_line_override =>
+      'Budet melder at det er framme. Jeg ser etter det.';
+
+  @override
+  String get ops_sporing_live_line_lost =>
+      'Vi har mistet kontakten med budet et øyeblikk. Ærendet er fortsatt på vei.';
+
+  @override
+  String get ops_sporing_live_line_status =>
+      'Butikken leverer selv. Du ser status her.';
+
+  @override
+  String get ops_sporing_live_line_globe_tip =>
+      'Zoom ut en gang til, så ser du meg fra verdensrommet.';
+
+  @override
+  String ops_sporing_live_line_globe(String distance) {
+    return 'Jeg er her nede. $distance igjen.';
+  }
+
+  @override
+  String ops_sporing_live_min_words_n(int n) {
+    return '$n minutter';
+  }
+
+  @override
+  String get ops_sporing_live_min_words_one => '1 minutt';
+
+  @override
+  String get ops_sporing_live_min_words_under => 'Under ett minutt';
+
+  @override
+  String get ops_sporing_live_stage_near => 'Like ved';
+
+  @override
+  String get ops_sporing_live_stage_door => 'Ved døra';
+
+  @override
+  String get ops_sporing_live_time_door => 'BUDET ER HER';
+
+  @override
+  String get ops_sporing_live_time_override => 'Budet melder at det er framme';
+
+  @override
+  String ops_sporing_live_time_ca(String time) {
+    return 'ca. $time';
+  }
+
+  @override
+  String ops_sporing_live_min_ca(int n) {
+    return 'om ca. $n min';
+  }
+
+  @override
+  String get ops_sporing_live_min_under => 'under 1 min';
+
+  @override
+  String get ops_sporing_live_min_straks => 'straks';
+
+  @override
+  String ops_sporing_live_new_time(String time) {
+    return 'Ny tid $time';
+  }
+
+  @override
+  String ops_sporing_live_stale_s(int s) {
+    return 'Sist oppdatert for $s s siden';
+  }
+
+  @override
+  String ops_sporing_live_stale_min(int min) {
+    return 'Sist oppdatert for $min min siden';
+  }
+
+  @override
+  String get ops_sporing_live_stop_chip => 'Ett stopp før deg';
+
+  @override
+  String ops_sporing_live_box_km(String km) {
+    return '$km km igjen';
+  }
+
+  @override
+  String ops_sporing_live_box_m(int m) {
+    return '$m m igjen';
+  }
+
+  @override
+  String get ops_sporing_live_box_corner => 'Rett rundt hjørnet';
+
+  @override
+  String get ops_sporing_live_box_outside => 'Like utenfor';
+
+  @override
+  String ops_sporing_live_box_min(int n) {
+    return 'ca. $n min';
+  }
+
+  @override
+  String get ops_sporing_live_box_under => 'under 1 min';
+
+  @override
+  String get ops_sporing_live_offline => 'Du er frakoblet. Viser siste kjente.';
+
+  @override
+  String get ops_sporing_live_door_title => 'Budet er her!';
+
+  @override
+  String ops_sporing_live_door_text(String name, String address) {
+    return '$name står utenfor $address med maten din.';
+  }
+
+  @override
+  String get ops_sporing_live_door_title_far => 'Budet melder at det er framme';
+
+  @override
+  String ops_sporing_live_door_text_far(String name) {
+    return 'Vi ser ikke budet ved døra ennå. Se etter $name utenfor.';
+  }
+
+  @override
+  String get ops_sporing_live_door_button => 'Jeg kommer ned';
+
+  @override
+  String ops_sporing_live_door_done_title(String name) {
+    return '$name vet at du kommer';
+  }
+
+  @override
+  String ops_sporing_live_door_done_text(String name, String address) {
+    return '$name venter utenfor $address.';
+  }
+
+  @override
+  String ops_sporing_live_coming_down_toast(String name) {
+    return '$name har fått beskjed: du kommer ned';
+  }
+
+  @override
+  String get ops_sporing_live_coming_down_error =>
+      'Fikk ikke sendt. Prøv igjen.';
+
+  @override
+  String ops_sporing_live_full_pill(String time, String distance) {
+    return 'Framme $time · $distance';
+  }
+
+  @override
+  String ops_sporing_live_full_pill_ca(String time, String distance) {
+    return 'Framme ca. $time · $distance';
+  }
+
+  @override
+  String get ops_sporing_live_full_pill_door => 'Budet er her';
+
+  @override
+  String get ops_sporing_live_full_pill_status => 'Butikken leverer selv';
+
+  @override
+  String ops_sporing_live_full_live(String stage) {
+    return 'LIVE · $stage';
+  }
+
+  @override
+  String get ops_sporing_live_a11y_full_open => 'Vis kartet i fullskjerm';
+
+  @override
+  String get ops_sporing_live_a11y_full_close => 'Lukk fullskjerm';
+
+  @override
+  String get ops_sporing_live_a11y_recenter => 'Sentrer kartet';
+
+  @override
+  String get ops_sporing_live_a11y_globe_aegil =>
+      'Ægil på jordkloden. Trykk for å ringe med bjella';
+
+  @override
+  String get ops_sporing_live_a11y_map => 'Kartet';
+
+  @override
+  String get ops_sporing_live_map_data => 'Kartdata';
 }
