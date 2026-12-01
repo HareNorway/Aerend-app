@@ -17,6 +17,7 @@ import 'package:aerend_customer/utils/route_names.dart';
 import '../hjelp/support.dart';
 import '../hjem/hjem_harness.dart';
 import '../aegil/aegil_bits.dart' show AeIkon;
+import '../kit/bergen_poll.dart';
 import '../kit/bergen_kit.dart';
 import 'sporing_bits.dart';
 import 'sporing_copy.dart';
@@ -133,7 +134,7 @@ class _HjelpScreenState extends State<HjelpScreen> {
   /// v3 T1 (ORD-14): the order's thread from the server — the customer's lines and the answers (the store's
   /// `customer.store_answer`, the courier's replies) — read when «Melding til …» opens and every 8 s while it is open.
   List<CusMelding> _traadServer = const [];
-  Timer? _traadPoll;
+  BergenPoll? _traadPoll;
   late final CusApi _cus = widget.cus ?? CusApi();
   bool _typing = false;
   final TextEditingController _msg = TextEditingController();
@@ -328,7 +329,9 @@ class _HjelpScreenState extends State<HjelpScreen> {
 
   void _startTraad() {
     _hentTraad();
-    _traadPoll ??= Timer.periodic(const Duration(seconds: 8), (_) {
+    // Perf plan Step 7 (C9): not while the app is in the background — back in front it asks once at once and goes
+    // on at the same pace ([BergenPoll]).
+    _traadPoll ??= BergenPoll(const Duration(seconds: 8), () {
       if (mounted && _state == HjelpState.melding) _hentTraad();
     });
   }

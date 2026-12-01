@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import '../../common/home/bergen/bergen_kit.dart' show BergenWeather, BergenWeatherLook;
 import '../hjem/hjem_harness.dart';
 import '../hjem/hjem_hero.dart' show HjemVaer;
+import '../kit/bergen_bilde.dart';
 import '../kit/bergen_perf.dart';
 import '../kit/maler_vert.dart';
 
@@ -70,9 +71,9 @@ class SpGlTex {
   /// sprites into a 512² canvas; ours are square too).
   SpGlTex.asset(String path, int w, int h) : provider = ResizeImage(AssetImage(path), width: w, height: h, policy: ResizeImagePolicy.exact);
 
-  /// A network image (the store's logo) decoded at [size]².
+  /// A network image (the store's logo) decoded at [size]², read through the disk cache ([BergenBilde.kilde]).
   SpGlTex.net(String? url, int size)
-    : provider = url == null || url.isEmpty ? null : ResizeImage(NetworkImage(url), width: size, height: size, policy: ResizeImagePolicy.exact);
+    : provider = url == null || url.isEmpty ? null : ResizeImage(BergenBilde.kilde(url), width: size, height: size, policy: ResizeImagePolicy.exact);
 
   final ImageProvider? provider;
 }

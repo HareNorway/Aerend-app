@@ -10,6 +10,7 @@ import '../../../utils/utils.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
+import '../kit/bergen_poll.dart';
 import '../kit/bergen_kit.dart';
 import '../meg/meg_ark.dart';
 import 'sporing_bits.dart';
@@ -59,7 +60,7 @@ class BudChatTraad extends ChangeNotifier {
 
   List<CusMelding> _server = const [];
   final List<CusMelding> _sendt = [];
-  Timer? _poll;
+  BergenPoll? _poll;
   bool _lukket = false;
 
   /// Oldest first.
@@ -69,9 +70,11 @@ class BudChatTraad extends ChangeNotifier {
       if (!_server.any((s) => s.fraMeg && s.tekst == m.tekst)) m,
   ];
 
+  /// Perf plan Step 7 (C9): not while the app is in the background — back in front it asks once at once and goes on
+  /// at the same pace ([BergenPoll]).
   void start({Duration hvert = const Duration(seconds: 8)}) {
     hent();
-    _poll = Timer.periodic(hvert, (_) => hent());
+    _poll = BergenPoll(hvert, hent);
   }
 
   Future<void> hent() async {

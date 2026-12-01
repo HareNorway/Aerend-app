@@ -171,12 +171,12 @@ void main() {
     });
   });
 
-  test('no Bergen screen reads a picture straight from the network (outside Sporing, which is moved separately)', () {
+  test('no Bergen screen reads a picture straight from the network', () {
     final funn = <String>[];
     for (final dir in ['lib/screens/bergen', 'lib/screens/common/home/bergen']) {
       for (final f in Directory(dir).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
         final sti = f.path.replaceAll('\\', '/');
-        if (sti.contains('/bergen/sporing/') || sti.endsWith('kit/bergen_bilde.dart')) continue;
+        if (sti.endsWith('kit/bergen_bilde.dart')) continue;
         final linjer = f.readAsLinesSync();
         for (var i = 0; i < linjer.length; i++) {
           final l = linjer[i];
