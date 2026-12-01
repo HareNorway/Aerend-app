@@ -203,7 +203,14 @@ class SpPanel extends StatelessWidget {
     this.rull,
     this.onApne,
     this.stegNavn,
+    this.kartUnder = false,
   });
+
+  /// Heat review 2026-12-01 (fix D): the live map lies under the panel. Its backdrop blur is then switched off — a
+  /// full-width Gaussian pass over a map texture that changes many times a second, behind a background that is
+  /// already 92–96 % opaque. The filter stays in the tree (disabled), so nothing is re-parented when the map comes
+  /// or goes.
+  final bool kartUnder;
 
   /// Live Tracking Step 6 (v1.1 §4.5): the four step names when the snapshot says otherwise — the third reads «Ved
   /// døra» at the door. Null: [SporingCopy.stages].
@@ -274,7 +281,7 @@ class SpPanel extends StatelessWidget {
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: BackdropFilter(
-        enabled: BergenPerf.blurOn(context),
+        enabled: BergenPerf.blurOn(context) && !kartUnder,
         filter: BergenPerf.blur(context, 15, 15),
         child: CssBox(
           radius: const BorderRadius.vertical(top: Radius.circular(28)),

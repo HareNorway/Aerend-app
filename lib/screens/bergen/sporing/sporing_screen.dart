@@ -1437,6 +1437,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               Padding(
                 padding: EdgeInsets.only(top: visBud && s >= 3 ? SpPanel.pilleSete : 0),
                 child: SpPanel(
+                // Fix D (heat review 2026-12-01): no backdrop blur while the live map is under the panel.
+                kartUnder: liveKart != null,
                 pilleOppe: visBud && s >= 3,
                 tracking: t,
                 linje: liveLinje,

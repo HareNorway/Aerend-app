@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/bergen/kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/lopet/lopet_copy.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sp_lopet_flis.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_copy.dart';
@@ -46,6 +47,85 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(trykk, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  /// Frames the tile asks for over [loops] sweeps of 4.6 s at 60 Hz (motion on).
+  Future<int> rammer(WidgetTester tester, {int loops = 2}) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Center(child: SizedBox(width: 240, child: SpLopetFlis(runsLeft: 2, onTap: () {})))),
+    ));
+    var n = 0;
+    for (var i = 0; i < loops * 276; i++) {
+      if (tester.binding.hasScheduledFrame) n++;
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    return n;
+  }
+
+  testWidgets('heat review fix C: the sweep asks for frames only while its band crosses (the last 42 % of each 4.6 s loop)', (tester) async {
+    final n = await rammer(tester);
+    debugPrint('PERF_FLIS_TEST frames in 9.2 s at 60 Hz: $n');
+    // Before: 552 (the controller ticked on every vsync). The band is on the tile for 2 × 1.93 s = 232 frames.
+    expect(n, inInclusiveRange(200, 260));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the sweep: away for the first 58 %, then a 42 %-wide band crossing from −130 % to 330 % of its width', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Center(child: SizedBox(width: 240, child: SpLopetFlis(runsLeft: 2, onTap: () {})))),
+    ));
+    final band = find.descendant(of: find.byType(SpLopetFlis), matching: find.byWidgetPredicate((w) => w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).gradient is LinearGradient && ((w.decoration as BoxDecoration).gradient! as LinearGradient).colors.first == const Color(0x00FFFFFF)));
+    // The loop's clock starts with the frame it appeared in.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(band, findsNothing, reason: '22 % into the loop');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'asleep until the band comes');
+    await tester.pump(const Duration(milliseconds: 1480));
+    expect(band, findsNothing, reason: '56.4 %');
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    // Awake just before the band comes (58 % = 2668 ms).
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    // Half of the band's time (79 % of the loop, 3634 ms): eased half way, the band's left edge one band width in.
+    await tester.pump(const Duration(milliseconds: 918));
+    expect(band, findsOneWidget);
+    final flis = tester.getRect(find.byType(SpLopetFlis));
+    final bredde = flis.width * .42;
+    expect(tester.getSize(band).width, closeTo(bredde, .01));
+    final t = Curves.easeInOut.transform(((16 + 1000 + 100 + 1480 + 120 + 918) / 4600 - .58) / .42);
+    expect(t, closeTo(.5, .01));
+    expect(tester.getRect(band).left - flis.left, closeTo(bredde * (-1.3 + 4.6 * t), .5), reason: "where the design's band is at that moment");
+    // The next loop starts hidden again.
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(band, findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('no sweep in the lite tier or on a hot phone (fix F)', (tester) async {
+    addTearDown(() {
+      BergenPerf.tier.value = BergenTier.full;
+      BergenPerf.varme.value = 0;
+    });
+    Future<int> med(void Function() sett) async {
+      BergenPerf.tier.value = BergenTier.full;
+      BergenPerf.varme.value = 0;
+      sett();
+      await tester.pumpWidget(MaterialApp(
+        home: BergenPerfScope(child: Scaffold(body: Center(child: SizedBox(width: 240, child: SpLopetFlis(key: UniqueKey(), runsLeft: 2, onTap: () {}))))),
+      ));
+      var n = 0;
+      for (var i = 0; i < 300; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+        if (tester.binding.hasScheduledFrame) n++;
+      }
+      return n;
+    }
+
+    expect(await med(() {}), greaterThan(90), reason: 'full and cool: the sweep runs');
+    expect(await med(() => BergenPerf.tier.value = BergenTier.lite), 0);
+    expect(await med(() => BergenPerf.varme.value = 1), 0);
   });
 
   testWidgets("the whole name shows at the phone's tile width (227 dp), never cut", (tester) async {

@@ -1055,6 +1055,71 @@ void main() {
     expect(find.byType(SpLiveKart), findsNothing, reason: "flag off: today's map");
   });
 
+  testWidgets("heat review fix D: the panel's backdrop blur is off while the live map is under it, and only then", (tester) async {
+    SpLiveBilder.glem();
+    SpLiveBilder.googleFont = false;
+    SpLiveBilder.utenTegning = true;
+    addTearDown(() {
+      SpLiveBilder.googleFont = true;
+      SpLiveBilder.utenTegning = false;
+      SpLiveBilder.glem();
+    });
+    BackdropFilter blur() => tester.widget<BackdropFilter>(find.descendant(of: find.byType(SpPanel), matching: find.byType(BackdropFilter)).first);
+    final p = v2(state: 'picked_up', status: 'on_the_way');
+    await _pumpSporing(tester, {...p, 'flags': {'snapshot_v2': true, 'live_marker': true}});
+    expect(find.byType(SpLiveKart), findsOneWidget);
+    expect(tester.widget<SpPanel>(find.byType(SpPanel)).kartUnder, isTrue);
+    expect(blur().enabled, isFalse, reason: 'the live map is under the panel: no Gaussian pass per frame');
+    await _pumpSporing(tester, p);
+    expect(find.byType(SpLiveKart), findsNothing);
+    expect(tester.widget<SpPanel>(find.byType(SpPanel)).kartUnder, isFalse);
+    expect(blur().enabled, isTrue, reason: "no live map: the design's blur, as before");
+    // The kitchen (no map at all): as before too.
+    await _pumpSporing(tester, v2(state: 'accepted', status: 'preparing'));
+    expect(blur().enabled, isTrue);
+  });
+
+  testWidgets('heat review: «På vei» with the courier standing — the map itself asks for nothing; what the rest of the screen asks for is printed', (tester) async {
+    SpLiveBilder.glem();
+    SpLiveBilder.googleFont = false;
+    SpLiveBilder.utenTegning = true;
+    addTearDown(() {
+      SpLiveBilder.googleFont = true;
+      SpLiveBilder.utenTegning = false;
+      SpLiveBilder.glem();
+    });
+    final now = DateTime.now().toUtc();
+    final p = v2(state: 'picked_up', status: 'on_the_way', position: {'pos_seq': 3, 'lat': 60.3925, 'lng': 5.3275, 'fix_ts': now.subtract(const Duration(seconds: 3)).toIso8601String(), 'moving': false, 'speed_mps': 0});
+    await _pumpSporing(tester, {
+      ...p,
+      'home': {'lat': 60.3845, 'lng': 5.3310},
+      'flags': {'snapshot_v2': true, 'live_marker': true},
+    });
+    // The entrances, the chip's first 1.8 s, the lean coming to rest.
+    for (var i = 0; i < 300; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    final st = tester.state<SpLiveKartState>(find.byType(SpLiveKart));
+    expect(st.hviler, isTrue, reason: 'nothing moves on the map: its ticker rests');
+    final t0 = st.teller.kopi();
+    var rammer = 0;
+    var teller = true;
+    tester.binding.addPersistentFrameCallback((_) {
+      if (teller) rammer++;
+    });
+    for (var i = 0; i < 300; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    teller = false;
+    final t = st.teller;
+    // The screen still draws on every vsync here (300 in 5 s): not the map — the «LIVE» dot, the two dots and the sweep
+    // of the time block, and Ægil in the sheet are loops that tick on every vsync (`BergenPerf.tickerCensus`).
+    debugPrint('PERF_KART_TEST Sporing standing, 5 s at 60 Hz: screen frames $rammer · map ticks ${t.tikk - t0.tikk} · map setState ${t.setStates - t0.setStates} (ring ${t.ringPush - t0.ringPush}) · marker pushes ${t.markorPush - t0.markorPush}');
+    expect(t.tikk - t0.tikk, lessThanOrEqualTo(2), reason: 'was 300');
+    expect(t.markorPush - t0.markorPush, 0, reason: 'was 50');
+    expect(t.setStates - t0.setStates, lessThanOrEqualTo(27), reason: 'the ring, 5 × a second from its timer (was 50 marker sets)');
+  });
+
   testWidgets('Step 18: «Jeg kommer ned» — on 200 the third form and the toast; one key per order', (tester) async {
     SpLiveBilder.glem();
     SpLiveBilder.googleFont = false;
