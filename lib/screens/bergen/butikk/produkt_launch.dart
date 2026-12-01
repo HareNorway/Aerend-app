@@ -23,6 +23,7 @@ import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/kurv_fly.dart';
 import '../../../theme/lys/mk_stil.g.dart' show mk6l;
+import '../kit/bergen_bilde.dart';
 
 /// Lys plan: a design shadow list (outer shadows only) as [BoxShadow]s at
 /// the screen scale, blurred the way the dark twins here are (`onbBlur`).
@@ -113,7 +114,7 @@ class ProduktHero extends StatelessWidget {
                             KurvFlyKilde(
                               url: imageUrl,
                               radius: 0,
-                              child: _KenBurns(rolig: rolig, child: Image.network(cacheWidth: BergenPerf.decodeWidth, imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())),
+                              child: _KenBurns(rolig: rolig, child: BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())),
                             ),
                             Positioned(
                               left: 0,
@@ -595,7 +596,7 @@ class _Rett extends StatelessWidget {
             children: [
               const ColoredBox(color: Color(0xFFFBF7EE)),
               if ((url ?? '').isNotEmpty)
-                Image.network(cacheWidth: BergenPerf.decodeWidth, url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
               const RepaintBoundary(child: _Glint()),
             ],
           ),
@@ -1113,7 +1114,7 @@ class _MedKort extends StatelessWidget {
                                           gradient: RadialGradient(colors: [Color(0xFFFDF0D8), Color(0xFFE7B66C)]),
                                         ),
                                       )
-                                    : Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                                    : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
                                         url!,
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, _, _) => const SizedBox.shrink(),

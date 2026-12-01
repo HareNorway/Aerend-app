@@ -25,6 +25,7 @@ import '../../../bergen/hjem/hjem_harness.dart';
 import '../../../bergen/sok/sok_screen.dart';
 import '../../../bergen/hjem/hjem_header.dart';
 import '../../../bergen/hjem/hjem_varsler.dart';
+import '../../../bergen/hjem/hjem_lager.dart';
 import '../../../bergen/hjem/hjem_hero.dart';
 import '../../auth/launch/lf_css.dart' show LfFrame, lfFlow;
 import '../../../bergen/hjem/hjem_hjul.dart';
@@ -137,6 +138,10 @@ class BergenHome extends StatefulWidget {
   /// (`onbWow`): the next Hjem plays `hjemInn` once, then clears it.
   static bool hjemInn = false;
 
+  /// Perf plan Step 7 (C3): how many times the whole screen has been built (tests count it around a change).
+  @visibleForTesting
+  static int byggTeller = 0;
+
   @override
   State<BergenHome> createState() => _BergenHomeState();
 }
@@ -242,6 +247,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   final Set<int> _storesLoading = {};
   int _storesRequestSeq = 0;
 
+  /// The delivery position the store rails were fetched for, and a counter
+  /// that moves when it changes: the rails are asked for with that position
+  /// and kept per category, so a new address makes every kept list stale
+  /// ([_nyAdresse]) and an answer still on its way for the old one is dropped.
+  String? _storesPos;
+  int _storesGen = 0;
+
   /// Floats the user sank / banned this session (`gjemt`).
   final Set<String> _hiddenFloats = {};
 
@@ -260,19 +272,26 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
 
   late final BergenAdrKilde _adrKilde;
   StreamSubscription<AddressListItem?>? _adrSub;
-  String? _hodeEta;
+
+  // Perf plan Step 7 (C3): the pieces that change most often after start — the bell's count and tilt, the
+  // header's «· 25–35 min» and the Utforsk card's «N nye» — are notifiers. Only the widget that shows one
+  // listens to it; a new value no longer rebuilds the whole screen. What is drawn, and when, is the same.
+
+  /// The header's "· 25–35 min".
+  final ValueNotifier<String?> _hodeEtaN = ValueNotifier<String?>(null);
 
   /// The bell tilts (`bjelleTilt .3s`) when the count rises while Hjem is up.
-  int _bjelleTilt = 0;
+  final ValueNotifier<int> _bjelleTiltN = ValueNotifier<int>(0);
   int _sisteUleste = -1;
+
+  /// What the header listens to: the bell's count, its tilt and the ETA.
+  late final Listenable _hodeLytt = Listenable.merge([HjemVarsler.uleste, _bjelleTiltN, _hodeEtaN]);
 
   void _ulesteEndret() {
     if (!mounted) return;
     final n = HjemVarsler.uleste.value;
-    setState(() {
-      if (_sisteUleste >= 0 && n > _sisteUleste) _bjelleTilt++;
-      _sisteUleste = n;
-    });
+    if (_sisteUleste >= 0 && n > _sisteUleste) _bjelleTiltN.value++;
+    _sisteUleste = n;
   }
 
   @override
@@ -286,13 +305,19 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     // A cold start signs in a moment after Hjem is built: look again then.
     Future.delayed(const Duration(seconds: 4), () => LopetPort.sjekk(tving: true));
     HjemNy.endret.addListener(_nyEndret);
+    // Perf plan Step 2: the bell's saved count shows until the fresh one lands (once per app start, and never
+    // over a fresh count). Before the listener: a saved count is not «new», so the bell does not tilt for it.
+    HjemForhent.malVarsler();
     HjemVarsler.uleste.addListener(_ulesteEndret);
     DrapePek.lytt();
     _playIntro = !_introPlayed;
     _introPlayed = true;
     _bloc = HomeBloc(context, this, false);
     _adrKilde = BergenAdrKilde(_bloc);
-    _adrSub = _bloc.deliveryAddress.listen(_hentHodeEta);
+    _adrSub = _bloc.deliveryAddress.listen((a) {
+      _nyAdresse(a);
+      _hentHodeEta(a);
+    });
     _scroll.addListener(_onScroll);
     // Onboarding: the tour's scroll-into-view must count the sheet's slide
     // (`min(212, offset)`) on top of the list's own movement.
@@ -304,6 +329,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     BergenFaneBytte.aktiv.addListener(_faneVist);
     BergenPerf.fane = BergenFaneBytte.aktiv;
     _sistLastet = DateTime.now();
+    _malLagret();
     _lastSnart();
     _lastPose();
     _lastFrakt();
@@ -534,31 +560,142 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   Future<void> _refreshSeams() async {
     A3Services.reducedMotion.value = prefGetBool(kPrefA3Rolig);
     if (isGuestUser()) return;
+    // Perf plan Step 2: on a cold start these three were asked for when the splash began ([HjemForhent]); each
+    // is handed over once, and every later call (resume, the tab shown again, the pull) asks as before.
     await Future.wait<Object?>([
-      refreshAegilFindCount(),
-      refreshMensDuVarBorte(),
-      HjemVarsler.oppdater(),
+      HjemForhent.ta<int>(HjemForhent.kFunn, refreshAegilFindCount),
+      HjemForhent.ta<List<AwayItem>>(HjemForhent.kBorte, refreshMensDuVarBorte),
+      HjemForhent.ta<Map<String, dynamic>?>(HjemForhent.kSeksjon(HjemSeksjon.varsler), HjemKilder.varsler),
     ]);
     if (mounted) setState(() {});
+  }
+
+  // ── Saved Hjem state (perf plan Step 2, review C4) ──────────────────────
+  //
+  // The sections below paint from their saved copy on a cold start and are
+  // replaced by the server's answer as it lands (stale-while-revalidate).
+  // SAFETY RULE: a saved copy is display only. Every tap that starts from one
+  // of these sections goes through [_medFersk] (or [HjemFersk.vent]), which
+  // waits for the server's answer and then acts on THAT — never on the copy.
+
+  final HjemFersk _fersk = HjemFersk();
+
+  /// The saved copies, before the first frame. Only this user's, only this
+  /// build's shape, only recent ones ([HjemLager.les]).
+  void _malLagret() {
+    if (isGuestUser()) return;
+    for (final s in const [HjemSeksjon.katalog, HjemSeksjon.tilbud, HjemSeksjon.poser, HjemSeksjon.igjen, HjemSeksjon.snart]) {
+      final json = HjemLager.les(s);
+      if (json == null) continue;
+      _settSeksjon(s, json);
+      _fersk.merkLagret(s);
+    }
+    // A saved coupon that has run out since is not shown at all.
+    if (_personlig case final p? when !p.gyldigTil.isAfter(DateTime.now())) _personlig = null;
+  }
+
+  /// One section's answer — the server's, or the saved copy of one — into the
+  /// state Hjem draws from. (Call inside `setState` once Hjem is built.)
+  void _settSeksjon(HjemSeksjon s, Map<String, dynamic> json) {
+    switch (s) {
+      case HjemSeksjon.katalog:
+        _katalog = json;
+      case HjemSeksjon.tilbud:
+        _personlig = OpsCustomerApi.myOffersOf(json).map(HjemPersonlig.fraJson).whereType<HjemPersonlig>().firstOrNull;
+      case HjemSeksjon.poser:
+        _poser = OpsCustomerApi.poserOf(json);
+      case HjemSeksjon.igjen:
+        _igjen = HjemKilder.igjenAv(json);
+      case HjemSeksjon.snart:
+        final rows = OpsCustomerApi.launchCategoriesOf(json);
+        if (rows.isEmpty) {
+          // No rows is «no answer» for the wheel: the design's four stay coming.
+          _snart = null;
+          _snartVarsle = {};
+          break;
+        }
+        final m = <int, HjemSnartInfo>{};
+        for (final r in rows) {
+          final e = HjemSnartInfo.fraJson(r);
+          if (e != null) m[e.$1] = e.$2;
+        }
+        _snart = m;
+        _snartVarsle = {for (final e in m.entries) if (e.value.varsles) e.key};
+      case HjemSeksjon.varsler:
+        break; // The bell's count lives in [HjemVarsler.uleste].
+    }
+  }
+
+  /// Asks the server for [s] (or takes the answer the splash asked for), saves
+  /// it for the next start and shows it. No answer — offline, or the feature
+  /// is off: what is shown stays, and a saved copy stays «saved».
+  Future<void> _hentSeksjon(HjemSeksjon s) => _fersk.spor(s, () async {
+        final eier = HjemLager.bruker;
+        final json = await HjemForhent.ta<Map<String, dynamic>?>(HjemForhent.kSeksjon(s), () => HjemKilder.hent(s));
+        if (json == null) return;
+        // An answer that outlived its user's session (a logout on the way) is neither saved nor shown.
+        if (HjemLager.bruker != eier) return;
+        HjemLager.lagre(s, HjemKilder.tilLager(s, json));
+        if (!mounted) return;
+        setState(() {
+          _settSeksjon(s, json);
+          _fersk.merkFersk(s);
+        });
+      }());
+
+  /// The safety rule for a tap that starts from section [s]: [handling] runs
+  /// at once when the section is fresh (as it always did); when it still shows
+  /// its saved copy, only after the server has answered — and [handling] must
+  /// then read the state as it is NOW. No answer: a word, and nothing happens.
+  Future<void> _medFersk(HjemSeksjon s, VoidCallback handling) async {
+    if (!_fersk.erLagret(s)) return handling();
+    final ok = await _fersk.vent(s, () => _hentSeksjon(s));
+    if (!mounted) return;
+    if (ok) {
+      handling();
+    } else {
+      openSimpleSnackbar(languages.internetConnLostTitle);
+    }
+  }
+
+  /// A hero offer's (or the FRAKT campaign's) tap, resolved against the
+  /// catalogue as it is now: its shop, or Utforsk for an offer without one.
+  /// An offer the server no longer lists opens nothing.
+  void _aapneKatalogTilbud({Object? id, int? plass, bool frakt = false}) {
+    Object? row;
+    if (frakt) {
+      row = _katalog?['free_delivery'];
+    } else if (_katalog?['featured'] case final List rows) {
+      final alle = rows.whereType<Map<String, dynamic>>().take(4).toList();
+      row = id != null ? alle.where((o) => o['id'] == id).firstOrNull : (plass != null && plass < alle.length ? alle[plass] : null);
+    }
+    if (row is! Map) return;
+    final store = row['store'] is Map ? row['store'] as Map : null;
+    final storeId = (store?['id'] as num?)?.toInt();
+    if (storeId != null) {
+      BergenRoutes.push(context, '/bergen/butikk/$storeId');
+    } else {
+      _toExplore();
+    }
   }
 
   /// The Utforsk card's line (`utforskLinje`): posts from the stores the
   /// customer follows since they last read the Følger tab, counted by the
   /// feed service (`GET /v1/feed/unread?tab=folger`). None, or no answer:
   /// the line is left out.
-  int _folgerNye = 0;
+  final ValueNotifier<int> _folgerNyeN = ValueNotifier<int>(0);
 
   Future<void> _lastFolgerNye() async {
     if (isGuestUser()) return;
     try {
       final r = await FeedRepo().fetchUnread(tab: 'folger');
-      if (mounted && r.unread != _folgerNye) setState(() => _folgerNye = r.unread);
+      if (mounted) _folgerNyeN.value = r.unread;
     } catch (_) {}
   }
 
   Future<void> _loadUnderKaien() async {
     if (isGuestUser()) return;
-    final finds = await OpsCustomerApi().underKaien();
+    final finds = await HjemForhent.ta<List<Map<String, dynamic>>>(HjemForhent.kUnderKaien, () => OpsCustomerApi().underKaien());
     if (!mounted || finds.isEmpty) return;
     final f = finds.first;
     final ore = (f['price_ore'] as num?)?.toInt();
@@ -608,6 +745,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     OnbMaalRegistry.kobling.remove(_scroll);
     _kN.dispose();
     _pullN.dispose();
+    _hodeEtaN.dispose();
+    _bjelleTiltN.dispose();
+    _folgerNyeN.dispose();
     HjemNy.endret.removeListener(_nyEndret);
     HjemVarsler.uleste.removeListener(_ulesteEndret);
     BergenFaneBytte.aktiv.removeListener(_faneVist);
@@ -650,11 +790,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// Forundringspose card: the first bag and the count.
   List<Map<String, dynamic>> _poser = const [];
 
-  Future<void> _lastPose() async {
-    final bags = await OpsCustomerApi().poser();
-    if (!mounted || bags.isEmpty) return;
-    setState(() => _poser = bags);
-  }
+  Future<void> _lastPose() => _hentSeksjon(HjemSeksjon.poser);
+
+  /// The pose cards' tap: Utforsk's pose segment — once tonight's bags are the
+  /// server's (a saved card is display only), and only while there still are any.
+  void _trykkPose() => _medFersk(HjemSeksjon.poser, () {
+        if (_poser.isNotEmpty) _openPose();
+      });
 
   /// `scenePose` / `poseFn`: Utforsk on the Forundringspose segment.
   void _openPose() {
@@ -679,7 +821,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       under: verdi > 0 ? 'Verdi minst $verdi kr' : '${bag['store_name'] ?? ''}',
       pris: '$kr kr',
       merke: BergenCopy.poseIgjen(_poser.length),
-      onTap: _openPose,
+      onTap: _trykkPose,
     );
   }
 
@@ -690,14 +832,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     final kampanje = _katalog?['free_delivery'];
     if (kampanje is Map<String, dynamic>) {
       final store = kampanje['store'] is Map ? kampanje['store'] as Map : null;
-      final storeId = (store?['id'] as num?)?.toInt();
       final now = (kampanje['now_ore'] as num?)?.toInt();
       return HjemKaienFunn(
         tittel: '${kampanje['title'] ?? 'Gratis levering'}',
         under: [kampanje['sub'], store?['name']].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
         pris: now == null || now == 0 ? '0 kr' : '${now ~/ 100} kr',
         merke: kampanje['badge'] as String?,
-        onTap: storeId != null ? () => BergenRoutes.push(context, '/bergen/butikk/$storeId') : _toExplore,
+        onTap: () => _medFersk(HjemSeksjon.katalog, () => _aapneKatalogTilbud(frakt: true)),
       );
     }
     final f = _frakt;
@@ -725,7 +866,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       igjen: BergenCopy.poseIgjen(_poser.length),
       verdi: verdi > 0 ? BergenCopy.poseVerdi(verdi) : '',
       kr: '$kr',
-      onTap: _openPose,
+      onTap: _trykkPose,
     );
   }
 
@@ -973,19 +1114,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// The coming categories, their texts and counts, and which of them this
   /// customer asked to hear about — all from the server (Step 8; the device
   /// list in prefs is gone).
-  Future<void> _lastSnart() async {
-    final rows = await OpsCustomerApi().launchCategories();
-    if (!mounted || rows.isEmpty) return;
-    final m = <int, HjemSnartInfo>{};
-    for (final r in rows) {
-      final e = HjemSnartInfo.fraJson(r);
-      if (e != null) m[e.$1] = e.$2;
-    }
-    setState(() {
-      _snart = m;
-      _snartVarsle = {for (final e in m.entries) if (e.value.varsles) e.key};
-    });
-  }
+  Future<void> _lastSnart() => _hentSeksjon(HjemSeksjon.snart);
 
   /// Is wheel slot [k] still coming? Restaurant never is; without an answer
   /// from the server the design's four stay coming.
@@ -1041,26 +1170,29 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   Future<void> _lastFrakt([AddressListItem? a]) async {
     final lat = double.tryParse(a?.lat ?? '');
     final lng = double.tryParse(a?.long ?? '');
-    final store = await OpsCustomerApi().freeDelivery(lat: lat, lng: lng);
+    // Without a position this is the call the splash already made ([HjemForhent]).
+    final store = lat == null || lng == null
+        ? await HjemForhent.ta<Map<String, dynamic>?>(HjemForhent.kFrakt, () => OpsCustomerApi().freeDelivery())
+        : await OpsCustomerApi().freeDelivery(lat: lat, lng: lng);
     if (mounted) setState(() => _frakt = store);
   }
 
   /// «Tilbud og fremheving» for Hjem (Step 12).
-  Future<void> _lastKatalog() async {
-    final home = await OpsCustomerApi().catalogHome();
-    if (mounted && home != null) setState(() => _katalog = home);
-  }
+  Future<void> _lastKatalog() => _hentSeksjon(HjemSeksjon.katalog);
 
   /// The first personal offer still good (Step 12); none for a guest.
   Future<void> _lastPersonlig() async {
     if (isGuestUser()) return;
-    final rows = await OpsCustomerApi().myOffers();
-    final p = rows.map(HjemPersonlig.fraJson).whereType<HjemPersonlig>().firstOrNull;
-    if (mounted) setState(() => _personlig = p);
+    await _hentSeksjon(HjemSeksjon.tilbud);
   }
 
   /// «Avslør» on the mystery coupon.
   Future<HjemPersonlig?> _avslorPersonlig(HjemPersonlig p) async {
+    // Safety rule: a saved coupon is revealed only once the server has said it is still this customer's.
+    if (_fersk.erLagret(HjemSeksjon.tilbud)) {
+      final ok = await _fersk.vent(HjemSeksjon.tilbud, _lastPersonlig);
+      if (!ok || _personlig?.id != p.id) return null;
+    }
     final r = await OpsCustomerApi().revealOffer(p.id);
     final avslort = r == null ? null : HjemPersonlig.fraJson(r);
     if (mounted && avslort != null) setState(() => _personlig = avslort);
@@ -1068,35 +1200,36 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   }
 
   /// The revealed coupon's «Til butikken» / «Handle nå».
-  void _tilPersonlig() {
-    final id = _personlig?.butikkId;
-    if (id != null) {
-      BergenRoutes.push(context, '/bergen/butikk/$id');
-    } else {
-      _toExplore();
-    }
-  }
+  void _tilPersonlig() => _medFersk(HjemSeksjon.tilbud, () {
+        final id = _personlig?.butikkId;
+        if (id != null) {
+          BergenRoutes.push(context, '/bergen/butikk/$id');
+        } else {
+          _toExplore();
+        }
+      });
 
   /// The two shops this customer last ordered from, with that order's lines.
   Future<void> _lastIgjen() async {
     if (isGuestUser()) return;
-    final rows = await OpsCustomerApi().orders(limit: 20);
-    final seen = <int>{};
-    final out = <Map<String, dynamic>>[];
-    for (final r in rows) {
-      final store = r['store'] is Map ? r['store'] as Map : const {};
-      final id = (store['id'] as num?)?.toInt() ?? 0;
-      final items = r['items'] is List ? r['items'] as List : const [];
-      if (id == 0 || items.isEmpty || r['state'] == 'cancelled' || !seen.add(id)) continue;
-      out.add(r);
-      if (out.length == 2) break;
-    }
-    if (mounted) setState(() => _igjen = out);
+    await _hentSeksjon(HjemSeksjon.igjen);
   }
 
   Future<void> _bestillIgjen(int i) async {
     if (i >= _igjen.length) return;
-    final r = _igjen[i];
+    final valgt = ((_igjen[i]['store'] as Map)['id'] as num?)?.toInt();
+    // Safety rule: «Bestill igjen» leads straight to an order, so a saved row is never ordered from — the
+    // server's list of this customer's orders comes first, and the shop is looked up in THAT.
+    if (_fersk.erLagret(HjemSeksjon.igjen)) {
+      final ok = await _fersk.vent(HjemSeksjon.igjen, _lastIgjen);
+      if (!mounted) return;
+      if (!ok) {
+        openSimpleSnackbar(languages.internetConnLostTitle);
+        return;
+      }
+    }
+    final r = _igjen.where((r) => ((r['store'] as Map)['id'] as num?)?.toInt() == valgt).firstOrNull;
+    if (r == null) return;
     final store = r['store'] as Map;
     await bestillIgjen(
       context,
@@ -1218,10 +1351,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     const farger = {'oransje': HjemStub.oransje, 'rosa': HjemStub.oransje, 'gronn': HjemStub.mint, 'bla': HjemStub.teal, 'lilla': HjemStub.teal};
     String kr(int ore) => ore == 0 ? 'Gratis' : '${(ore / 100).round()} kr';
     return [
-      for (final o in rows.whereType<Map<String, dynamic>>().take(4))
+      for (final (plass, o) in rows.whereType<Map<String, dynamic>>().take(4).indexed)
         () {
           final store = o['store'] is Map ? o['store'] as Map : null;
-          final storeId = (store?['id'] as num?)?.toInt();
           final was = (o['was_ore'] as num?)?.toInt();
           final now = (o['now_ore'] as num?)?.toInt();
           final badge = (o['badge'] as String?)?.trim();
@@ -1240,7 +1372,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
             under: was != null && now != null && was > now ? 'Spar ${kr(was - now)}' : (store == null ? 'Hele Ærend' : 'Hos ${store['name']}'),
             verdiStr: (badge?.length ?? 0) > 6 ? 20.0 : 28.0,
             stub: farger[o['grad']] ?? HjemStub.oransje,
-            onTap: storeId != null ? () => BergenRoutes.push(context, '/bergen/butikk/$storeId') : _toExplore,
+            // Safety rule: a saved offer opens nothing until the server's catalogue is in; the tap then
+            // follows the offer as the server has it now.
+            onTap: () => _medFersk(HjemSeksjon.katalog, () => _aapneKatalogTilbud(id: o['id'], plass: plass)),
           );
         }(),
     ];
@@ -1426,6 +1560,23 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     });
   }
 
+  /// A new delivery address: the kept store rails were for the old position
+  /// (distance, delivery reach, order), so they are dropped and the rail in
+  /// view is asked for again. The first address of a start only sets the
+  /// position — the rails are fetched for it anyway.
+  void _nyAdresse(AddressListItem? a) {
+    if (a == null) return;
+    final pos = '${a.lat},${a.long}';
+    final forrige = _storesPos;
+    _storesPos = pos;
+    if (forrige == null || forrige == pos || !mounted) return;
+    setState(() {
+      _storesGen++;
+      _storesByCat.clear();
+      _storesLoading.clear();
+    });
+  }
+
   void _ensureStores(BergenCategory cat) {
     if (cat.id == 0) return;
     if (_storesByCat.containsKey(cat.id) || _storesLoading.contains(cat.id)) {
@@ -1433,10 +1584,12 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     }
     _storesLoading.add(cat.id);
     final seq = ++_storesRequestSeq;
+    final gen = _storesGen;
     _storeRepo
         .fetch(cat.id, surface: 'home')
         .then((list) {
-          if (!mounted) return;
+          // An answer for the address before the last change is not shown.
+          if (!mounted || gen != _storesGen) return;
           setState(() {
             _storesLoading.remove(cat.id);
             _storesByCat[cat.id] = [for (final s in list) _storeFromList(s)];
@@ -1447,7 +1600,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
         })
         .catchError((Object e) {
           logd('BergenHome', 'stores for ${cat.id}: $e');
-          if (!mounted) return;
+          if (!mounted || gen != _storesGen) return;
           setState(() {
             _storesLoading.remove(cat.id);
             if (seq == _storesRequestSeq) _storesByCat[cat.id] = const [];
@@ -1597,7 +1750,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     if (a == null || a.addressId == 0) return;
     _lastFrakt(a);
     _adrKilde.dekning(a).then((d) {
-      if (mounted) setState(() => _hodeEta = d?.hodeEta);
+      if (mounted) _hodeEtaN.value = d?.hodeEta;
     });
   }
 
@@ -1641,6 +1794,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    BergenHome.byggTeller++;
     final s = context.bs;
     final safeTop = MediaQuery.paddingOf(context).top;
     final screenH = MediaQuery.sizeOf(context).height;
@@ -1942,18 +2096,22 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                                   stream: _bloc.deliveryAddress,
                                   builder: (context, snap) {
                                     final raw = snap.data?.address ?? '';
-                                    return HjemHeader(
-                                      address: raw.isEmpty
-                                          ? ''
-                                          : raw.split(',').first.trim(),
-                                      type: hjemAdrType(snap.data?.type ?? ''),
-                                      eta: _hodeEta,
-                                      unread:
-                                          HjemHarness.unread ??
-                                          HjemVarsler.uleste.value,
-                                      onAddress: _openAddressSheet,
-                                      bjelleTilt: _bjelleTilt,
-                                      onBell: () => HjemVarsler.apne(context),
+                                    // Perf Step 7 (C3): the header alone follows the bell and the ETA.
+                                    return ListenableBuilder(
+                                      listenable: _hodeLytt,
+                                      builder: (context, _) => HjemHeader(
+                                        address: raw.isEmpty
+                                            ? ''
+                                            : raw.split(',').first.trim(),
+                                        type: hjemAdrType(snap.data?.type ?? ''),
+                                        eta: _hodeEtaN.value,
+                                        unread:
+                                            HjemHarness.unread ??
+                                            HjemVarsler.uleste.value,
+                                        onAddress: _openAddressSheet,
+                                        bjelleTilt: _bjelleTiltN.value,
+                                        onBell: () => HjemVarsler.apne(context),
+                                      ),
                                     );
                                   },
                                 ),
@@ -1995,14 +2153,15 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                                 stream: _bloc.deliveryAddress,
                                 builder: (context, snap) {
                                   final raw = snap.data?.address ?? '';
-                                  return HjemVinduLag(
+                                  // Perf Step 7 (C3): Vindu's bell follows the count by itself.
+                                  return ValueListenableBuilder<int>(
+                                    valueListenable: HjemVarsler.uleste,
+                                    builder: (context, uleste, _) => HjemVinduLag(
                                     vaer: _hjemVaer(look),
                                     adresse: raw.isEmpty
                                         ? 'Velg adresse'
                                         : raw.split(',').first.trim(),
-                                    uleste:
-                                        HjemHarness.unread ??
-                                        HjemVarsler.uleste.value,
+                                    uleste: HjemHarness.unread ?? uleste,
                                     live: [
                                       restLive,
                                       for (var k = 1; k < 5; k++)
@@ -2024,6 +2183,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                                       _velgHjul(k, categories, slots);
                                       _settVindu(false);
                                     },
+                                  ),
                                   );
                                 },
                               ),
@@ -2272,10 +2432,14 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                 padding: EdgeInsets.only(top: 12 * s, bottom: 2 * s),
                 child: lfFlow(
                   358,
-                  HjemHarness.probe('utforsk', HjemUtforskKort(
-                    tittel: BergenCopy.exploreTitle,
-                    linje: _folgerNye > 0 ? BergenCopy.exploreNye(_folgerNye) : null,
-                    onTap: _toExplore,
+                  HjemHarness.probe('utforsk', ValueListenableBuilder<int>(
+                    // Perf Step 7 (C3): the card alone follows the count.
+                    valueListenable: _folgerNyeN,
+                    builder: (context, nye, _) => HjemUtforskKort(
+                      tittel: BergenCopy.exploreTitle,
+                      linje: nye > 0 ? BergenCopy.exploreNye(nye) : null,
+                      onTap: _toExplore,
+                    ),
                   )),
                 ),
               ),

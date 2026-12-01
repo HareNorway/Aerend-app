@@ -17,6 +17,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../common/auth/launch/lf_css.dart' show CssShadow;
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// The pieces of the Kurv panel (design L5047–5228), each with the
 /// prototype's sizes, colours and shadows. Glass = `linear-gradient(180deg,
@@ -842,7 +843,7 @@ class KurvFlis extends StatelessWidget {
             child: bergenSvg('ico_mat', fit: BoxFit.contain),
           ),
           if (imageUrl != null && imageUrl!.isNotEmpty)
-            Image.network(cacheWidth: BergenPerf.decodeWidth, imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+            BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
           Positioned(
             left: -.14 * d,
             top: -.3 * d,

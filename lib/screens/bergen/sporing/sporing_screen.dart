@@ -187,10 +187,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   String? _kommerNedNokkel;
 
   /// Step 21 (MSA §10): fullscreen — one controller for the map's clip, the sheet, the top row and the courier's pill.
-  late final AnimationController _fsC = AnimationController(vsync: this, duration: const Duration(milliseconds: 580))
+  /// Made at its first use (the live map's first build, or the fullscreen button). It used to be a `late final`
+  /// that `dispose` touched: a screen dropped before its content was ever built (still loading) then CREATED the
+  /// controller while it was being unmounted, and Flutter threw. [_fsCtl] is null until then, and its value is 0.
+  AnimationController? _fsCtl;
+  AnimationController get _fsC => _fsCtl ??= (AnimationController(vsync: this, duration: const Duration(milliseconds: 580))
     ..addListener(() {
       if (mounted) setState(() {});
-    });
+    }));
   bool _fullskjerm = false;
 
   /// Step 22: Ægil's line from the map (the zoom tip, the globe's «Jeg er her nede.»); null = the snapshot's line.
@@ -230,7 +234,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   /// The top row and the time block (MSA §10): fade and rise 8 dp in the first 45 % when opening; fade back in during
   /// the last 60 % when closing. Not touchable while away.
   Widget _fsVekk(Widget child) {
-    final t = _fsC.value;
+    final t = _fsCtl?.value ?? 0;
     if (t <= 0) return child;
     final op = _fullskjerm ? 1 - (t / .45).clamp(0.0, 1.0) : ((.6 - t) / .6).clamp(0.0, 1.0);
     return IgnorePointer(
@@ -373,7 +377,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     OnbTips.instance.sett('sporing', null);
     WidgetsBinding.instance.removeObserver(this);
     _sync?.dispose();
-    _fsC.dispose();
+    _fsCtl?.dispose();
     _sekund?.cancel();
     _timer?.cancel();
     _conn?.cancel();
@@ -1437,6 +1441,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               Padding(
                 padding: EdgeInsets.only(top: visBud && s >= 3 ? SpPanel.pilleSete : 0),
                 child: SpPanel(
+                // Fix D (heat review 2026-12-01): no backdrop blur while the live map is under the panel.
+                kartUnder: liveKart != null,
                 pilleOppe: visBud && s >= 3,
                 tracking: t,
                 linje: liveLinje,

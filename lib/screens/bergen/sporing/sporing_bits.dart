@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_icons.dart';
 import '../../common/auth/launch/lf_motion.dart';
+import 'sp_loop.dart';
 import '../../common/auth/launch/lf_widgets.dart';
+import '../kit/bergen_bilde.dart';
 import '../kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 
@@ -65,7 +67,7 @@ class SpLogo extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: u != null && u.isNotEmpty ? Image.network(cacheWidth: BergenPerf.decodeWidth, u, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _bokstav()) : _bokstav(),
+        child: u != null && u.isNotEmpty ? BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, u, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _bokstav()) : _bokstav(),
       ),
     );
   }
@@ -106,7 +108,7 @@ class SpPuls extends StatelessWidget {
           ),
         ),
         Positioned.fill(
-          child: LfLoop(
+          child: SpLoop(
             builder: (context, t, child) {
               final p = cssEaseOut.transform((t / dur) % 1.0);
               // Perf plan: one solid circle — its opacity in the colour is
@@ -140,7 +142,7 @@ class SpSveip extends StatelessWidget {
           builder: (context, box) {
             final w = box.maxWidth.isFinite ? box.maxWidth : 390.0;
             final h = box.maxHeight.isFinite ? box.maxHeight : 80.0;
-            return LfLoop(
+            return SpLoop(
               builder: (context, t, child) {
                 final e = t - delay;
                 final p = e < 0 ? 0.0 : (e / dur) % 1.0;
@@ -330,7 +332,7 @@ class SpSvev extends StatelessWidget {
   final Color shadow;
 
   @override
-  Widget build(BuildContext context) => LfLoop(
+  Widget build(BuildContext context) => SpLoop(
     child: child,
     builder: (context, t, child) {
       final p = ((t + phase) / 3400) % 1.0;

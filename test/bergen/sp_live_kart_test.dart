@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show GoogleMap;
 
 import 'package:aerend_customer/data/ops/tracking_models.dart';
 import 'package:aerend_customer/data/ops/tracking_snapshot.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/sp_doer.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/sp_live_bilder.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/sp_live_kart.dart';
+import 'package:aerend_customer/screens/bergen/sporing/live/sp_live_tokens.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/sp_rute.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_live.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_tid.dart';
+import 'package:aerend_customer/services/oppstart.dart';
 
 import '../layout/reduced_motion_harness.dart';
 
@@ -215,6 +218,27 @@ void main() {
 
     final apnet = SpDoerSignal();
     expect(apnet.vurder(ankomst: 'c', synlig: true, apnetIStanden: true), isFalse, reason: 'opened in the state / from the push');
+  });
+
+  testWidgets('Perf plan Step 7: no map before the Maps renderer has answered (Oppstart.kart) — the card\u2019s colour until then, the map after', (tester) async {
+    final svar = Completer<void>();
+    Oppstart.kart.nullstill(() => svar.future);
+    addTearDown(() => Oppstart.kart.nullstill(() async {}));
+    final k = await pump(tester, snap());
+    expect(Oppstart.kart.antall, 1, reason: 'the map asked for the renderer (a cold start straight into Sporing)');
+    final venter = find.byKey(const Key('sp-live-kart-venter'));
+    expect(venter, findsOneWidget);
+    expect(find.byKey(const Key('sp-live-kart-test')), findsNothing, reason: 'the map (in tests: its stand-in) is not built yet');
+    expect(find.byType(GoogleMap), findsNothing);
+    expect(tester.widget<ColoredBox>(venter).color, SpLiveTokens.kortBg);
+    expect(tester.getRect(venter), tester.getRect(find.byType(SpLiveKart)), reason: 'exactly the box the map takes');
+    expect(ids(k), contains('hjem'), reason: 'the layers are worked out meanwhile: the map gets them when it comes');
+    svar.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(venter, findsNothing);
+    expect(find.byKey(const Key('sp-live-kart-test')), findsOneWidget, reason: 'the gate is open: the map is built');
+    expect(Oppstart.kart.antall, 1);
   });
 
   testWidgets('status mode (self-delivery): store, home and the planned route — no Ægil, no box (T21)', (tester) async {

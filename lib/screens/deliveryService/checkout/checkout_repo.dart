@@ -9,6 +9,11 @@ import '../../common/orderCart/order_cart_repo.dart';
 class CheckoutRepo {
   final ApiBaseHelper _apiBaseHelper = ApiBaseHelper();
 
+  /// Perf review C5: placing the order, the Stripe intent and the Vipps start / confirm talk to the payment provider
+  /// inside the request, so they keep the payment profile's longer wait instead of the 20 s default — a cut-off here
+  /// could leave the customer paid with no answer on screen.
+  static Future<T> _betaling<T>(Future<T> Function() call) => ApiTimeouts.payment.run(call);
+
   /// Customer v2 Step 1: [flex] asks for the «Innen 2 timer» price (pricing.flex_window); with [clientErrors]
   /// a 4xx body (e.g. 422 `OUT_OF_COVERAGE` from the pricing engine) comes back instead of throwing.
   callOrderPreviewApi({bool flex = false, bool clientErrors = false, bool? useFreeDelivery}) async {
@@ -88,7 +93,7 @@ class CheckoutRepo {
     final post = clientErrors
         ? ((String url, {required Map<String, dynamic> body}) async => (await _apiBaseHelper.postFormDataAllowClientError(url, body: body)).data)
         : ((String url, {required Map<String, dynamic> body}) => _apiBaseHelper.postFormData(url, body: body));
-    final response = await post(
+    final response = await _betaling(() async => await post(
       ApiConst.endPointDsPlaceOrder,
       body: {
         ApiParam.paramUserId: prefGetInt(prefUserId),
@@ -122,7 +127,7 @@ class CheckoutRepo {
         if (companyOrgNr != null && companyOrgNr.isNotEmpty && (companyName ?? '').isNotEmpty) 'company_name': companyName,
         // ApiParam.paramPrescription: multipartFile
       },
-    );
+    ));
     if (response is Map && (response['status'] == 1 || response['status'] == true)) {
       FeedAttribution.clear(storeId);
     }
@@ -130,38 +135,38 @@ class CheckoutRepo {
   }
 
   getPaymentIntentApi(double amount) async {
-    final response = await _apiBaseHelper.post(
+    final response = await _betaling(() => _apiBaseHelper.post(
       ApiConst.endPointPaymentIntent,
       body: {
         ApiParam.paramUserId: prefGetInt(prefUserId),
         ApiParam.paramAccessToken: prefGetString(prefAccessToken),
         ApiParam.paramAmount: amount,
       },
-    );
+    ));
     return response;
   }
 
   initiateVippsViaBackend(int orderId) async {
-    final response = await _apiBaseHelper.post(
+    final response = await _betaling(() => _apiBaseHelper.post(
       ApiConst.endPointVippsInitiate,
       body: {
         'order_id': orderId,
         ApiParam.paramUserId: prefGetInt(prefUserId),
         ApiParam.paramAccessToken: prefGetString(prefAccessToken),
       },
-    );
+    ));
     return response;
   }
 
   confirmVippsViaBackend(int orderId) async {
-    final response = await _apiBaseHelper.post(
+    final response = await _betaling(() => _apiBaseHelper.post(
       ApiConst.endPointVippsConfirm,
       body: {
         'order_id': orderId,
         ApiParam.paramUserId: prefGetInt(prefUserId),
         ApiParam.paramAccessToken: prefGetString(prefAccessToken),
       },
-    );
+    ));
     return response;
   }
 }

@@ -7,6 +7,7 @@ import '../../../common/auth/launch/lf_css.dart';
 import '../sporing_bits.dart';
 import '../sporing_copy.dart';
 import 'sp_live_tokens.dart';
+import 'sp_takt.dart';
 
 /// The door card's three forms (MSA §9.2, step plan Steps 17–18).
 enum SpDoerForm {
@@ -78,8 +79,13 @@ class SpDoerKort extends StatefulWidget {
 
 class _SpDoerKortState extends State<SpDoerKort> with TickerProviderStateMixin {
   late final AnimationController _inn = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
-  late final AnimationController _glod = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
-  late final AnimationController _klokke = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+
+  // Heat review 2026-12-01: the two loops (the glow 2.4 s, the bell 1.8 s) are sampled on the tracking screen's
+  // shared pace — 20 frames a second ([SpPulje]) — not on every vsync, for as long as the courier stands at the door.
+  // The entrance above keeps every frame.
+  late final SpTaktVsync _takt = SpTaktVsync(this, context);
+  late final AnimationController _glod = AnimationController(vsync: _takt, duration: const Duration(milliseconds: 2400));
+  late final AnimationController _klokke = AnimationController(vsync: _takt, duration: const Duration(milliseconds: 1800));
   Timer? _glodStart, _klokkeStart;
   bool _sender = false;
   String? _feil;
@@ -115,6 +121,7 @@ class _SpDoerKortState extends State<SpDoerKort> with TickerProviderStateMixin {
   void dispose() {
     _glodStart?.cancel();
     _klokkeStart?.cancel();
+    _takt.dispose();
     _inn.dispose();
     _glod.dispose();
     _klokke.dispose();
@@ -308,10 +315,13 @@ class SpDoerRinger extends StatefulWidget {
 }
 
 class _SpDoerRingerState extends State<SpDoerRinger> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 100))..forward();
+  // Heat review 2026-12-01: 20 frames a second on the tracking screen's shared pace ([SpPulje]), not every vsync.
+  late final SpTaktVsync _takt = SpTaktVsync(this, context);
+  late final AnimationController _c = AnimationController(vsync: _takt, duration: const Duration(seconds: 100))..forward();
 
   @override
   void dispose() {
+    _takt.dispose();
     _c.dispose();
     super.dispose();
   }

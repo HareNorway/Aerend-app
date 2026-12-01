@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleForTesting;
-import 'package:flutter_pretty_dio_logger/flutter_pretty_dio_logger.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../exceptions/feed/feed_api_exception.dart';
+import '../api_http.dart';
 import 'feed_api_constant.dart';
 import 'feed_auth_interceptor.dart';
 import 'feed_locale_interceptor.dart';
@@ -21,24 +21,13 @@ class FeedApiHelper {
         headers: const {'Accept': 'application/json', featuresHeader: features},
       ),
     );
+    // Perf review C1: the feed's one long-lived Dio keeps its own options and
+    // interceptors and sends through the app's shared connection pool.
+    ApiHttp.pooled(_dio);
     _dio.interceptors.add(FeedAuthInterceptor());
     _dio.interceptors.add(FeedLocaleInterceptor());
-    if (kDebugMode) {
-      _dio.interceptors.add(
-        PrettyDioLogger(
-          requestHeader: true,
-          requestBody: true,
-          responseBody: true,
-          responseHeader: false,
-          error: true,
-          canShowLog: true,
-          queryParameters: true,
-          showProcessingTime: false,
-          showCUrl: false,
-          logPrint: debugPrint,
-        ),
-      );
-    }
+    final logger = ApiHttp.debugLogger();
+    if (logger != null) _dio.interceptors.add(logger);
   }
 
   @visibleForTesting

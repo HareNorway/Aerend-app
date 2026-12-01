@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:dio/dio.dart';
 import '../../networking/api_constant.dart';
+import '../../networking/api_http.dart';
 import '../../utils/shared_pref_utill.dart';
 import 'client_flags.dart';
 
@@ -128,7 +129,8 @@ abstract class CusBeaconTransport {
 }
 
 class DioCusBeaconTransport implements CusBeaconTransport {
-  DioCusBeaconTransport({Dio? dio}) : _dio = dio ?? Dio(BaseOptions(connectTimeout: const Duration(seconds: 5), receiveTimeout: const Duration(seconds: 8)));
+  /// Its own short timeouts (a beacon must never hold anything up), on the app's shared connection pool (perf review C1).
+  DioCusBeaconTransport({Dio? dio}) : _dio = dio ?? ApiHttp.pooled(Dio(BaseOptions(connectTimeout: const Duration(seconds: 5), receiveTimeout: const Duration(seconds: 8))));
 
   final Dio _dio;
 

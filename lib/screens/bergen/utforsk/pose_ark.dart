@@ -24,6 +24,7 @@ import 'pose_segment.dart';
 import 'utforsk_copy.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// Secures one bag: a real cart line through the normal cart API (no
 /// payment). The server's own message shows when it says no (another
@@ -254,7 +255,7 @@ class PoseHero extends StatelessWidget {
               seconds: 18,
               reverse: false,
               product: true,
-              child: Image.network(p.bildeUrl!, fit: BoxFit.cover, cacheWidth: 1080, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              child: BergenBilde.nett(p.bildeUrl!, fit: BoxFit.cover, cacheWidth: 1080, errorBuilder: (_, _, _) => const SizedBox.shrink()),
             ),
           const IgnorePointer(
             child: BergenHolo(
@@ -746,7 +747,7 @@ class _Merke extends StatelessWidget {
         CssShadow(0, 0, 0, 1.5, Color.fromRGBO(255, 255, 255, .2)),
       ],
       child: logoUrl != null
-          ? Image.network(logoUrl!, fit: BoxFit.cover, cacheWidth: 96, errorBuilder: (_, _, _) => Center(child: Text(init, style: jakarta(11))))
+          ? BergenBilde.nett(logoUrl!, fit: BoxFit.cover, cacheWidth: 96, errorBuilder: (_, _, _) => Center(child: Text(init, style: jakarta(11))))
           : Center(child: Text(init, style: jakarta(11))),
     );
   }

@@ -26,11 +26,13 @@ import '../kit/live_aerend.dart';
 import '../hjelp/support.dart';
 import '../sporing/hjelp_sheet.dart' show HjelpScreen, HjelpState;
 import 'hjem_harness.dart';
+import 'hjem_lager.dart';
 import '../meg/a3_services.dart';
 import '../meg/meg_screen.dart' show MegApne;
 import '../../common/notifications/notifications_repo.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../onboarding/onb_tips.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── Varsler panel (Gap Step 1) ──────────────────────────────────────────────
 // New Bergen `vsAapent` (L8524–8627, logic `apneVarsler` / `varslerVals`
@@ -380,16 +382,24 @@ abstract final class HjemVarsler {
     uleste.value = 0;
   }
 
-  static Future<void> oppdater() async {
+  /// True when the server gave a count. Perf plan Step 2: that count is saved, so the next start can show it at
+  /// once while it asks again ([HjemLager]; display only).
+  static Future<bool> oppdater() async {
+    final eier = HjemLager.bruker;
     try {
       // The inbox's unread count when it is on; else broadcasts + Ægil.
       if (await kilde.antall().catchError((_) => null) case final n?) {
         uleste.value = n;
-        return;
+      } else {
+        final r = await Future.wait([kilde.unseen(), kilde.aegil()]);
+        uleste.value = (r[0] as ({int antall, DateTime? sett})).antall + (r[1] as List<AwayItem>).length;
       }
-      final r = await Future.wait([kilde.unseen(), kilde.aegil()]);
-      uleste.value = (r[0] as ({int antall, DateTime? sett})).antall + (r[1] as List<AwayItem>).length;
-    } catch (_) {}
+      // (Not when the user changed while the count was on its way.)
+      if (HjemLager.bruker == eier) HjemLager.lagre(HjemSeksjon.varsler, {'n': uleste.value});
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Opens the panel over the current screen (`apneVarsler(filter)`).
@@ -1692,7 +1702,7 @@ class _Bilder extends StatelessWidget {
             bg: [CssLinear(160, _fyll[i])],
             shadows: const [CssShadow.inset(0, 1, 0, 0, Color.fromRGBO(255, 255, 255, .5)), CssShadow(0, 6, 12, -8, Color.fromRGBO(4, 18, 26, .8))],
             child: i < urls.length
-                ? Image.network(urls[i], fit: BoxFit.cover, width: double.infinity, height: 64, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                ? BergenBilde.nett(urls[i], fit: BoxFit.cover, width: double.infinity, height: 64, errorBuilder: (_, __, ___) => const SizedBox.shrink())
                 : const SizedBox.expand(),
           ),
         ),

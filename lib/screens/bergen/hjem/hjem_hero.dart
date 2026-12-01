@@ -25,6 +25,7 @@ import '../../../ui/kit/ae_haptic.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/hjem_modus_show.dart';
 import 'hjem_baat.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── Hjem · hero (`data-hero="1"`, kategoriStil "Rom") ───────────────────────
 // Prototype L2227–2520. Design px, 390 wide, `top:72px; height:258px`:
@@ -1071,7 +1072,7 @@ class _Dupp extends StatelessWidget {
                             angle: rad(-4),
                             child: item.photoAsset != null
                                 ? Image.asset(item.photoAsset!, fit: BoxFit.contain)
-                                : Image.network(cacheWidth: BergenPerf.decodeWidth, item.photoUrl!, fit: BoxFit.contain, errorBuilder: (_, e, s) => const SizedBox()),
+                                : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, item.photoUrl!, fit: BoxFit.contain, errorBuilder: (_, e, s) => const SizedBox()),
                           ),
                         ),
                       ],
@@ -1812,7 +1813,7 @@ class HjemNappKort extends StatelessWidget {
                                       angle: rad(-4),
                                       child: item.photoAsset != null
                                           ? Image.asset(item.photoAsset!, fit: BoxFit.contain)
-                                          : Image.network(cacheWidth: BergenPerf.decodeWidth, item.photoUrl!, fit: BoxFit.contain, errorBuilder: (_, e, s) => const SizedBox()),
+                                          : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, item.photoUrl!, fit: BoxFit.contain, errorBuilder: (_, e, s) => const SizedBox()),
                                     ),
                                   ),
                               ],

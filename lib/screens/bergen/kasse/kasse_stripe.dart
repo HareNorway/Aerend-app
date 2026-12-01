@@ -6,6 +6,7 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 import '../../../constant/constant.dart' show appUrlScheme;
 import 'kasse_sheets.dart';
 import '../../../utils/stripe_server_key.dart';
+import '../../../services/oppstart.dart';
 
 /// The API's `payment_type` for a method picked in Betaling: 1 card (the
 /// Stripe payment sheet), 2 Google / Apple Pay (Stripe platform pay), 3 Vipps.
@@ -99,5 +100,6 @@ Future<void> kasseStripeSetupCard(Map<String, dynamic> setup) async {
 /// Customer v2 Step 4: the bank wants 3-D Secure on a saved-card charge the server confirmed — Stripe's own step, then
 /// the server is asked (`pay`). Throws when the customer abandons it.
 Future<void> kasseStripeNextAction(String clientSecret) async {
+  await Oppstart.stripe.klar();
   await Stripe.instance.handleNextAction(clientSecret);
 }

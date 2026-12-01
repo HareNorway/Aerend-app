@@ -27,6 +27,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../../common/auth/launch/lf_css.dart' show CssShadow;
+import '../kit/bergen_bilde.dart';
 
 const _kGlass = [Color.fromRGBO(255, 255, 255, .14), Color.fromRGBO(255, 255, 255, .06)];
 
@@ -657,7 +658,7 @@ class _Hero extends StatelessWidget {
                 ),
               ),
               if (store.bannerUrl case final b?)
-                Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
                   b,
                   fit: BoxFit.cover,
                   alignment: const Alignment(0, -.12),
@@ -779,7 +780,8 @@ class _Hero extends StatelessWidget {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: store.logoUrl != null
-                        ? Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                        // Perf Step 7 (C7): a 52 px logo is decoded at its own size, not at the screen's width.
+                        ? BergenBilde.nett(cacheWidth: BergenBilde.bredde(context, 52 * s),
                             store.logoUrl!,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => _Ini(store.name),
@@ -1076,7 +1078,7 @@ class _Utstilling extends StatelessWidget {
                       MoteSkiveVare(
                         navn: v.name,
                         pris: ButikkCopy.kr(v.price),
-                        bilde: v.imageUrl == null ? null : ResizeImage(NetworkImage(v.imageUrl!), width: BergenPerf.decodeWidth),
+                        bilde: v.imageUrl == null ? null : BergenBilde.kilde(v.imageUrl!, cacheWidth: BergenPerf.decodeWidth),
                         y: .2,
                         sitat: v.description == null ? null : '«${v.description!.trim()}»',
                         hvem: v.description == null ? null : v.storeName,
@@ -1720,7 +1722,7 @@ class _Bilde extends StatelessWidget {
             ),
           ),
           if (item.imageUrl case final u?)
-            Image.network(cacheWidth: BergenPerf.decodeWidth, 
+            BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
               u,
               fit: BoxFit.cover,
               alignment: const Alignment(0, -.56),

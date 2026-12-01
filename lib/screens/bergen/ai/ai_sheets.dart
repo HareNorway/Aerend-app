@@ -13,6 +13,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../aegil/aegil_bits.dart';
 import '../hjem/hjem_harness.dart';
 import '../kit/bergen_kit.dart';
+import '../kit/bergen_poll.dart';
 import '../meg/meg_ark.dart';
 import '../meg/mork_rad.dart';
 import 'ai_bekreft.dart';
@@ -420,7 +421,9 @@ abstract final class AiArk {
     CusAiKode? kode;
     var kopiert = HjemHarness.ai == null && kDebugModeHarness('qrKopiert');
     var venter = kopiert;
-    Timer? poll;
+    // Perf plan Step 7 (C9): the link is not asked about while the app is in the background (the person is in
+    // the assistant's app); back in front it is asked once at once.
+    BergenPoll? poll;
     var lukket = false;
     Future<void> hent(void Function(void Function()) setState) async {
       if (_store.harness) {
@@ -445,7 +448,7 @@ abstract final class AiArk {
         if (kode == null && !lukket) {
           kode = const CusAiKode(code: '', raw: '', status: 'pending');
           unawaited(hent(setState));
-          poll ??= Timer.periodic(const Duration(seconds: 3), (_) async {
+          poll ??= BergenPoll(const Duration(seconds: 3), () async {
             final k = kode;
             if (lukket || k == null || k.raw.isEmpty || _store.harness) return;
             CusAiKode? st;

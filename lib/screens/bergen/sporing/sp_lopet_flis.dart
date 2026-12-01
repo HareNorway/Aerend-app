@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../common/auth/launch/lf_css.dart';
+import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart';
+import '../kit/bergen_perf.dart';
 import '../lopet/lopet_copy.dart';
+import 'sp_loop.dart';
 import 'sporing_bits.dart' show rgba;
 import 'sporing_copy.dart';
 
@@ -222,68 +225,63 @@ class _Linje extends StatelessWidget {
 
 /// `lopGlans`: a 42 %-wide light band crossing the tile from −130 % to 330 % of its width in the last 42 % of a 4.6 s
 /// loop. Still with reduced motion.
-class _Sveip extends StatefulWidget {
+///
+/// Heat review 2026-12-01 (fixes C, F): the band is away for the first 58 % of every loop, and the clock used to
+/// tick on every vsync through that too. It is an [SpLoop] now with that hold ([LfStille]): asleep until just before
+/// the band comes, resting while the tile is off the screen, and while the band crosses on the tracking screen's
+/// shared pace (20 frames a second, [SpPulje]). No sweep in the `lite` tier or on a hot phone (the tile is the same
+/// without it).
+class _Sveip extends StatelessWidget {
   const _Sveip();
 
-  @override
-  State<_Sveip> createState() => _SveipState();
-}
-
-class _SveipState extends State<_Sveip> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 4600));
+  static const double _periode = 4600, _fra = .58;
+  static const LfStille _stille = LfStille(periodeMs: _periode, fra: 0, til: _fra);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.of(context).disableAnimations) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
+  Widget build(BuildContext context) {
+    final full = BergenPerf.of(context) == BergenTier.full;
+    return IgnorePointer(
+      child: ValueListenableBuilder<int>(
+        valueListenable: BergenPerf.varme,
+        builder: (context, varme, _) => !full || varme >= 1
+            ? const SizedBox.shrink()
+            : LayoutBuilder(
+                builder: (context, box) {
+                  // The band runs over the whole tile (its padding included), as the design's `left:0` band does.
+                  final w = box.maxWidth + 17;
+                  final band = w * .42;
+                  return SpLoop(
+                    stille: _stille,
+                    builder: (context, ms, _) {
+                      final p = (ms / _periode) % 1.0;
+                      final t = p <= _fra ? 0.0 : Curves.easeInOut.transform((p - _fra) / (1 - _fra));
+                      if (t == 0) return const SizedBox.shrink();
+                      final x = band * (-1.3 + 4.6 * t);
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: x - 8,
+                            top: -8,
+                            bottom: -8,
+                            width: band,
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment(-.94, -.34),
+                                  end: Alignment(.94, .34),
+                                  colors: [Color(0x00FFFFFF), Color(0x33FFFFFF), Color(0x00FFFFFF)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+      ),
+    );
   }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: LayoutBuilder(
-      builder: (context, box) {
-        // The band runs over the whole tile (its padding included), as the design's `left:0` band does.
-        final w = box.maxWidth + 17;
-        final band = w * .42;
-        return AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) {
-            final t = _c.value <= .58 ? 0.0 : Curves.easeInOut.transform((_c.value - .58) / .42);
-            final x = band * (-1.3 + 4.6 * t);
-            if (t == 0) return const SizedBox.shrink();
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: x - 8,
-                  top: -8,
-                  bottom: -8,
-                  width: band,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment(-.94, -.34),
-                        end: Alignment(.94, .34),
-                        colors: [Color(0x00FFFFFF), Color(0x33FFFFFF), Color(0x00FFFFFF)],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    ),
-  );
 }

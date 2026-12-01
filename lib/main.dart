@@ -22,7 +22,6 @@ import 'package:aerend_customer/theme/sc_saas_theme.dart';
 import 'package:aerend_customer/blocs/bloc.dart';
 import 'package:aerend_customer/screens/common/account/redeem_code.dart';
 import 'package:redux/redux.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:translator/translator.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 
@@ -36,6 +35,8 @@ import 'screens/common/splash/splash.dart';
 import 'screens/common/vipps/vipps_login_link_handler.dart';
 import 'screens/common/vipps/vipps_return_screens.dart';
 import 'services/push_notification_service.dart';
+import 'services/oppstart.dart';
+import 'theme/bundled_fonts.dart';
 import 'networking/feed/feed_api_constant.dart';
 import 'utils/utils.dart';
 import 'screens/bergen/bergen_routes_agil1.dart';
@@ -82,21 +83,37 @@ Future<void> firebaseMessagingBackgroundHandler(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Perf plan Step 7 (C6): the text fonts are bundled; nothing is fetched at run time.
+  BundledFonts.install();
   // Parity plan §3: the motion tier (device class, low power, heat).
   unawaited(BergenPerf.start());
 
-  // Initialize Stripe
+  // Perf plan Step 7 (C8): only what the first frame needs is waited for here. Stripe's settings, the push
+  // set-up, the time zone table and the Maps renderer run after the first frame or at their first use
+  // (`services/oppstart.dart`); the small platform reads below run side by side instead of one after another.
+
+  // Stripe: the keys are set in memory now; the settings go to the native SDK at the first payment.
   Stripe.publishableKey = stripePublishableKey;
   Stripe.merchantIdentifier = 'merchant.com.reen.customer';
   Stripe.urlScheme = 'flutterstripe';
-  await Stripe.instance.applySettings();
 
-  // Initialize timezone
+  // Maps: a plain switch (no platform call); the renderer is asked for before the first map (`Oppstart.kart`).
   try {
-    localTimeZone = (await FlutterTimezone.getLocalTimezone()).toString();
+    final GoogleMapsFlutterPlatform mapsImplementation =
+        GoogleMapsFlutterPlatform.instance;
+    if (mapsImplementation is GoogleMapsFlutterAndroid) {
+      mapsImplementation.useAndroidViewSurface = false;
+    }
   } catch (e) {
-    localTimeZone = 'UTC'; // Fallback timezone
+    debugPrint('Google Maps initialization error: $e');
   }
+
+  // Side by side with the preferences: the device's time zone name, the network state, the app version and the
+  // portrait lock.
+  final Future<String> timeZone = _localTimeZone();
+  final Future<List<ConnectivityResult>> connectivity = _connectivity();
+  final Future<void> version = _readAppVersion();
+  final Future<void> orientation = _lockPortrait();
 
   // Initialize shared preferences
   await initSharedPreferences();
@@ -104,52 +121,32 @@ Future<void> main() async {
   await FeedBaseUrl.restoreOverride();
   print('Shared preferences initialized');
 
+  localTimeZone = await timeZone;
+
   // Check connectivity and initialize Firebase
-  List<ConnectivityResult> connectivityResult = await (Connectivity()
-      .checkConnectivity());
-  if (!connectivityResult.contains(ConnectivityResult.none)) {
+  final List<ConnectivityResult> connectivityResult = await connectivity;
+  final bool online = !connectivityResult.contains(ConnectivityResult.none);
+  if (online) {
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
     } catch (_) {}
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    await pushNotificationService.initialise();
-    await FirebaseMessaging.instance
-        .setForegroundNotificationPresentationOptions(
-          alert: true,
-          badge: true,
-          sound: true,
-        );
-    // Register once at startup (not from Widget.didChangeDependencies — that
-    // would attach duplicate onMessage listeners every rebuild).
-    await pushNotificationService.handleNotification();
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      // Register once at startup (not from Widget.didChangeDependencies — that
+      // would attach duplicate onMessage listeners every rebuild). Waits for the tap that launched the app, so a
+      // cold start from a notification still routes as before; the rest of the push set-up follows the first frame.
+      await pushNotificationService.handleNotification();
+    } catch (e) {
+      debugPrint('Push listeners: $e');
+    }
   }
-
-  // Initialize timezones
-  tz.initializeTimeZones();
 
   // Initialize the Redux store
   await initStore();
 
-  // Initialize Google Maps
-  try {
-    final GoogleMapsFlutterPlatform mapsImplementation =
-        GoogleMapsFlutterPlatform.instance;
-    if (mapsImplementation is GoogleMapsFlutterAndroid) {
-      mapsImplementation.useAndroidViewSurface = false;
-      await mapsImplementation.initializeWithRenderer(
-        AndroidMapRenderer.latest,
-      );
-    }
-  } catch (e) {
-    debugPrint('Google Maps initialization error: $e');
-  }
-
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  await orientation;
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -162,23 +159,59 @@ Future<void> main() async {
 
   // Customer Step 16: the client beacons (technical events, no PII, signed
   // after login) and the per-version flags / banner / min_version.
-  await _startBeacons();
+  await version;
+  _startBeacons();
   // Lys plan (L10): the saved light/dark mode before the first frame, so there is no flash.
   await BergenModus.i.last();
 
+  // After the first frame: the push set-up (topic, channels, token, permission prompt) in its old order, and a
+  // few seconds later Stripe and Maps are warmed. As before, push is only set up when the app started online.
+  Oppstart.etterForsteBilde(push: () async {
+    if (online) await pushNotificationService.klargjor();
+  });
+
   runApp(MyApp(store));
+}
+
+Future<String> _localTimeZone() async {
+  try {
+    return (await FlutterTimezone.getLocalTimezone()).toString();
+  } catch (e) {
+    return 'UTC'; // Fallback timezone
+  }
+}
+
+Future<List<ConnectivityResult>> _connectivity() async {
+  try {
+    return await Connectivity().checkConnectivity();
+  } catch (_) {
+    // The check itself failed (it used to stop the start): go on as online, Firebase's own start is guarded.
+    return const [];
+  }
+}
+
+Future<void> _lockPortrait() async {
+  try {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  } catch (_) {}
 }
 
 /// The app version the beacons and `agents/flags` carry.
 String cusAppVersion = '0.0.0';
 
-Future<void> _startBeacons() async {
+Future<void> _readAppVersion() async {
   try {
     final info = await PackageInfo.fromPlatform();
     cusAppVersion = '${info.version}+${info.buildNumber}';
   } catch (_) {
     // The plugin is missing in a test host: the version stays 0.0.0.
   }
+}
+
+void _startBeacons() {
   final device = prefGetString(prefDeviceToken);
   final b = CusBeacons(
     transport: DioCusBeaconTransport(),

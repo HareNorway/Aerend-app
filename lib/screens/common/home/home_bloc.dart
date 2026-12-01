@@ -20,6 +20,7 @@ import 'home_dl.dart';
 import 'home_repo.dart';
 import '../swipeAerend/swipe_aerend_repo.dart';
 import '../swipeAerend/swipe_aerend_dl.dart';
+import '../../bergen/hjem/hjem_lager.dart' show HjemForhent;
 
 class HomeBloc extends Bloc {
   late BuildContext context;
@@ -159,8 +160,9 @@ class HomeBloc extends Bloc {
     if (connectivityResult != ConnectivityResult.none) {
       _subject.sink.add(ApiResponse.loading());
       try {
+        // Perf plan Step 2: the answer the splash already asked for, once; else this call's own request.
         var response = AddressListPojo.fromJson(
-            await ManageAddressRepo().callAddressListApi());
+            await HjemForhent.ta<dynamic>(HjemForhent.kAdresser, () async => ManageAddressRepo().callAddressListApi()));
 
         if (!state.mounted) return;
         String message =
@@ -215,9 +217,10 @@ class HomeBloc extends Bloc {
     if (connectivityResult != ConnectivityResult.none) {
       subjectHareSwipe.sink.add(ApiResponse.loading());
       try {
+        final ll = prefGetLatLng();
         final response = HareSwipeListPojo.fromJson(
-            await _swipeAerendRepo.callHareSwipeApi(
-                prefGetLatLng().latitude, prefGetLatLng().longitude));
+            await HjemForhent.ta<dynamic>(HjemForhent.kSwipe(ll.latitude, ll.longitude), () async => _swipeAerendRepo.callHareSwipeApi(
+                ll.latitude, ll.longitude)));
 
         if (!state.mounted) return;
         String message =
@@ -241,9 +244,10 @@ class HomeBloc extends Bloc {
     if (connectivityResult != ConnectivityResult.none) {
       subjectHareExplore.sink.add(ApiResponse.loading());
       try {
+        final ll = prefGetLatLng();
         final response = HareExplorePojo.fromJson(
-            await _swipeAerendRepo.callHareExploreApi(
-                prefGetLatLng().latitude, prefGetLatLng().longitude));
+            await HjemForhent.ta<dynamic>(HjemForhent.kExplore(ll.latitude, ll.longitude), () async => _swipeAerendRepo.callHareExploreApi(
+                ll.latitude, ll.longitude)));
 
         if (!state.mounted) return;
         String message =
@@ -276,11 +280,11 @@ class HomeBloc extends Bloc {
         }
         final currentLatLng = prefGetLatLng();
         var response = HomeCatePojo.fromJson(
-            await _homeRepo.homeApi(
+            await HjemForhent.ta<dynamic>(HjemForhent.kHome(currentLatLng.latitude, currentLatLng.longitude), () async => _homeRepo.homeApi(
               appVersion: versionName,
               lat: currentLatLng.latitude,
               lng: currentLatLng.longitude,
-            ));
+            )));
 
         if (!state.mounted) return;
         String message =
@@ -309,7 +313,7 @@ class HomeBloc extends Bloc {
       subjectTrackOrder.sink.add(ApiResponse.loading());
       try {
         var response =
-            HomeTrackOrderPojo.fromJson(await _homeRepo.homeTrackOrderApi());
+            HomeTrackOrderPojo.fromJson(await HjemForhent.ta<dynamic>(HjemForhent.kTrack, () async => _homeRepo.homeTrackOrderApi()));
 
         if (!state.mounted) return;
         // «No order under way» (code 59) is an answer, not a failure: the

@@ -47,6 +47,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../kit/kurv_fly.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// The restaurant page (`erButikk` ≈L3035–3520 in `Ærend Kunde Bergen.dc.html`).
 ///
@@ -737,7 +738,7 @@ Path _plusPath(double k, [double a = 5, double b = 19]) => Path()
 
 Widget _logo(String? url) => url == null
     ? const ColoredBox(color: Color(0xFFFBF7EE))
-    : Image.network(cacheWidth: BergenPerf.decodeWidth, 
+    : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
         url,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFFBF7EE)),
@@ -1213,7 +1214,7 @@ class _KenBurns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => KatLoop(
     durationMs: 32000,
-    child: Image.network(cacheWidth: BergenPerf.decodeWidth, 
+    child: BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
       url,
       fit: BoxFit.cover,
       alignment: const Alignment(0, -.2),
@@ -2959,7 +2960,7 @@ class _TilbudKort extends StatelessWidget {
                           children: [
                             const ColoredBox(color: Color(0xFFFBF7EE)),
                             if ((item.imageUrl ?? '').isNotEmpty)
-                              Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                              BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
                                 item.imageUrl!,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -3560,7 +3561,7 @@ class _MenuBilde extends StatelessWidget {
                                   ),
                                 ),
                               )
-                            : Image.network(cacheWidth: BergenPerf.decodeWidth, url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                            : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                       ),
                     ),
                   ),
@@ -3974,7 +3975,7 @@ class ButikkMiniKurv extends StatelessWidget {
             ),
             child: l.imageUrl == null
                 ? null
-                : Image.network(cacheWidth: BergenPerf.decodeWidth, l.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, l.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ),
           SizedBox(width: 10 * s),
           Expanded(
@@ -4143,7 +4144,6 @@ class ButikkKurvBar extends StatelessWidget {
       pressScale: .985,
       child: Container(
         height: 60 * s,
-        padding: EdgeInsets.fromLTRB(8 * s, 0, 7 * s, 0),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           gradient: oransje
@@ -4181,7 +4181,12 @@ class ButikkKurvBar extends StatelessWidget {
             Positioned.fill(
               child: Stack(children: [bergenInsetTop(radius: 999, alpha: oransje ? .4 : .32)]),
             ),
-            Row(
+            // The bar's padding sits on its content, not on the bar: the top highlight above then follows the bar's
+            // own edge. (With the padding on the bar it was drawn 8 / 7 dp in from each end — a second outline
+            // inside the pill.)
+            Padding(
+              padding: EdgeInsets.fromLTRB(8 * s, 0, 7 * s, 0),
+              child: Row(
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -4303,6 +4308,7 @@ class ButikkKurvBar extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ],
         ),
@@ -4484,7 +4490,7 @@ class _Ball extends StatelessWidget {
     ),
     child: line.imageUrl == null
         ? null
-        : Image.network(cacheWidth: BergenPerf.decodeWidth, line.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        : BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, line.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
   );
 }
 

@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../kit/bergen_perf.dart';
 import '../../sporing_bits.dart';
 import '../../sporing_gl.dart';
 import '../../sporing_live.dart' show kSpGull;
 import '../sp_live_tokens.dart';
+import '../sp_takt.dart';
 import '../tracking_motion.dart' show Kjoretoy;
 import 'klode_geo.dart';
 
@@ -14,7 +16,11 @@ import 'klode_geo.dart';
 /// (`shaders/sp_klode.frag`, ported from `gmKlodeInit`) with Ægil standing on top (110 dp, 42° up the rim, over 74° N
 /// 16° E), the globe rolling under him 3°/s at cruise (up to 1.4×) and his wheels turning 400°/s only while he moves;
 /// foot down when standing; 50 % when old; the home pin on the rim at 27° + 63° × left/3000 m (rate 3); the bell on a
-/// tap on him. Northern lights in Kveld, the rain cloud over Bergen in Regn. 30 fps; stopped when hidden.
+/// tap on him. Northern lights in Kveld, the rain cloud over Bergen in Regn.
+///
+/// Heat review 2026-12-01 (fix H): 20 fps (it was 30), the shader at half the pixel budget (150 000), and nothing at
+/// all while Ægil stands — no ticks, no rebuilds, the shader's clock paused (the clouds wait with him) — until he
+/// moves, the pin has somewhere to go, the bell rings or a finger comes down.
 class SpKlode extends StatefulWidget {
   const SpKlode({
     super.key,
@@ -58,62 +64,144 @@ class SpKlode extends StatefulWidget {
 
 @visibleForTesting
 class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
+  /// 20 frames a second (heat review 2026-12-01; the shader takes the same step).
+  static const double steg = 1 / 20;
+
+  /// The shader's pixel budget in the `full` tier.
+  static const double budsjett = 150000;
+
   late final Ticker _ticker;
+  late final SpTakt _takt;
   double _psi = -12, _hjul = 0, _sist = 0;
+  Duration _sistE = Duration.zero;
   double? _th;
   double _bjelleT = -9;
   Offset? _ned;
   double _nedT = 0;
 
+  // The ticker rests (muted) while nothing moves; a bell or a finger that came meanwhile takes its time from the
+  // first tick after.
+  bool _hviler = false, _bjelleVenter = false, _nedVenter = false;
+
   double get psi => _psi;
+
+  /// Ticks and frames (rebuilds) since it appeared, and whether it rests (tests).
+  @visibleForTesting
+  int tikk = 0, rammer = 0;
+  @visibleForTesting
+  bool get hviler => _hviler;
+
+  bool get _iFart => !widget.gammel && widget.fart > .12;
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    _takt = SpTakt(_ticker, modus: () => TickerMode.getNotifier(context));
+  }
+
+  @override
+  void didUpdateWidget(covariant SpKlode old) {
+    super.didUpdateWidget(old);
+    // A new speed, distance or side: a frame (it rests again if nothing moves).
+    if (old.fart != widget.fart || old.igjenM != widget.igjenM || old.gammel != widget.gammel || old.venstre != widget.venstre || old.reduserBevegelse != widget.reduserBevegelse) _vekk();
   }
 
   @override
   void dispose() {
+    _takt.stopp();
+    PerfTakt.slipp(_ticker);
     _ticker.dispose();
     super.dispose();
   }
 
+  void _vekk() {
+    if (!_hviler) return;
+    _hviler = false;
+    if (_ticker.isActive) _ticker.muted = !TickerMode.getNotifier(context).value;
+  }
+
   void _tick(Duration e) {
+    tikk++;
+    _hviler = false;
     final t = e.inMicroseconds / 1e6;
+    const stegD = Duration(microseconds: 50000), slakk = Duration(milliseconds: 2);
+    // The pace first: nothing on a vsync between two frames, and the ticker muted until the next one (the tracking
+    // screen's shared pace, [SpPulje]).
+    if (e - _sistE < stegD - slakk) {
+      _takt.etter(e, _sistE, stegD);
+      return;
+    }
     final dt = (t - _sist).clamp(0.0, .1);
-    if (t - _sist < 1 / 30 - .002) return;
     _sist = t;
+    _sistE = e;
+    if (_bjelleVenter) {
+      _bjelleVenter = false;
+      _bjelleT = t;
+    }
+    if (_nedVenter) {
+      _nedVenter = false;
+      _nedT = t;
+    }
     final fart = widget.gammel ? 0.0 : widget.fart.clamp(0.0, 1.4);
-    if (!widget.reduserBevegelse && fart > .12) {
+    final ruller = !widget.reduserBevegelse && fart > .12;
+    if (ruller) {
       _psi += 3 * fart * dt;
       _hjul -= 400 * fart * dt;
     }
     final maal = KlodeGeo.pinVinkel(widget.igjenM);
-    _th = _th == null ? maal : _th! + (maal - _th!) * math.min(1.0, dt * 3);
+    var th = _th == null ? maal : _th! + (maal - _th!) * math.min(1.0, dt * 3);
+    // The pin has arrived (a twentieth of a degree is a tenth of a dp on the rim).
+    final framme = (maal - th).abs() < .05;
+    if (framme) th = maal;
+    _th = th;
+    rammer++;
     setState(() {});
+    // Something moves: he rides (the globe rolls, he bobs), the pin is on its way, the bell rocks him, a finger is
+    // down (its 600 ms are counted on this clock). Else: rest.
+    if (ruller || !framme || t - _bjelleT < .8 || _ned != null) {
+      _takt.etter(e, _sistE, stegD);
+    } else {
+      _hviler = true;
+      _ticker.muted = true;
+    }
   }
 
   /// The bell (MSA §11.3): the sound is the screen's; here Ægil rocks and the mark rings out.
-  void ring() => setState(() => _bjelleT = _sist);
+  void ring() {
+    setState(() {
+      _bjelleT = _sist;
+      _bjelleVenter = _hviler;
+    });
+    _vekk();
+  }
 
   @override
   Widget build(BuildContext context) {
     final w = widget.bredde, h = widget.hoyde;
     final g = KlodeGeo.for_(bredde: w, hoyde: h, psi: _psi, snu: widget.venstre ? 1 : -1, th: _th ?? 90);
     final (px, py, prot) = g.pinSkjerm();
-    final iFart = !widget.gammel && widget.fart > .12;
-    final rock = _sist - _bjelleT;
+    final iFart = _iFart;
+    final rock = _bjelleVenter ? 0.0 : _sist - _bjelleT;
     final vink = rock >= 0 && rock < .7 && !widget.reduserBevegelse ? _vink(rock / .7) : 0.0;
     return Listener(
       onPointerDown: (e) {
         _ned = e.localPosition;
         _nedT = _sist;
+        _nedVenter = _hviler;
+        _vekk();
+      },
+      onPointerCancel: (_) {
+        _ned = null;
+        _nedVenter = false;
       },
       onPointerUp: (e) {
         final ned = _ned;
         _ned = null;
-        if (ned == null || (e.localPosition - ned).distance >= 10 || _sist - _nedT > .6) return;
+        // Up before the first tick after a rest: shorter than a frame.
+        final lenge = !_nedVenter && _sist - _nedT > .6;
+        _nedVenter = false;
+        if (ned == null || (e.localPosition - ned).distance >= 10 || lenge) return;
         final aegil = Rect.fromLTWH(g.ax - 55, g.ay - 97, 110, 110);
         widget.onTrykk?.call(aegil.contains(e.localPosition));
       },
@@ -130,8 +218,11 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
                 w: w,
                 h: h,
                 tex: SpKlode._tex,
-                fullMs: 1000 / 30,
-                liteMs: 1000 / 30,
+                fullMs: 1000 * steg,
+                liteMs: 1000 * steg,
+                budsjett: budsjett,
+                // While he stands the clouds wait with him: no shader frames (one is drawn when the picture changes).
+                pause: !iFart,
                 uniforms: (f, _, _, _) {
                   f(g.cx);
                   f(g.cy);

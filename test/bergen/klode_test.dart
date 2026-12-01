@@ -1,8 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aerend_customer/screens/bergen/sporing/live/globe/klode_geo.dart';
+import 'package:aerend_customer/screens/bergen/sporing/live/globe/sp_klode.dart';
+import 'package:aerend_customer/screens/bergen/sporing/live/tracking_motion.dart' show Kjoretoy;
+import 'package:aerend_customer/screens/bergen/sporing/sporing_gl.dart';
 
 /// Live Tracking Step 22 (MSA §11): the globe's geometry (the design's `gmKlodeGeo`) and when it opens and closes
 /// (`gmVedMin`, `gmKlodeLukk`, the opening's hold).
@@ -71,5 +75,119 @@ void main() {
     expect(k.tikk(1.0, stegSkifteT: .5), isNull);
     expect(k.tikk(1.5, stegSkifteT: 1.2), isNull, reason: '450 ms after the stage change');
     expect(k.tikk(1.7, stegSkifteT: 1.2), 'apning');
+  });
+
+  // ── Heat review 2026-12-01, fix H: the globe's pace ────────────────────────────────────────────────────────────
+
+  group('the globe widget', () {
+    final key = GlobalKey<SpKlodeState>();
+    Future<void> vis(WidgetTester tester, {required double fart, double igjenM = 3000, bool gammel = false}) => tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SpKlode(key: key, bredde: 362, hoyde: 420, kjoretoy: Kjoretoy.sykkel, fart: fart, igjenM: igjenM, gammel: gammel),
+        ),
+      ),
+    ));
+
+    /// [sekunder] at 60 Hz; the frames drawn (a pump with nothing asked for draws none).
+    var rammer = 0;
+    var teller = false;
+    Future<int> kjor(WidgetTester tester, double sekunder) async {
+      if (!teller) {
+        teller = true;
+        tester.binding.addPersistentFrameCallback((_) => rammer++);
+      }
+      final r0 = rammer;
+      for (var i = 0; i < (sekunder * 60).round(); i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+      }
+      return rammer - r0;
+    }
+
+    testWidgets('riding: 20 frames a second (was 30 on every vsync), the shader at 20 fps and half the pixel budget', (tester) async {
+      await vis(tester, fart: 1);
+      await kjor(tester, 1);
+      final st = key.currentState!;
+      final t0 = st.tikk, r0 = st.rammer, psi0 = st.psi;
+      final n = await kjor(tester, 5);
+      expect(st.rammer - r0, inInclusiveRange(97, 102), reason: '20 a second (was 150 in 5 s)');
+      expect(st.tikk - t0, inInclusiveRange(97, 104), reason: 'no callback on the vsyncs between (was 300)');
+      debugPrint('PERF_KLODE_TEST riding 5 s at 60 Hz: frames $n · ticks ${st.tikk - t0} · rebuilds ${st.rammer - r0}');
+      // (No bound on the frames here: the test's software renderer takes longer than a step to draw the shader, so
+      // its host never gets to sleep between two steps. On a phone it does.)
+      expect(st.psi - psi0, closeTo(3 * 5, .2), reason: 'the globe rolls 3° a second at cruise, as before');
+      expect(st.hviler, isFalse);
+      final gl = tester.widget<SpGl>(find.byKey(const Key('sp-klode-gl')));
+      expect((gl.fullMs, gl.liteMs, gl.budsjett, gl.pause), (50.0, 50.0, 150000.0, false));
+    });
+
+    testWidgets('standing: no ticks, no rebuilds, the shader paused — until he moves, the pin moves or the bell rings', (tester) async {
+      await vis(tester, fart: 0);
+      await kjor(tester, 1);
+      final st = key.currentState!;
+      expect(st.hviler, isTrue);
+      expect(tester.widget<SpGl>(find.byKey(const Key('sp-klode-gl'))).pause, isTrue, reason: 'the clouds wait with him');
+      final t0 = st.tikk, r0 = st.rammer, psi0 = st.psi;
+      expect(await kjor(tester, 5), 0, reason: 'was 300 frames');
+      expect((st.tikk - t0, st.rammer - r0, st.psi), (0, 0, psi0));
+
+      // The pin has somewhere to go (the distance changed): it eases there (rate 3), then rest again.
+      await vis(tester, fart: 0, igjenM: 1500);
+      expect(st.hviler, isFalse);
+      await kjor(tester, 4);
+      expect(st.hviler, isTrue, reason: 'arrived: 58.5°');
+      expect(st.rammer - r0, inInclusiveRange(20, 80));
+
+      // The bell: he rocks for 0.8 s, then rest.
+      final r1 = st.rammer;
+      st.ring();
+      await kjor(tester, 2);
+      expect(st.rammer - r1, inInclusiveRange(15, 20), reason: '0.8 s at 20 a second');
+      expect(st.hviler, isTrue);
+
+      // An old position: he stands (50 %), whatever the speed says.
+      await vis(tester, fart: 1, igjenM: 1500, gammel: true);
+      await kjor(tester, 1);
+      expect(st.hviler, isTrue);
+
+      // He rides: the globe rolls again.
+      await vis(tester, fart: 1, igjenM: 1500);
+      final psi1 = st.psi;
+      await kjor(tester, 1);
+      expect(st.hviler, isFalse);
+      expect(st.psi, greaterThan(psi1 + 2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tap on him while he stands still reaches the map; a long press does not', (tester) async {
+      final trykk = <bool>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SpKlode(key: key, bredde: 362, hoyde: 420, kjoretoy: Kjoretoy.sykkel, fart: 0, onTrykk: trykk.add),
+          ),
+        ),
+      ));
+      await kjor(tester, 30);
+      final st = key.currentState!;
+      expect(st.hviler, isTrue);
+      final g = KlodeGeo.for_(bredde: 362, hoyde: 420);
+      final o = tester.getTopLeft(find.byType(SpKlode));
+      await tester.tapAt(o + Offset(g.ax, g.ay - 40));
+      await kjor(tester, .5);
+      expect(st.hviler, isTrue);
+      await tester.tapAt(o + Offset(g.ax + 10, g.ay - 50));
+      await kjor(tester, .5);
+      expect(trykk, [true, true], reason: 'each tap after a rest counts (its time starts at the first tick after it)');
+      // A press of more than 600 ms is not a tap.
+      await kjor(tester, 10);
+      final lang = await tester.startGesture(o + Offset(g.ax, g.ay - 40));
+      await kjor(tester, .8);
+      expect(st.hviler, isFalse, reason: 'a finger is down: its 600 ms are counted');
+      await lang.up();
+      await kjor(tester, .5);
+      expect(trykk, [true, true]);
+      expect(st.hviler, isTrue);
+    });
   });
 }

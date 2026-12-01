@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
@@ -19,11 +20,13 @@ import 'package:aerend_customer/commonView/customCountryCodePicker/custom_countr
 import 'package:aerend_customer/commonView/logout_curtain.dart';
 import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart' show hjemLiveOrdre, liveApner;
 import 'package:aerend_customer/screens/bergen/hjem/hjem_varsler.dart' show HjemVarsler;
+import 'package:aerend_customer/screens/bergen/hjem/hjem_lager.dart' show HjemForhent, HjemLager;
 import 'package:aerend_customer/screens/bergen/hurtig/hurtig_data.dart' show HurtigKilde;
 import 'package:aerend_customer/screens/bergen/ai/ai_store.dart' show AiStore;
 import 'package:intl/intl.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:aerend_customer/services/oppstart.dart';
 import 'package:timezone/timezone.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -757,6 +760,10 @@ logout(BuildContext context) async {
     liveApner.value = false;
     // 03 test pass (CUS-B10 b): the bell's count and Hurtigbestilling's line are this user's too.
     HjemVarsler.uleste.value = 0;
+    // Perf plan Step 2: the saved Hjem sections and anything prefetched for Hjem are this user's too (the prefs
+    // clear above already dropped the saved copies; this says so by name).
+    HjemLager.tom();
+    HjemForhent.tom();
     HurtigKilde.nullstill();
     AiStore.instance.reset();
     // Zero-duration opaque swap onto the same navy surface the curtain paints —
@@ -1123,6 +1130,8 @@ String getDateTime(
   String format = "yyyy-MM-dd HH:mm:ss",
   bool useLocalTime = false,
 }) {
+  // Perf plan Step 7 (C8): the time zone table is read here, at its first use, not before the first frame.
+  Oppstart.tidssoner();
   String serverTimeZone = prefGetString(prefServerTimeZone);
   bool isUtc = (serverTimeZone.toUpperCase() == "UTC");
   var parse = DateFormat(format).parse(ourDate, isUtc);
@@ -1155,6 +1164,7 @@ DateTime getTimeAndDateObj(String ourDate) {
     prefServerTimeZone,
     "UTC",
   );
+  Oppstart.tidssoner();
   bool isUtc = (serverTimeZone.toUpperCase() == "UTC");
   var parse = DateFormat("yyyy-MM-dd HH:mm:ss").parse(ourDate, isUtc);
 
@@ -1656,8 +1666,10 @@ String timeAgo(DateTime d) {
   return languages.justNow;
 }
 
+/// Debug builds only (perf review C10): callers pass tokens, ids and whole API answers, and a release build
+/// must not write those to the device log.
 logd(String tag, String message) {
-  debugPrint("$tag $message");
+  if (kDebugMode) debugPrint("$tag $message");
 }
 
 initConfig() async {

@@ -15,6 +15,7 @@ import '../ai/ai_bits.dart';
 import 'leveringskode_card.dart';
 import 'sp_lopet_flis.dart';
 import 'sporing_bits.dart';
+import 'sp_loop.dart';
 import 'sporing_copy.dart';
 import '../../../networking/ops/cus_api.dart' show CusIssue;
 import '../hjelp/noe_galt_sheet.dart' show IssueSakRad, NoeGaltRad;
@@ -203,7 +204,14 @@ class SpPanel extends StatelessWidget {
     this.rull,
     this.onApne,
     this.stegNavn,
+    this.kartUnder = false,
   });
+
+  /// Heat review 2026-12-01 (fix D): the live map lies under the panel. Its backdrop blur is then switched off — a
+  /// full-width Gaussian pass over a map texture that changes many times a second, behind a background that is
+  /// already 92–96 % opaque. The filter stays in the tree (disabled), so nothing is re-parented when the map comes
+  /// or goes.
+  final bool kartUnder;
 
   /// Live Tracking Step 6 (v1.1 §4.5): the four step names when the snapshot says otherwise — the third reads «Ved
   /// døra» at the door. Null: [SporingCopy.stages].
@@ -274,7 +282,7 @@ class SpPanel extends StatelessWidget {
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: BackdropFilter(
-        enabled: BergenPerf.blurOn(context),
+        enabled: BergenPerf.blurOn(context) && !kartUnder,
         filter: BergenPerf.blur(context, 15, 15),
         child: CssBox(
           radius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -569,7 +577,7 @@ class _Veileder extends StatelessWidget {
       shadows: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .25)), CssShadow(0, 10, 18, -12, rgba(4, 18, 26, .8))],
       child: Row(
         children: [
-          LfLoop(
+          SpLoop(
             builder: (context, t, child) {
               // guideGlod 2.6s
               final p = (t / 2600) % 1.0;
@@ -2201,7 +2209,7 @@ class _PulsPrikk extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 8,
     height: 8,
-    child: LfLoop(
+    child: SpLoop(
       builder: (context, t, _) {
         final e = cssEaseOut.transform((t % 1800) / 1800);
         return Stack(

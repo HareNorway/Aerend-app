@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import '../../common/home/bergen/bergen_kit.dart' show BergenWeather, BergenWeatherLook;
 import '../hjem/hjem_harness.dart';
 import '../hjem/hjem_hero.dart' show HjemVaer;
+import '../kit/bergen_bilde.dart';
 import '../kit/bergen_perf.dart';
 import '../kit/maler_vert.dart';
 
@@ -70,9 +71,9 @@ class SpGlTex {
   /// sprites into a 512² canvas; ours are square too).
   SpGlTex.asset(String path, int w, int h) : provider = ResizeImage(AssetImage(path), width: w, height: h, policy: ResizeImagePolicy.exact);
 
-  /// A network image (the store's logo) decoded at [size]².
+  /// A network image (the store's logo) decoded at [size]², read through the disk cache ([BergenBilde.kilde]).
   SpGlTex.net(String? url, int size)
-    : provider = url == null || url.isEmpty ? null : ResizeImage(NetworkImage(url), width: size, height: size, policy: ResizeImagePolicy.exact);
+    : provider = url == null || url.isEmpty ? null : ResizeImage(BergenBilde.kilde(url), width: size, height: size, policy: ResizeImagePolicy.exact);
 
   final ImageProvider? provider;
 }
@@ -277,7 +278,17 @@ class SpGl extends StatefulWidget {
     this.del,
     this.deling,
     this.egenRamme = false,
+    this.budsjett = 300000,
+    this.pause = false,
   });
+
+  /// The most pixels a frame is rendered at in the `full` tier (55 % of it in `lite`): the prototype's 300 000
+  /// unless the scene says less (the globe, heat review 2026-12-01).
+  final double budsjett;
+
+  /// The scene's clock stands still and no frames are rendered — the last one is held, and a new one is drawn only
+  /// when the uniforms change (the globe while Ægil stands: its clouds wait with him).
+  final bool pause;
 
   final String asset;
   final double w, h;
@@ -408,7 +419,7 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
     _dpr = math.min(2, MediaQuery.devicePixelRatioOf(context));
     _calm = BergenPerf.calmOf(context);
     _step = BergenPerf.shaderStep(context, fullMs: widget.fullMs, liteMs: widget.liteMs) ?? (_calm ? const Duration(microseconds: 33333) : null);
-    _budget = BergenPerf.shaderBudget(context, 300000);
+    _budget = BergenPerf.shaderBudget(context, widget.budsjett);
     if (_streams.isEmpty) _load();
     _sync();
   }
@@ -424,13 +435,34 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
       _img = List<ui.Image?>.filled(widget.tex.length, null);
       _load();
     }
+    if (old.budsjett != widget.budsjett) _budget = BergenPerf.shaderBudget(context, widget.budsjett);
+    if (old.pause != widget.pause) {
+      _sync();
+      return;
+    }
+    // A paused scene is drawn again only when what it draws from has changed.
+    if (widget.pause && listEquals(_pauseU, _uniformer())) return;
     // A held frame follows new data (weather, the store's logo).
     if (!_ticker.isActive && !_hvile.hviler && !(widget.stillTier && _step == null)) SchedulerBinding.instance.addPostFrameCallback((_) => _render());
   }
 
+  // [SpGl.pause]: the uniforms of the last frame rendered.
+  List<double>? _pauseU;
+
+  List<double> _uniformer() {
+    final u = <double>[_budget, widget.w, widget.h];
+    widget.uniforms(u.add, _t, _age ?? 0, (k) => k < _img.length && _img[k] != null);
+    return u;
+  }
+
   void _sync() {
     if (_shader == null) return;
-    final run = _step != null;
+    final run = _step != null && !widget.pause;
+    if (run && !_ticker.isActive) {
+      // A ticker that starts again counts from zero.
+      _prev = Duration.zero;
+      _sist = Duration.zero;
+    }
     if (!run) _hvile.vaakn(start: false);
     if (run && !_ticker.isActive && !_hvile.hviler) _ticker.start();
     if (!run && _ticker.isActive) {
@@ -607,6 +639,7 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
       Canvas(rec).drawRect(Rect.fromLTWH(0, 0, pw.toDouble(), ph.toDouble()), Paint()..shader = s);
       img = rec.endRecording().toImageSync(pw, ph);
     }
+    if (widget.pause) _pauseU = _uniformer();
     // One count per frame produced — the unsplit shader, Bryggen's split or
     // the berg split, during a bake or after.
     BergenPerf.telRender(vei);

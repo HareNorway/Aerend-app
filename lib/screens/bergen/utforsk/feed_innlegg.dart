@@ -15,6 +15,7 @@ import '../kit/bergen_perf.dart';
 import 'feed_post_card.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── The post's own page (not in the prototype: needs design sign-off) ───────
 //
@@ -349,7 +350,7 @@ class FeedKommentarRad extends StatelessWidget {
                 alignment: Alignment.center,
                 child: bilde != null && bilde.isNotEmpty
                     ? CachedNetworkImage(
-                        imageUrl: bilde,
+                        imageUrl: BergenBilde.url(bilde, BergenPerf.decodeWidth),
                         memCacheWidth: BergenPerf.decodeWidth,
                         fit: BoxFit.cover,
                         width: 32,

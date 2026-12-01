@@ -18,6 +18,7 @@ import 'support.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── Lys plan Step 14 ─────────────────────────────────────────────────────────
 // «Sak på ordren» (`.mkdn` card, `.mkb`, `.mk33`, `.mk86`, «Ikke løst» `.mkdo`) and the «Noe galt» row
@@ -832,7 +833,7 @@ class _Bevis extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: url != null && url.isNotEmpty
-                      ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.dis)))
+                      ? BergenBilde.nett(url, cacheWidth: BergenBilde.bredde(context, 64), fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.dis)))
                       : Container(color: context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.dis), child: Center(child: AeIkon('M4 8h3l2-3h6l2 3h3v11H4z M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', size: 18, stroke: 2, color: context.aeM(Colors.white, LysPalett.fjord)))),
                 ),
                 if (tid.isNotEmpty)
