@@ -26,6 +26,7 @@ import 'package:aerend_customer/screens/bergen/ai/ai_store.dart' show AiStore;
 import 'package:intl/intl.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:aerend_customer/services/oppstart.dart';
 import 'package:timezone/timezone.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -1129,6 +1130,8 @@ String getDateTime(
   String format = "yyyy-MM-dd HH:mm:ss",
   bool useLocalTime = false,
 }) {
+  // Perf plan Step 7 (C8): the time zone table is read here, at its first use, not before the first frame.
+  Oppstart.tidssoner();
   String serverTimeZone = prefGetString(prefServerTimeZone);
   bool isUtc = (serverTimeZone.toUpperCase() == "UTC");
   var parse = DateFormat(format).parse(ourDate, isUtc);
@@ -1161,6 +1164,7 @@ DateTime getTimeAndDateObj(String ourDate) {
     prefServerTimeZone,
     "UTC",
   );
+  Oppstart.tidssoner();
   bool isUtc = (serverTimeZone.toUpperCase() == "UTC");
   var parse = DateFormat("yyyy-MM-dd HH:mm:ss").parse(ourDate, isUtc);
 

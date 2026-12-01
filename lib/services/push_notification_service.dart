@@ -48,6 +48,25 @@ class PushNotificationService {
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
+  Future<void>? _klar;
+
+  /// Perf plan Step 7 (C8): the push set-up — the topic, the channels, the local-notification plugin, the token and
+  /// the permission prompt — no longer holds the first frame back. It runs once, right after the first frame, in
+  /// its old order ([initialise], then the foreground presentation options); a second call awaits the same run,
+  /// and an error is caught. A push that arrives while it is still running waits for it ([handleNotification]).
+  Future<void> klargjor() => _klar ??= () async {
+    try {
+      await initialise();
+    } catch (e) {
+      debugPrint("$tag initialise failed: $e");
+    }
+    try {
+      await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
+    } catch (e) {
+      debugPrint("$tag presentation options failed: $e");
+    }
+  }();
+
   @pragma('vm:entry-point')
   Future initialise() async {
     try {
@@ -260,21 +279,15 @@ class PushNotificationService {
       // Points plan Step 7 (game spec §7): the courier at the door ends a Fjordløpet run; a call, a message or a
       // CRITICAL notification pauses it. The notification itself is shown as always — the game never hides it.
       LopetSignaler.fraPush(message.data);
+      // Perf plan Step 7 (C8): the channels and the local-notification plugin are set up after the first frame;
+      // a push in that first moment is shown once they are there (before, the app was not yet on screen then).
+      await klargjor();
       await showNotification(message);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       logd(tag, "onMessageOpenedApp: $message");
       handleNotificationClick(message.data, false);
-    });
-
-    FirebaseMessaging.instance.getInitialMessage().then((
-      RemoteMessage? message,
-    ) {
-      logd(tag, "getInitialMessage: $message");
-      if (message != null) {
-        handleNotificationClick(message.data, true);
-      }
     });
 
     FirebaseMessaging.instance.onTokenRefresh.listen((String newToken) async {
@@ -285,6 +298,47 @@ class PushNotificationService {
         NtfHooks.reportToken(newToken);
       }
     });
+
+    // The tap that launched the app. Perf plan Step 7 (C8): `main()` waits for this answer (it is one quick call)
+    // so the tap is always handled before the app's first frame, as it was when `main()` still had seconds of other
+    // work after this line: the route is held ([openPushRoute]) and the shell opens it once Splash is done. Handled
+    // later, with Splash on screen, the route would be pushed under Splash and thrown away.
+    await handleInitialMessage(FirebaseMessaging.instance.getInitialMessage());
+  }
+
+  /// How long `main()` waits for the launching tap's answer before it goes on without it.
+  static const Duration initialMessageWait = Duration(milliseconds: 1500);
+
+  /// Handles the launching tap from [first]; completes when it is handled, or after [initialMessageWait] (the
+  /// answer is then handled whenever it arrives, as before). Never throws.
+  @visibleForTesting
+  Future<void> handleInitialMessage(Future<RemoteMessage?> first) async {
+    void handle(RemoteMessage? message) {
+      logd(tag, "getInitialMessage: $message");
+      if (message == null) return;
+      try {
+        handleNotificationClick(message.data, true);
+      } catch (e) {
+        debugPrint("$tag initial message: $e");
+      }
+    }
+
+    var late = false;
+    RemoteMessage? message;
+    try {
+      message = await first.timeout(initialMessageWait, onTimeout: () {
+        late = true;
+        return null;
+      });
+    } catch (e) {
+      debugPrint("$tag getInitialMessage failed: $e");
+      return;
+    }
+    if (late) {
+      unawaited(first.then(handle).catchError((Object e) => debugPrint("$tag getInitialMessage failed: $e")));
+    } else {
+      handle(message);
+    }
   }
 
   Future initLocalNotification() async {

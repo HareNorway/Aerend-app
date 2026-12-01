@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../data/ops/kart_models.dart';
+import '../../../services/oppstart.dart';
 
 /// 2026-11-14 (manager): the real map in the drawn maps' clothes — Kassen's pickup «Se fullt kart» (light, as the
 /// drawn sheet: cream land, white streets, the soft blue water) and Sporing's «På vei» card (the evening). The orange
@@ -67,9 +68,19 @@ class _AeKartState extends State<AeKart> {
 
   AePunkt? get _maal => widget.data.door ?? widget.data.store;
 
+  /// Perf plan Step 7 (C8): the Maps renderer is no longer chosen before the app's first frame. It is asked for a
+  /// few seconds after start, or here at the first map — and the map is not created until it has answered (it
+  /// almost always has: then nothing differs; otherwise the card's own background shows for a moment).
+  bool _kartKlar = Oppstart.kart.ferdig;
+
   @override
   void initState() {
     super.initState();
+    if (!_kartKlar) {
+      Oppstart.kart.klar().then((_) {
+        if (mounted) setState(() => _kartKlar = true);
+      });
+    }
     _lagMarkers();
   }
 
@@ -158,6 +169,7 @@ class _AeKartState extends State<AeKart> {
     final maal = _maal;
     final start = _alle.isEmpty ? const LatLng(60.3929, 5.3241) : _alle.first;
     final kveld = widget.stil == AeKartStil.kveld;
+    if (!_kartKlar) return const SizedBox.expand();
     return GoogleMap(
       key: const Key('ae-kart'),
       initialCameraPosition: CameraPosition(target: start, zoom: 15),
