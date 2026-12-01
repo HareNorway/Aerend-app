@@ -4144,7 +4144,6 @@ class ButikkKurvBar extends StatelessWidget {
       pressScale: .985,
       child: Container(
         height: 60 * s,
-        padding: EdgeInsets.fromLTRB(8 * s, 0, 7 * s, 0),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           gradient: oransje
@@ -4182,7 +4181,12 @@ class ButikkKurvBar extends StatelessWidget {
             Positioned.fill(
               child: Stack(children: [bergenInsetTop(radius: 999, alpha: oransje ? .4 : .32)]),
             ),
-            Row(
+            // The bar's padding sits on its content, not on the bar: the top highlight above then follows the bar's
+            // own edge. (With the padding on the bar it was drawn 8 / 7 dp in from each end — a second outline
+            // inside the pill.)
+            Padding(
+              padding: EdgeInsets.fromLTRB(8 * s, 0, 7 * s, 0),
+              child: Row(
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -4304,6 +4308,7 @@ class ButikkKurvBar extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ],
         ),
