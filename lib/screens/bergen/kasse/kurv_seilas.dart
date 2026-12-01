@@ -11,6 +11,7 @@ import '../kit/ro_baat.dart';
 import 'kasse_copy.dart';
 import '../kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../kit/bergen_bilde.dart';
 
 /// `Seilas · kassen` (L6139): the 104-px header of the Kurv screen — the
 /// dashed course, the quay with the store's logo and «Bryggen», Ægil rowing
@@ -285,7 +286,7 @@ class _Sea extends StatelessWidget {
                         ],
                       ),
                       child: storeLogoUrl != null && storeLogoUrl!.isNotEmpty
-                          ? Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                          ? BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, 
                               storeLogoUrl!,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => _Initial(storeName),

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../services/feed_jwt_service.dart';
+import '../api_http.dart';
 
 class FeedAuthInterceptor extends Interceptor {
   @override
@@ -29,7 +30,9 @@ class FeedAuthInterceptor extends Interceptor {
         final retryOptions = err.requestOptions;
         retryOptions.extra['feed_retry'] = true;
         retryOptions.headers['Authorization'] = 'Bearer $newToken';
-        final response = await Dio().fetch(retryOptions);
+        // The retry goes out bare (no interceptors, as before) on the shared
+        // connection pool instead of a new client per retry (perf review C1).
+        final response = await ApiHttp.plain.fetch(retryOptions);
         handler.resolve(response);
         return;
       } catch (_) {

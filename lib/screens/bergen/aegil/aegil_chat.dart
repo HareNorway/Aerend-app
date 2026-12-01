@@ -16,6 +16,7 @@ import '../kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── Ægil-chat (`vcAktiv`, L4574–4632) ───────────────────────────────────────
 
@@ -882,7 +883,7 @@ class _Vare extends StatelessWidget {
               boxShadow: [BoxShadow(color: const Color.fromRGBO(4, 18, 26, .8), offset: const Offset(0, 6), blurRadius: cssSigma(12) * 2, spreadRadius: -8)],
             ),
             child: bilde != null
-                ? Image.network(cacheWidth: BergenPerf.decodeWidth, bilde!, fit: BoxFit.cover, errorBuilder: (_, _, _) => Center(child: AeIco(ico, w: 32, h: 28)))
+                ? BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, bilde!, fit: BoxFit.cover, errorBuilder: (_, _, _) => Center(child: AeIco(ico, w: 32, h: 28)))
                 : Center(child: AeIco(ico, w: 32, h: 28)),
           ),
         const SizedBox(height: 5),

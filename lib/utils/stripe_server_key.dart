@@ -1,5 +1,7 @@
 import 'package:flutter_stripe/flutter_stripe.dart';
 
+import '../services/oppstart.dart';
+
 /// The Stripe publishable key that belongs to a PaymentIntent (deployment plan A7).
 ///
 /// The backend returns `publishableKey` with every PaymentIntent (`paymentIntent`,
@@ -8,7 +10,12 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 /// built with (`stripePublishableKey`, kept as the start-up fallback in main.dart).
 Future<void> useServerStripeKey(dynamic intent) async {
   final key = intent is Map ? '${intent['publishableKey'] ?? ''}'.trim() : '';
-  if (key.isEmpty || Stripe.publishableKey == key) return;
+  if (key.isEmpty || Stripe.publishableKey == key) {
+    // Perf plan Step 7 (C8): Stripe's settings are sent at the first payment (or a few seconds after start),
+    // not before the first frame. Every payment path comes through here, so the key is in place before the sheet.
+    await Oppstart.stripe.klar();
+    return;
+  }
   Stripe.publishableKey = key;
   await Stripe.instance.applySettings();
 }

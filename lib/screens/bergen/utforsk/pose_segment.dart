@@ -27,6 +27,7 @@ import '../onboarding/onb_tips.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// A bag as the Forundringspose segment, its card and its sheet show it
 /// (new Bergen `utfPoserVals`, L19899): the store's bag from `GET
@@ -472,7 +473,7 @@ class _PoseKortBody extends StatelessWidget {
                           seconds: (8 + seed * 2) * 2,
                           reverse: false,
                           product: true,
-                          child: Image.network(p.bildeUrl!, fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                          child: BergenBilde.nett(p.bildeUrl!, fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                         ),
                       const IgnorePointer(
                         child: BergenHolo(

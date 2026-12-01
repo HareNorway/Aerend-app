@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kit/bergen_poll.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -293,7 +294,7 @@ class SupportStore {
   int? gjestOrdreId;
 
   final List<SupportSak> _saker = [];
-  Timer? _poll;
+  BergenPoll? _poll;
 
   /// Customer Step 10: the C2 issues (`GET customer/issues`), newest first,
   /// and the one «Svar {navn}» asked to continue (the card's conversation).
@@ -439,12 +440,13 @@ class SupportStore {
   }
 
   /// Polls the open server conversation for the person's replies while the
-  /// chat is on screen (`messages?after=`).
+  /// chat is on screen (`messages?after=`). Perf plan Step 7 (C9): not while the app is in the background —
+  /// back in front it asks once at once and goes on ([BergenPoll]).
   void startPolling(SupportSamtale s, {Duration hver = const Duration(seconds: 5)}) {
     stoppPolling();
     final id = s.serverId;
     if (id == null) return;
-    _poll = Timer.periodic(hver, (_) async {
+    _poll = BergenPoll(hver, () async {
       if (s.lukket) return stoppPolling();
       final j = await api.supportPoll(id, s.sisteId, guestToken: gjestToken);
       final c = j?['conversation'];

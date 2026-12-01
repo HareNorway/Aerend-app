@@ -264,6 +264,19 @@ class KameraFolger {
   /// A fit at once on the next [vurder] (a change of state the caller knows of outside [tilstand], fullscreen).
   void tving() => _tving = true;
 
+  /// Heat review 2026-12-01 (fix C): seconds until [vurder] could hand out a frame for [maal] with nothing else
+  /// changing — 0 when a fit is due now (forced, or the first), the rest of `cam_refit_s` when the frame has moved
+  /// past the refit rule, the rest of `follow_resume_s` after a touch — or null when it never would (the caller's
+  /// ticker may rest; a change of state or of the free field comes with a rebuild).
+  double? nesteOm({required double now, required KameraMaal maal}) {
+    if (!_folger) return _rort == null ? null : math.max(0.0, _rort! + p.followResumeS - now);
+    final s = _sist;
+    if (_tving || s == null) return 0;
+    final (dx, dy) = SpMerc.avstandDp(s.maal, maal.maal, maal.zoom);
+    if ((s.zoom - maal.zoom).abs() <= 1e-6 && math.sqrt(dx * dx + dy * dy) <= p.refitDp) return null;
+    return math.max(0.0, (_sistTid ?? now) + p.refitS - now);
+  }
+
   /// Called 2–3 times a second and on every change: returns the frame to animate to now, or null to stay.
   /// [tilstand] is anything that names the state (På vei / Like ved / Ved døra …): a change fits at once.
   KameraMaal? vurder({required double now, required KameraMaal maal, required Object tilstand, required FriFelt felt}) {

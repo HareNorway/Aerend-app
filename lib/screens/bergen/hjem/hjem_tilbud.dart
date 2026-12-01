@@ -11,6 +11,7 @@ import '../../../ui/kit/ae_haptic.dart';
 import '../kit/bergen_bakt.dart';
 import '../kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── Ærend-tilbud (prototype L3011–3100, `tbVals`) ──────────────────────────
 // Paper coupons, one at a time: a cream ticket with the shop, the dish and
@@ -810,7 +811,7 @@ class _Logo extends StatelessWidget {
     if (t?.logoAsset != null) {
       inner = Image.asset(t!.logoAsset!, width: 24, height: 24, fit: BoxFit.contain);
     } else if (t?.logoUrl != null) {
-      inner = CachedNetworkImage(memCacheWidth: BergenPerf.decodeWidth, imageUrl: t!.logoUrl!, width: 28, height: 28, fit: BoxFit.cover, errorWidget: (_, _, _) => const SizedBox());
+      inner = CachedNetworkImage(memCacheWidth: BergenBilde.bredde(context, 28), imageUrl: t!.logoUrl!, width: 28, height: 28, fit: BoxFit.cover, errorWidget: (_, _, _) => const SizedBox());
     } else {
       inner = SvgPicture.string(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 19 100 62"><circle cx="28" cy="50" r="19" fill="none" stroke="#1E4F5C" stroke-width="13"/><path d="M47 31 V69 M47 50 H85 M85 50 A19 19 0 1 0 78.7 64.1" fill="none" stroke="#1E4F5C" stroke-width="13" stroke-linecap="round"/></svg>',

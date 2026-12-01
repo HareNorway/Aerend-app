@@ -143,6 +143,12 @@ flutter:
     - assets/mapStyle/
     - assets/flags/
     - assets/json/
+    # Perf plan Step 7 (C6): the text fonts ship with the app (google_fonts reads these before any download).
+    # Exactly the weights the code asks for; each folder holds its OFL licence.
+    - assets/google_fonts/PlusJakartaSans/
+    - assets/google_fonts/Inter/
+    - assets/google_fonts/IBMPlexMono/
+    - assets/google_fonts/JetBrainsMono/
 
   shaders:
     - shaders/sjo.frag

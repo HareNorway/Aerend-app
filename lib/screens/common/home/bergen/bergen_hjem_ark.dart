@@ -14,6 +14,7 @@ import 'bergen_kit.dart';
 import 'bergen_rails.dart';
 import '../../../bergen/kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../../../bergen/kit/bergen_bilde.dart';
 
 // ignore_for_file: non_constant_identifier_names
 
@@ -665,7 +666,7 @@ class _Hero extends StatelessWidget {
             ),
           ),
           if (imageUrl != null)
-            Image.network(cacheWidth: BergenPerf.decodeWidth, imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+            BergenBilde.nett(cacheWidth: BergenPerf.decodeWidth, imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
           ...children,
         ],
       ),

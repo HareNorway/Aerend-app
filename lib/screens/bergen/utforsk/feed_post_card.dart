@@ -20,6 +20,7 @@ import '../kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// One feed post, as the Launch prototype draws it (`{{ poster }}` L5498–5560
 /// in `Ærend Kunde Launch.dc.html`, design px): a glass card with the media on
@@ -435,8 +436,9 @@ class _FeedPostCardState extends State<FeedPostCard>
           child: _placeholderChip(item.publisherName),
         ),
         if (poster.isNotEmpty && FeedPostCard.loadImages)
+          // Perf Step 7 (C7): a Cloudinary picture is asked for at the width it is decoded at.
           CachedNetworkImage(memCacheWidth: BergenPerf.decodeWidth, 
-            imageUrl: poster,
+            imageUrl: BergenBilde.url(poster, BergenPerf.decodeWidth),
             fit: BoxFit.cover,
             fadeInDuration: const Duration(milliseconds: 300),
             errorWidget: (_, __, ___) => const SizedBox.shrink(),
@@ -703,7 +705,7 @@ class _FeedPostCardState extends State<FeedPostCard>
     Widget tile;
     if (url != null && url.isNotEmpty && FeedPostCard.loadImages) {
       tile = CachedNetworkImage(memCacheWidth: BergenPerf.decodeWidth, 
-        imageUrl: url,
+        imageUrl: BergenBilde.url(url, BergenPerf.decodeWidth),
         fit: BoxFit.cover,
         // The tile while the logo loads too, so the slot is never empty.
         placeholder: (_, __) => _initialsTile(initials),
@@ -1034,7 +1036,7 @@ class _FeedPostCardState extends State<FeedPostCard>
         if (url != null && FeedPostCard.loadImages)
           CachedNetworkImage(
             memCacheWidth: BergenPerf.decodeWidth,
-            imageUrl: url,
+            imageUrl: BergenBilde.url(url, BergenPerf.decodeWidth),
             fit: BoxFit.cover,
             fadeInDuration: const Duration(milliseconds: 300),
             errorWidget: (_, __, ___) => const SizedBox.shrink(),
@@ -1242,7 +1244,7 @@ class _FeedPostCardState extends State<FeedPostCard>
                           if (forste != null && FeedPostCard.loadImages)
                             CachedNetworkImage(
                               memCacheWidth: 120,
-                              imageUrl: forste.url!,
+                              imageUrl: BergenBilde.url(forste.url!, 120),
                               fit: BoxFit.cover,
                               errorWidget: (_, __, ___) => const SizedBox.shrink(),
                             ),

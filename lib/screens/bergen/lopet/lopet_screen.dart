@@ -28,6 +28,7 @@ import '../hjem/hjem_harness.dart' show HjemHarness;
 import '../../common/auth/launch/lf_css.dart' show LfFrame;
 import '../../../game/fjordlopet/sim/engine.dart';
 import '../kit/bergen_kit.dart';
+import '../kit/bergen_poll.dart';
 import '../kit/bergen_bakt.dart' show BergenBakt;
 import '../kit/bergen_perf.dart' show BergenPerf;
 import '../../../services/lopet_utboks.dart';
@@ -90,7 +91,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   int? _frysTil;
   late final Ticker _ticker;
   StreamSubscription<LopetSignal>? _sig;
-  Timer? _poll;
+  BergenPoll? _poll;
   Timer? _nedtelling;
 
   int _orderId = 0;
@@ -216,7 +217,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       _fraSporing = widget.fraSporing ?? BergenRoutes.argsOf(context)['fra'] == 'sporing';
       _hent();
       unawaited(LopetUtboks.send()); // runs left over from an offline session
-      _poll = Timer.periodic(widget.pollEvery, (_) => _hent(stille: true));
+      // Perf plan Step 7 (C9): not while the app is in the background; back in front it asks once at once.
+      _poll = BergenPoll(widget.pollEvery, () => _hent(stille: true));
     }
     // Fjordløpet v1.3 plan Step 5 (spec §12.2): a covered screen stops the run, as the background does.
     final dekket = !TickerMode.of(context); // same value as valuesOf(context).enabled, which needs Flutter ≥ 3.38

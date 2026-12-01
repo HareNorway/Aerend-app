@@ -68,7 +68,10 @@ class SplashBloc extends Bloc {
     _navigated = true;
     _pendingScreen = null;
     _pendingHandoff = false;
-    // Launch splash: the next screen cross-fades in (`spxUt`).
+    // Launch splash: the next screen cross-fades in (`spxUt`), and the scene
+    // plays its exit under it (it rested on its settled frame until now).
+    final splash = state;
+    if (splash is SplashState) splash.leaving();
     Navigator.of(context).pushAndRemoveUntil(
       lfSplashFadeRoute(screen),
       (route) => false,

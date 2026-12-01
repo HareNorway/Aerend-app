@@ -10,6 +10,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart';
 import 'sporing_bits.dart';
+import 'sp_loop.dart';
 import 'sporing_copy.dart';
 import '../../../ui/kit/ae_haptic.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
@@ -385,7 +386,7 @@ class _LiveDot extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 6,
     height: 6,
-    child: LfLoop(
+    child: SpLoop(
       builder: (context, t, _) {
         final p = (t % 1800) / 1800;
         final e = cssEaseOut.transform(p);
@@ -498,7 +499,7 @@ class _QrBlokk extends StatelessWidget {
       key: const Key('ops-delivery-code-qr'),
       width: 94,
       height: 94,
-      child: LfLoop(
+      child: SpLoop(
         builder: (context, t, _) {
           Widget hjorne(int i, Alignment a) {
             final p = ((t - i * 300) % 2400) / 2400;

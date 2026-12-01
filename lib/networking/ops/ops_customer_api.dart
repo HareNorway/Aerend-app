@@ -173,7 +173,9 @@ class OpsCustomerApi {
         final auth = supportAuth(guestToken);
         if (auth == null || !networkEnabled) return null;
         final url = '$path?${_qs({...auth, ...query})}';
-        final json = method == 'GET' ? await _helper.get(url) : await _helper.post(url, body: body);
+        // A support POST (open, send, escalate) may wait for Ægil's first-line answer on the server: the AI
+        // profile's longer wait (review C5). The reads and the 3–8 s poll keep the short default.
+        final json = method == 'GET' ? await _helper.get(url) : await ApiTimeouts.ai.run(() => _helper.post(url, body: body));
         return json is Map<String, dynamic> ? json : null;
       });
 
@@ -234,7 +236,7 @@ class OpsCustomerApi {
   Future<(int, Map<String, dynamic>)?> supportGuest(String step, Map<String, dynamic> body) async {
     if (!networkEnabled) return null;
     try {
-      final res = await Dio().post<dynamic>(
+      final res = await ApiHttp.plain.post<dynamic>(
         '${BaseUrl.domain}api/support/guest/$step',
         data: body,
         options: Options(headers: {'Accept': 'application/json'}, validateStatus: (s) => s != null && s < 500),
@@ -324,15 +326,21 @@ class OpsCustomerApi {
   }
 
   /// `ops.customer.orders`.
-  Future<List<Map<String, dynamic>>> orders({int limit = 50}) async {
-    final json = await _guarded(
-      () => _get('${_base}orders', query: {'limit': '$limit'}),
-    );
-    final list = json?['orders'];
-    return list is List
-        ? list.whereType<Map<String, dynamic>>().toList()
-        : const [];
-  }
+  Future<List<Map<String, dynamic>>> orders({int limit = 50}) async => ordersOf(await ordersJson(limit: limit));
+
+  /// The raw `ops.customer.orders` answer, or null when the server did not
+  /// answer. Hjem's saved state (perf review C4) must tell «no orders» — an
+  /// answer, which replaces the saved copy — from «offline», which keeps it;
+  /// [orders] folds both into an empty list. The same holds for [poserJson],
+  /// [launchCategoriesJson] and [myOffersJson].
+  Future<Map<String, dynamic>?> ordersJson({int limit = 50}) => _guarded(
+        () => _get('${_base}orders', query: {'limit': '$limit'}),
+      );
+
+  /// The rows of an [ordersJson] answer.
+  static List<Map<String, dynamic>> ordersOf(Map<String, dynamic>? json) => _rows(json?['orders']);
+
+  static List<Map<String, dynamic>> _rows(Object? list) => list is List ? list.whereType<Map<String, dynamic>>().toList() : const [];
 
   /// `ops.customer.away`.
   Future<Map<String, dynamic>?> awaySummary() =>
@@ -422,16 +430,16 @@ class OpsCustomerApi {
   }
 
   /// Forundringsposer: `GET /api/ops/products?kind=pose`. Empty on failure.
-  Future<List<Map<String, dynamic>>> poser() async {
-    final json = await _guarded(() async {
-      final j = await _helper.get('api/ops/products?kind=pose');
-      return j is Map<String, dynamic> ? j : null;
-    });
-    final list = json?['products'];
-    return list is List
-        ? list.whereType<Map<String, dynamic>>().toList()
-        : const [];
-  }
+  Future<List<Map<String, dynamic>>> poser() async => poserOf(await poserJson());
+
+  /// The raw answer of [poser], or null when the server did not answer.
+  Future<Map<String, dynamic>?> poserJson() => _guarded(() async {
+        final j = await _helper.get('api/ops/products?kind=pose');
+        return j is Map<String, dynamic> ? j : null;
+      });
+
+  /// The bags of a [poserJson] answer.
+  static List<Map<String, dynamic>> poserOf(Map<String, dynamic>? json) => _rows(json?['products']);
 
   /// The pinned "Ærend · Drift" notice for Utforsk. The availability endpoint
   /// is per store and carries no weather note today, so this is null — the
@@ -526,9 +534,10 @@ class OpsCustomerApi {
     final auth = authParams();
     if (auth == null || !networkEnabled) return null;
     try {
-      final res = await Dio().get<List<int>>(
+      // The server renders the PDF on demand: the PDF profile's longer wait (review C5).
+      final res = await ApiHttp.plain.get<List<int>>(
         '${BaseUrl.domain}api/ops/customer/orders/$orderId/receipt?${_qs(auth)}',
-        options: Options(responseType: ResponseType.bytes, validateStatus: (s) => s == 200),
+        options: Options(responseType: ResponseType.bytes, validateStatus: (s) => s == 200, receiveTimeout: ApiTimeouts.pdf.receive),
       );
       final ct = res.headers.value('content-type') ?? '';
       return ct.contains('pdf') ? res.data : null;
@@ -551,9 +560,9 @@ class OpsCustomerApi {
     final auth = authParams();
     if (auth == null || !networkEnabled) return null;
     try {
-      final res = await Dio().get<List<int>>(
+      final res = await ApiHttp.plain.get<List<int>>(
         '${BaseUrl.domain}${_base}documents/$documentId?${_qs(auth)}',
-        options: Options(responseType: ResponseType.bytes, validateStatus: (s) => s == 200),
+        options: Options(responseType: ResponseType.bytes, validateStatus: (s) => s == 200, receiveTimeout: ApiTimeouts.pdf.receive),
       );
       final ct = res.headers.value('content-type') ?? '';
       return ct.contains('pdf') ? res.data : null;
@@ -770,15 +779,17 @@ class OpsCustomerApi {
   /// `GET /api/catalog/launch-categories` — «Kommer snart»: the coming
   /// categories with their text, Ægil's line, ready/target shop counts and
   /// (logged in) whether this customer asked to be told. Empty on failure.
-  Future<List<Map<String, dynamic>>> launchCategories() async {
-    final json = await _guarded(() async {
-      final auth = authParams();
-      final j = await _helper.get('api/catalog/launch-categories${auth == null ? '' : '?${_qs(auth)}'}');
-      return j is Map<String, dynamic> ? j : null;
-    });
-    final list = json?['categories'];
-    return list is List ? list.whereType<Map<String, dynamic>>().toList() : const [];
-  }
+  Future<List<Map<String, dynamic>>> launchCategories() async => launchCategoriesOf(await launchCategoriesJson());
+
+  /// The raw answer of [launchCategories], or null when the server did not answer.
+  Future<Map<String, dynamic>?> launchCategoriesJson() => _guarded(() async {
+        final auth = authParams();
+        final j = await _helper.get('api/catalog/launch-categories${auth == null ? '' : '?${_qs(auth)}'}');
+        return j is Map<String, dynamic> ? j : null;
+      });
+
+  /// The rows of a [launchCategoriesJson] answer.
+  static List<Map<String, dynamic>> launchCategoriesOf(Map<String, dynamic>? json) => _rows(json?['categories']);
 
   /// `GET /api/catalog/home` (backend plan Step 12) — what «Tilbud og
   /// fremheving» put on Hjem: `featured` hero offers, the `free_delivery`
@@ -804,11 +815,13 @@ class OpsCustomerApi {
 
   /// `GET /api/offers/mine` — the customer's personal / mystery offers.
   /// Empty for a guest or on failure.
-  Future<List<Map<String, dynamic>>> myOffers() async {
-    final json = await _guarded(() => _get('api/offers/mine'));
-    final list = json?['offers'];
-    return list is List ? list.whereType<Map<String, dynamic>>().toList() : const [];
-  }
+  Future<List<Map<String, dynamic>>> myOffers() async => myOffersOf(await myOffersJson());
+
+  /// The raw answer of [myOffers], or null for a guest or when the server did not answer.
+  Future<Map<String, dynamic>?> myOffersJson() => _guarded(() => _get('api/offers/mine'));
+
+  /// The offers of a [myOffersJson] answer.
+  static List<Map<String, dynamic>> myOffersOf(Map<String, dynamic>? json) => _rows(json?['offers']);
 
   /// `POST /api/offers/{id}/reveal` — «Avslør». The revealed offer, or null.
   Future<Map<String, dynamic>?> revealOffer(int id) async {

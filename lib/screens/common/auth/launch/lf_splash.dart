@@ -7,6 +7,11 @@ import 'lf_css.dart';
 // `data-screen-label="Splash · klistremerke"` (prototype L1843). One 3.4s
 // clock ([t], ms). The final fade (`spxUt`, 86%→100%) is the route
 // cross-fade into the next screen, so this scene never fades itself.
+//
+// These are the scene's own clock units (the prototype's keyframe times), not
+// wall time: since the perf plan's Step 2 the splash screen plays the clock up
+// to [kLfSplashFadeAt] in `kSplashMinHoldMs` (splash.dart) and only the last
+// 14% in real time.
 
 const double kLfSplashMs = 3400;
 

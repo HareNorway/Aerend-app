@@ -52,14 +52,18 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// The network pictures on screen, by URL.
-List<String> _bilder(WidgetTester tester) => tester
+/// The network pictures on screen, by URL as the CDN is asked (perf plan Step 7: a Cloudinary picture carries the
+/// width it is decoded at, `w_<px>,c_limit`).
+List<String> _bilderRaa(WidgetTester tester) => tester
     .widgetList<Image>(find.byType(Image))
     .map((i) => i.image)
     .map((p) => p is ResizeImage ? p.imageProvider : p)
     .whereType<NetworkImage>()
     .map((n) => n.url)
     .toList();
+
+/// The network pictures on screen, by the picture's own URL (the CDN width taken out again).
+List<String> _bilder(WidgetTester tester) => _bilderRaa(tester).map((u) => u.replaceFirst(RegExp(r'w_\d+,c_limit/'), '')).toList();
 
 void main() {
   setUpAll(() async {
@@ -101,6 +105,8 @@ void main() {
       await vis(tester, _bag(photo: _foto, image: _vare));
       expect(_bilder(tester), contains(_foto));
       expect(_bilder(tester), isNot(contains(_vare)));
+      // Perf plan Step 7: the card decodes at 720 px and asks the CDN for no more.
+      expect(_bilderRaa(tester), contains(_foto.replaceFirst('/upload/', '/upload/w_720,c_limit/')));
 
       await tester.tap(find.text('Sandviken Bakeri'));
       await _settle(tester);

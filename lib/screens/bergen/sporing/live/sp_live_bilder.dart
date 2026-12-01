@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -34,7 +35,21 @@ class SpBilde {
 /// Every place is the design's (`data-lk-kort`): Ægil's 76 dp box is placed at (point − 38, point − 67).
 abstract final class SpLiveBilder {
   static const double dpr = 3;
+
+  /// The fixed sprites (Ægil, the lines, the shadow, the wedge, the pins, the glow, the store mark): kept for good.
   static final Map<String, Future<SpBilde>> _cache = {};
+
+  /// Heat review 2026-12-01 (fix I): the text bitmaps — the box («750 m igjen» / «ca. 4 min») and the address chip —
+  /// are new for every text, so only the [tekstMaks] most recently used are kept (the oldest goes first). A bitmap
+  /// on the map is held by its marker, so dropping it here only means it is drawn again if that text comes back.
+  static final LinkedHashMap<String, Future<SpBilde>> _tekstCache = LinkedHashMap<String, Future<SpBilde>>();
+  static const int tekstMaks = 24;
+
+  /// Tests: the text bitmaps kept, least recently used first; and the fixed sprites' keys.
+  @visibleForTesting
+  static List<String> get tekstNokler => _tekstCache.keys.toList();
+  @visibleForTesting
+  static List<String> get fasteNokler => _cache.keys.toList();
 
   /// The design's assets (§3.1): the same bytes as the design's images.
   static const String _sykkel = 'assets/images/aegil/bike.png', _bil = 'assets/images/dashboard/van.png', _fots = 'assets/images/aegil/find.png';
@@ -46,10 +61,21 @@ abstract final class SpLiveBilder {
   @visibleForTesting
   static bool utenTegning = false;
 
-  static Future<SpBilde> _tegn(String key, Size size, Offset anker, Future<void> Function(Canvas c) paint) =>
+  static Future<SpBilde> _tegn(String key, Size size, Offset anker, Future<void> Function(Canvas c) paint, {bool tekst = false}) {
+    if (!tekst) return _cache.putIfAbsent(key, () => _lag(size, anker, paint));
+    // Used again: the newest.
+    final ut = _tekstCache.remove(key) ?? _lag(size, anker, paint);
+    _tekstCache[key] = ut;
+    while (_tekstCache.length > tekstMaks) {
+      _tekstCache.remove(_tekstCache.keys.first);
+    }
+    return ut;
+  }
+
+  static Future<SpBilde> _lag(Size size, Offset anker, Future<void> Function(Canvas c) paint) =>
       utenTegning
-          ? _cache.putIfAbsent(key, () => SynchronousFuture(SpBilde(BitmapDescriptor.defaultMarker, bredde: size.width, hoyde: size.height, ankerX: anker.dx, ankerY: anker.dy)))
-          : _cache.putIfAbsent(key, () async {
+          ? SynchronousFuture(SpBilde(BitmapDescriptor.defaultMarker, bredde: size.width, hoyde: size.height, ankerX: anker.dx, ankerY: anker.dy))
+          : () async {
         final rec = ui.PictureRecorder();
         final c = Canvas(rec);
         c.scale(dpr);
@@ -63,7 +89,7 @@ abstract final class SpLiveBilder {
           ankerX: anker.dx,
           ankerY: anker.dy,
         );
-      });
+      }();
 
   static final Map<String, Future<ui.Image>> _bilder = {};
 
@@ -88,8 +114,13 @@ abstract final class SpLiveBilder {
 
   /// The figure without the motion lines (the bicycle image clipped at 69.5 % / 52 % / 76 %, §3.1), the car
   /// (86 × 56 at −5/15) or on foot (62 × 62 at 7/6). [venstre]: the images face left; right is mirrored.
-  static Future<SpBilde> aegil(Kjoretoy k, {required bool venstre}) =>
-      _tegn('aegil:${k.name}:$venstre', _aegilStr, _punkt, (c) async {
+  ///
+  /// [medLinjer] (the bicycle only; heat review 2026-12-01, fix B): the same figure with the motion lines of
+  /// [linjer] drawn over it in the same bitmap — the two clips drawn one after the other, exactly what the map shows
+  /// when the lines' marker (same point, anchor, rotation, one level above) lies over the figure's at the same
+  /// alpha. The map uses it while the lines are at full strength, so one marker moves instead of two.
+  static Future<SpBilde> aegil(Kjoretoy k, {required bool venstre, bool medLinjer = false}) =>
+      _tegn('aegil:${k.name}:$venstre${medLinjer && k == Kjoretoy.sykkel ? ':linjer' : ''}', _aegilStr, _punkt, (c) async {
         c.save();
         c.translate(_boks.dx, _boks.dy);
         if (!venstre) {
@@ -100,9 +131,15 @@ abstract final class SpLiveBilder {
           case Kjoretoy.sykkel:
             final img = await _last(_sykkel, (76 * dpr).round());
             c.save();
-            c.clipPath(_polygon(const [(0, 0), (.695, 0), (.695, .52), (.76, .52), (.76, 1), (0, 1)]));
+            c.clipPath(_polygon(figurKlipp));
             _bildeI(c, img, const Rect.fromLTWH(0, 0, 76, 76));
             c.restore();
+            if (medLinjer) {
+              c.save();
+              c.clipPath(_polygon(linjeKlipp));
+              _bildeI(c, img, const Rect.fromLTWH(0, 0, 76, 76));
+              c.restore();
+            }
           case Kjoretoy.bil:
             final img = await _last(_bil, (86 * dpr).round());
             _contain(c, img, const Rect.fromLTWH(-5, 15, 86, 56));
@@ -113,6 +150,16 @@ abstract final class SpLiveBilder {
         c.restore();
       });
 
+  /// The bicycle image's two halves (shares of its 76 dp box): the figure, and the motion lines right of it.
+  @visibleForTesting
+  static const List<(double, double)> figurKlipp = [(0, 0), (.695, 0), (.695, .52), (.76, .52), (.76, 1), (0, 1)];
+  @visibleForTesting
+  static const List<(double, double)> linjeKlipp = [(.695, 0), (1, 0), (1, 1), (.76, 1), (.76, .52), (.695, .52)];
+
+  /// The bicycle's image (tests: the seam between its two halves).
+  @visibleForTesting
+  static const String sykkelBilde = _sykkel;
+
   /// The bicycle's motion lines alone (its right 30.5 %), the same size and anchor as the figure.
   static Future<SpBilde> linjer({required bool venstre}) => _tegn('linjer:$venstre', _aegilStr, _punkt, (c) async {
     c.save();
@@ -122,7 +169,7 @@ abstract final class SpLiveBilder {
       c.scale(-1, 1);
     }
     final img = await _last(_sykkel, (76 * dpr).round());
-    c.clipPath(_polygon(const [(.695, 0), (1, 0), (1, 1), (.76, 1), (.76, .52), (.695, .52)]));
+    c.clipPath(_polygon(linjeKlipp));
     _bildeI(c, img, const Rect.fromLTWH(0, 0, 76, 76));
     c.restore();
   });
@@ -316,7 +363,7 @@ abstract final class SpLiveBilder {
       _chipSkygge(c, r);
       c.drawRRect(r, Paint()..color = SpLiveTokens.ull);
       tp.paint(c, const Offset(pad + 7, pad + 2));
-    });
+    }, tekst: true);
   }
 
   /// The chip's size (dp) for the placement before its bitmap exists.
@@ -341,7 +388,7 @@ abstract final class SpLiveBilder {
       final bb = _tekst(linje2, _boks2());
       a.paint(c, Offset(l + 11, t + 8));
       bb.paint(c, Offset(l + 11, t + 8 + a.height + 4));
-    });
+    }, tekst: true);
   }
 
   static Size boksStr(String linje1, String linje2) {
@@ -427,6 +474,7 @@ abstract final class SpLiveBilder {
   @visibleForTesting
   static void glem() {
     _cache.clear();
+    _tekstCache.clear();
     _bilder.clear();
     _logoer.clear();
     _fontLast = null;

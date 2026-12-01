@@ -655,7 +655,8 @@ class CusApi {
   /// The chips the text points to ([samtykke]: ticked on the sheet now). `kilde` is `model` when Ærend AI
   /// read it, `rules` when the server used the same reader as the app; null offline / without consent.
   Future<({String kilde, List<CusBioForslag> forslag})?> bioTolk(String tekst, {bool samtykke = false}) async {
-    final j = await _post('me/bio/parse', {'text': tekst, if (samtykke) 'consent': true});
+    // Perf review C5: Ærend AI may read the text on the server — the AI profile's longer wait.
+    final j = await ApiTimeouts.ai.run(() => _post('me/bio/parse', {'text': tekst, if (samtykke) 'consent': true}));
     if (j == null) return null;
     return (
       kilde: '${j['source'] ?? 'rules'}',
@@ -688,10 +689,13 @@ class CusApi {
     final body = <String, dynamic>{...auth, if (type != null) 'type': type, if (text.trim().isNotEmpty) 'text': text.trim(), if (append) 'append': 1};
     try {
       if (photoPath != null) {
-        final json = await _helper.postFormData('${_base}orders/$orderId/issue', body: {...body, 'photo': await MultipartFile.fromFile(photoPath, filename: 'sak.jpg')});
+        // Perf review C5: the photo goes up (the upload profile, applied by the helper) and the server triages the case
+        // before it answers (the AI profile's longer wait) — with or without a photo.
+        final photo = await MultipartFile.fromFile(photoPath, filename: 'sak.jpg');
+        final json = await ApiTimeouts.ai.run(() => _helper.postFormData('${_base}orders/$orderId/issue', body: {...body, 'photo': photo}));
         return json is Map<String, dynamic> && json['issue'] is Map ? (issue: CusIssue.fromJson(Map<String, dynamic>.from(json['issue'] as Map)), feil: null) : (issue: null, feil: '${json is Map ? json['error'] ?? 'FEIL' : 'FEIL'}');
       }
-      final res = await _helper.postAllowClientError('${_base}orders/$orderId/issue', body: body);
+      final res = await ApiTimeouts.ai.run(() => _helper.postAllowClientError('${_base}orders/$orderId/issue', body: body));
       final json = res.data;
       if (json is Map<String, dynamic> && res.statusCode < 300 && json['issue'] is Map) {
         return (issue: CusIssue.fromJson(Map<String, dynamic>.from(json['issue'] as Map)), feil: null);
@@ -814,7 +818,8 @@ class CusApi {
     final auth = OpsCustomerApi.authParams();
     if (auth == null || !OpsCustomerApi.networkEnabled) return (betaling: null, feil: null, request: null);
     try {
-      final res = await _helper.postAllowClientError('${_base}ai/requests/${Uri.encodeComponent(id)}/confirm', body: {...auth, 'payment': payment, if (overLimitOk) 'over_limit_ok': 1, if (paymentMethod != null) 'payment_method': paymentMethod});
+      // Perf review C5: the server starts the Vipps / card payment inside this call — the payment profile's longer wait.
+      final res = await ApiTimeouts.payment.run(() => _helper.postAllowClientError('${_base}ai/requests/${Uri.encodeComponent(id)}/confirm', body: {...auth, 'payment': payment, if (overLimitOk) 'over_limit_ok': 1, if (paymentMethod != null) 'payment_method': paymentMethod}));
       final j = res.data;
       if (j is! Map<String, dynamic>) return (betaling: null, feil: null, request: null);
       final req = j['request'] is Map ? CusAiRequest.fromJson(Map<String, dynamic>.from(j['request'] as Map)) : null;
@@ -829,7 +834,8 @@ class CusApi {
   /// [resultat] `confirmed` (with the order), `paying`, `failed`.
   /// Customer v2 Step 4: [paymentResultRef] names the payment the app finished (the intent id); a stranger's is refused.
   Future<({String resultat, CusAiOrder? order, CusAiRequest? request})> aiRequestPay(String id, {String? paymentResultRef}) async {
-    final j = await _post('ai/requests/${Uri.encodeComponent(id)}/pay', {if (paymentResultRef != null) 'payment_result_ref': paymentResultRef});
+    // The server asks the provider whether the payment went through: the payment profile's longer wait.
+    final j = await ApiTimeouts.payment.run(() => _post('ai/requests/${Uri.encodeComponent(id)}/pay', {if (paymentResultRef != null) 'payment_result_ref': paymentResultRef}));
     if (j == null) return (resultat: 'paying', order: null, request: null);
     final req = j['request'] is Map ? CusAiRequest.fromJson(Map<String, dynamic>.from(j['request'] as Map)) : null;
     final order = j['order'] is Map ? CusAiOrder.fromJson(Map<String, dynamic>.from(j['order'] as Map), Map<String, dynamic>.from((j['payment'] as Map?) ?? const {})) : null;
@@ -846,7 +852,7 @@ class CusApi {
 
   /// A SetupIntent for Stripe's sheet in setup mode (`setup_intent`, `ephemeral_key`, `customer_id`, `publishable_key`).
   Future<Map<String, dynamic>?> savedCardSetup() async {
-    final j = await _post('ai/payment-methods/setup', const {});
+    final j = await ApiTimeouts.payment.run(() => _post('ai/payment-methods/setup', const {}));
     return j?['setup'] is Map ? Map<String, dynamic>.from(j!['setup'] as Map) : null;
   }
 

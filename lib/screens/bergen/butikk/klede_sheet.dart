@@ -6,6 +6,7 @@ import '../../common/home/bergen/bergen_kit.dart';
 import '../kit/bergen_kit.dart';
 import 'butikk_copy.dart';
 import '../kit/bergen_perf.dart';
+import '../kit/bergen_bilde.dart';
 
 /// The Klede sheet (`visKlede` ≈L2630 in `Ærend Kunde Bergen.dc.html`):
 /// colour, size with stock, quantity, "Prøv hjemme. Budet henter returen
@@ -177,7 +178,7 @@ class _KledeSheetState extends State<KledeSheet> {
   Widget _picture(BuildContext context, String? url) {
     final s = context.bs;
     return url != null
-        ? Image.network(
+        ? BergenBilde.nett(
             cacheWidth: BergenPerf.decodeWidth,
             url,
             fit: BoxFit.cover,
