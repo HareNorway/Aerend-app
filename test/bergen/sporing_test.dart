@@ -1079,46 +1079,63 @@ void main() {
     expect(blur().enabled, isTrue);
   });
 
-  testWidgets('heat review: «På vei» with the courier standing — the map itself asks for nothing; what the rest of the screen asks for is printed', (tester) async {
-    SpLiveBilder.glem();
-    SpLiveBilder.googleFont = false;
-    SpLiveBilder.utenTegning = true;
-    addTearDown(() {
-      SpLiveBilder.googleFont = true;
-      SpLiveBilder.utenTegning = false;
-      SpLiveBilder.glem();
-    });
-    final now = DateTime.now().toUtc();
-    final p = v2(state: 'picked_up', status: 'on_the_way', position: {'pos_seq': 3, 'lat': 60.3925, 'lng': 5.3275, 'fix_ts': now.subtract(const Duration(seconds: 3)).toIso8601String(), 'moving': false, 'speed_mps': 0});
-    await _pumpSporing(tester, {
-      ...p,
-      'home': {'lat': 60.3845, 'lng': 5.3310},
-      'flags': {'snapshot_v2': true, 'live_marker': true},
-    });
-    // The entrances, the chip's first 1.8 s, the lean coming to rest.
-    for (var i = 0; i < 300; i++) {
-      await tester.pump(const Duration(microseconds: 16667));
+  // Heat review 2026-12-01: the whole screen with the courier standing. Before the review it drew a frame on every
+  // vsync (601 in 10 s at 60 Hz, 1201 at 120 Hz): the map's ticker, and the little loops around it — the «LIVE» dot,
+  // the time block's dots and sheen, Ægil's glow in the sheet; at the door the card's glow and bell and the rings.
+  // Now the map asks for nothing while nothing moves, and the loops share 20 frames a second.
+  for (final hz in const [60.0, 120.0]) {
+    for (final vedDora in const [false, true]) {
+      testWidgets('heat review: ${vedDora ? '«Ved døra»' : '«På vei», the courier standing'} at ${hz.round()} Hz — the screen draws about 20 frames a second, the map none', (tester) async {
+        SpLiveBilder.glem();
+        SpLiveBilder.googleFont = false;
+        SpLiveBilder.utenTegning = true;
+        addTearDown(() {
+          SpLiveBilder.googleFont = true;
+          SpLiveBilder.utenTegning = false;
+          SpLiveBilder.glem();
+        });
+        tester.view.display.refreshRate = hz;
+        addTearDown(tester.view.display.reset);
+        final now = DateTime.now().toUtc();
+        final p = v2(
+          state: vedDora ? 'arrived_customer' : 'picked_up',
+          status: vedDora ? 'at_door' : 'on_the_way',
+          arrival: vedDora ? {'by': 'geofence', 'distance_m': 12} : null,
+          position: {'pos_seq': 3, 'lat': vedDora ? 60.3846 : 60.3925, 'lng': vedDora ? 5.3310 : 5.3275, 'fix_ts': now.subtract(const Duration(seconds: 3)).toIso8601String(), 'moving': false, 'speed_mps': 0},
+        );
+        await _pumpSporing(tester, {
+          ...p,
+          'home': {'lat': 60.3845, 'lng': 5.3310},
+          'flags': {'snapshot_v2': true, 'live_marker': true, 'door_card': true, 'coming_down': true},
+        });
+        final steg = Duration(microseconds: (1e6 / hz).round());
+        // The entrances, the chip's first 1.8 s, the lean coming to rest, the arrival at the door.
+        for (var i = 0; i < (6 * hz).round(); i++) {
+          await tester.pump(steg);
+        }
+        final st = tester.state<SpLiveKartState>(find.byType(SpLiveKart));
+        expect(st.hviler, isTrue, reason: 'nothing moves on the map: its ticker rests');
+        if (vedDora) expect(find.text('Budet er her!'), findsOneWidget);
+        final t0 = st.teller.kopi();
+        var rammer = 0;
+        var teller = true;
+        tester.binding.addPersistentFrameCallback((_) {
+          if (teller) rammer++;
+        });
+        for (var i = 0; i < (10 * hz).round(); i++) {
+          await tester.pump(steg);
+        }
+        teller = false;
+        final t = st.teller;
+        debugPrint('PERF_KART_TEST Sporing ${vedDora ? 'at the door' : 'standing'}, 10 s at ${hz.round()} Hz: screen frames $rammer · map ticks ${t.tikk - t0.tikk} · map setState ${t.setStates - t0.setStates} (ring ${t.ringPush - t0.ringPush}) · marker pushes ${t.markorPush - t0.markorPush}');
+        expect(rammer, lessThanOrEqualTo(215), reason: 'was ${(10 * hz).round() + 1}: 20 a second for the loops, and the ring in their frames');
+        expect(rammer, greaterThan(150), reason: 'the dots still pulse');
+        expect(t.tikk - t0.tikk, lessThanOrEqualTo(3), reason: 'was ${(10 * hz).round()}');
+        expect(t.markorPush - t0.markorPush, 0, reason: 'was 100');
+        expect(t.setStates - t0.setStates, lessThanOrEqualTo(vedDora ? 2 : 52), reason: 'the ring, 5 × a second (none at the door)');
+      });
     }
-    final st = tester.state<SpLiveKartState>(find.byType(SpLiveKart));
-    expect(st.hviler, isTrue, reason: 'nothing moves on the map: its ticker rests');
-    final t0 = st.teller.kopi();
-    var rammer = 0;
-    var teller = true;
-    tester.binding.addPersistentFrameCallback((_) {
-      if (teller) rammer++;
-    });
-    for (var i = 0; i < 300; i++) {
-      await tester.pump(const Duration(microseconds: 16667));
-    }
-    teller = false;
-    final t = st.teller;
-    // The screen still draws on every vsync here (300 in 5 s): not the map — the «LIVE» dot, the two dots and the sweep
-    // of the time block, and Ægil in the sheet are loops that tick on every vsync (`BergenPerf.tickerCensus`).
-    debugPrint('PERF_KART_TEST Sporing standing, 5 s at 60 Hz: screen frames $rammer · map ticks ${t.tikk - t0.tikk} · map setState ${t.setStates - t0.setStates} (ring ${t.ringPush - t0.ringPush}) · marker pushes ${t.markorPush - t0.markorPush}');
-    expect(t.tikk - t0.tikk, lessThanOrEqualTo(2), reason: 'was 300');
-    expect(t.markorPush - t0.markorPush, 0, reason: 'was 50');
-    expect(t.setStates - t0.setStates, lessThanOrEqualTo(27), reason: 'the ring, 5 × a second from its timer (was 50 marker sets)');
-  });
+  }
 
   testWidgets('Step 18: «Jeg kommer ned» — on 200 the third form and the toast; one key per order', (tester) async {
     SpLiveBilder.glem();

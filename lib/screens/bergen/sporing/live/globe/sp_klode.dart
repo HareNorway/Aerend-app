@@ -122,28 +122,19 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
   }
 
   void _tick(Duration e) {
-    _takt.tikk();
     tikk++;
     _hviler = false;
     final t = e.inMicroseconds / 1e6;
     const stegD = Duration(microseconds: 50000), slakk = Duration(milliseconds: 2);
-    // The pace first: nothing on a vsync between two frames, and the ticker muted until the next one ([SpTakt]; on
-    // the app's shared takt while the phone is hot or idle).
-    var naa = e;
-    if (PerfTakt.paa) {
-      final n = PerfTakt.steg(e, _sistE, stegD);
-      if (n == null) {
-        _takt.etter(e, _sistE, stegD);
-        return;
-      }
-      naa = n;
-    } else if (e - _sistE < stegD - slakk) {
+    // The pace first: nothing on a vsync between two frames, and the ticker muted until the next one (the tracking
+    // screen's shared pace, [SpPulje]).
+    if (e - _sistE < stegD - slakk) {
       _takt.etter(e, _sistE, stegD);
       return;
     }
     final dt = (t - _sist).clamp(0.0, .1);
     _sist = t;
-    _sistE = naa;
+    _sistE = e;
     if (_bjelleVenter) {
       _bjelleVenter = false;
       _bjelleT = t;

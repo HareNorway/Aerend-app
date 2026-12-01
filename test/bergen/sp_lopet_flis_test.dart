@@ -49,24 +49,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  /// Frames the tile asks for over [loops] sweeps of 4.6 s at 60 Hz (motion on).
+  /// Frames drawn for the tile over [loops] sweeps of 4.6 s at 60 Hz (motion on).
+  var tegnet = 0;
+  var teller = false;
   Future<int> rammer(WidgetTester tester, {int loops = 2}) async {
+    if (!teller) {
+      teller = true;
+      tester.binding.addPersistentFrameCallback((_) => tegnet++);
+    }
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: Center(child: SizedBox(width: 240, child: SpLopetFlis(runsLeft: 2, onTap: () {})))),
     ));
-    var n = 0;
+    final r0 = tegnet;
     for (var i = 0; i < loops * 276; i++) {
-      if (tester.binding.hasScheduledFrame) n++;
       await tester.pump(const Duration(microseconds: 16667));
     }
-    return n;
+    return tegnet - r0;
   }
 
   testWidgets('heat review fix C: the sweep asks for frames only while its band crosses (the last 42 % of each 4.6 s loop)', (tester) async {
     final n = await rammer(tester);
     debugPrint('PERF_FLIS_TEST frames in 9.2 s at 60 Hz: $n');
-    // Before: 552 (the controller ticked on every vsync). The band is on the tile for 2 × 1.93 s = 232 frames.
-    expect(n, inInclusiveRange(200, 260));
+    // Before: 552 (the controller ticked on every vsync). The band is on the tile for 2 × 1.93 s, drawn 20 times a
+    // second on the tracking screen's shared pace: about 80 frames.
+    expect(n, inInclusiveRange(70, 95));
     expect(tester.takeException(), isNull);
   });
 
@@ -84,9 +90,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1480));
     expect(band, findsNothing, reason: '56.4 %');
     expect(tester.binding.hasScheduledFrame, isFalse);
-    // Awake just before the band comes (58 % = 2668 ms).
+    // Awake just before the band comes (58 % = 2668 ms): at 59 % it is on its way in from the left.
     await tester.pump(const Duration(milliseconds: 120));
-    expect(tester.binding.hasScheduledFrame, isTrue);
+    expect(band, findsOneWidget);
     // Half of the band's time (79 % of the loop, 3634 ms): eased half way, the band's left edge one band width in.
     await tester.pump(const Duration(milliseconds: 918));
     expect(band, findsOneWidget);
@@ -115,15 +121,18 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: BergenPerfScope(child: Scaffold(body: Center(child: SizedBox(width: 240, child: SpLopetFlis(key: UniqueKey(), runsLeft: 2, onTap: () {}))))),
       ));
-      var n = 0;
+      if (!teller) {
+        teller = true;
+        tester.binding.addPersistentFrameCallback((_) => tegnet++);
+      }
+      final r0 = tegnet;
       for (var i = 0; i < 300; i++) {
         await tester.pump(const Duration(microseconds: 16667));
-        if (tester.binding.hasScheduledFrame) n++;
       }
-      return n;
+      return tegnet - r0;
     }
 
-    expect(await med(() {}), greaterThan(90), reason: 'full and cool: the sweep runs');
+    expect(await med(() {}), greaterThan(30), reason: 'full and cool: the sweep runs');
     expect(await med(() => BergenPerf.tier.value = BergenTier.lite), 0);
     expect(await med(() => BergenPerf.varme.value = 1), 0);
   });

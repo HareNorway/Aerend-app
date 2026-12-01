@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../../data/ops/tracking_snapshot.dart';
+import '../../../../services/oppstart.dart';
 import '../../../common/auth/launch/lf_css.dart';
 import '../../kit/ae_kart.dart';
 import '../../kit/bergen_perf.dart';
@@ -230,6 +231,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   double _t = 0, _tegnet = -1, _vurdert = -1, _brikkeVurdert = -1, _ringOppdatert = -1;
   bool _synlig = true;
 
+  /// The Maps renderer has answered ([Oppstart.kart]): the map may be created.
+  bool _kartKlar = Oppstart.kart.ferdig;
+
   // ── Heat review 2026-12-01: the pace, the rest and the tiers (see «the pace» below) ───────────────────────────
   late final SpTakt _takt;
   BergenTier _tier = BergenTier.full;
@@ -410,7 +414,17 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     _startKamera = _kameraFor(_maal() ?? KameraMaal(lat: _hjem?.$1 ?? 60.39, lng: _hjem?.$2 ?? 5.32, zoom: 15));
     _ticker = createTicker(_tick)..start();
     _takt = SpTakt(_ticker, modus: () => TickerMode.getNotifier(context));
+    SpPulje.kart++;
     BergenPerf.varme.addListener(_perfEndret);
+    // Perf plan Step 7 (C8): the Maps renderer is chosen a few seconds after the app starts, or here — and no map is
+    // created before it has answered (a cold start straight into Sporing). Until then the card's own colour shows.
+    if (!_kartKlar) {
+      unawaited(Oppstart.kart.klar().then((_) {
+        if (!mounted) return;
+        _sett(() => _kartKlar = true);
+        _vekk();
+      }));
+    }
     _startTeller();
     widget.fullskjerm?.addListener(_fsEndret);
     unawaited(_lastBilder());
@@ -487,6 +501,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     _ringTimer?.cancel();
     _tellerTimer?.cancel();
     _takt.stopp();
+    SpPulje.kart--;
     PerfTakt.slipp(_ticker);
     _ticker.dispose();
     super.dispose();
@@ -775,7 +790,6 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   bool get _aegilVis => !_status && (_l.paaVei || _vedDora) && (_m.rute != null || _posSeq >= 0);
 
   void _tick(Duration e) {
-    _takt.tikk();
     _t = _tBase + e.inMicroseconds / 1e6;
     _klokkeVedTick = _klokkeUs();
     _teller.tikk++;
@@ -788,22 +802,13 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final steg = Duration(microseconds: (_steg * 1e6).round());
     const slakk = Duration(milliseconds: 4);
     // The pace first (fix C): nothing — not the model either — runs on a vsync between two frames, and the ticker is
-    // muted until just before the next one ([SpTakt]; on the app's shared 30 fps takt while the phone is hot or
-    // idle), so a 120 Hz screen does not call back 120 times a second.
+    // muted until just before the next one (the tracking screen's shared pace, [SpPulje]), so a 120 Hz screen does
+    // not call back 120 times a second.
     final sist = _tegnetE;
-    var naa = e;
-    if (sist != null && !_etterHvile) {
-      if (PerfTakt.paa) {
-        final n = PerfTakt.steg(e, sist, steg);
-        if (n == null) {
-          _takt.etter(e, sist, steg);
-          return;
-        }
-        naa = n;
-      } else if (e - sist < steg - slakk) {
-        _takt.etter(e, sist, steg);
-        return;
-      }
+    final naa = e;
+    if (sist != null && !_etterHvile && e - sist < steg - slakk) {
+      _takt.etter(e, sist, steg);
+      return;
     }
     // The model integrates on a grid anchored to the clock, not to its calls: stepping it less often gives the same
     // places (`tracking_motion_test.dart`).
@@ -856,11 +861,14 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
 
   /// The ring's pulse while the ticker rests (fix G): from a timer, 5 × a second (2 in `lite` / hot), never a vsync.
   void _ringTikk() {
-    final v = vindu, hjem = _hjem;
-    if (!mounted || !_hviler || v == null || hjem == null) return;
-    final ny = _ring(v, hjem, _ruteA(v), _naaT());
-    _teller.ringPush++;
-    _sett(() => _sirkler = {ny});
+    // In the frame the screen's small loops draw anyway, when one is on its way ([SpPulje]): not a frame of its own.
+    SpPulje.iNeste(() {
+      final v = vindu, hjem = _hjem;
+      if (!mounted || !_hviler || v == null || hjem == null) return;
+      final ny = _ring(v, hjem, _ruteA(v), _naaT());
+      _teller.ringPush++;
+      _sett(() => _sirkler = {ny});
+    });
   }
 
   /// What the build reads besides the map's layers: a change redraws.
@@ -1530,7 +1538,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
                 onPointerMove: _flytt,
                 onPointerUp: _opp,
                 onPointerCancel: _opp,
-                child: AeKart.aktiv
+                child: !_kartKlar
+                    ? const ColoredBox(key: Key('sp-live-kart-venter'), color: SpLiveTokens.kortBg)
+                    : AeKart.aktiv
                     ? GoogleMap(
                         key: const Key('sp-live-kart'),
                         initialCameraPosition: _startKamera!,

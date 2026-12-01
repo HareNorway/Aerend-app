@@ -6,6 +6,7 @@ import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart';
 import '../kit/bergen_perf.dart';
 import '../lopet/lopet_copy.dart';
+import 'sp_loop.dart';
 import 'sporing_bits.dart' show rgba;
 import 'sporing_copy.dart';
 
@@ -226,9 +227,10 @@ class _Linje extends StatelessWidget {
 /// loop. Still with reduced motion.
 ///
 /// Heat review 2026-12-01 (fixes C, F): the band is away for the first 58 % of every loop, and the clock used to
-/// tick on every vsync through that too. It is an [LfLoop] now with that hold ([LfStille]): asleep until just before
-/// the band comes, resting while the tile is off the screen, on the 30 fps takt when the phone is idle. No sweep in
-/// the `lite` tier or on a hot phone (the tile is the same without it).
+/// tick on every vsync through that too. It is an [SpLoop] now with that hold ([LfStille]): asleep until just before
+/// the band comes, resting while the tile is off the screen, and while the band crosses on the tracking screen's
+/// shared pace (20 frames a second, [SpPulje]). No sweep in the `lite` tier or on a hot phone (the tile is the same
+/// without it).
 class _Sveip extends StatelessWidget {
   const _Sveip();
 
@@ -248,7 +250,7 @@ class _Sveip extends StatelessWidget {
                   // The band runs over the whole tile (its padding included), as the design's `left:0` band does.
                   final w = box.maxWidth + 17;
                   final band = w * .42;
-                  return LfLoop(
+                  return SpLoop(
                     stille: _stille,
                     builder: (context, ms, _) {
                       final p = (ms / _periode) % 1.0;

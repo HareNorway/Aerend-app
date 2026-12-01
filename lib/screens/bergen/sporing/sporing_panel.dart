@@ -15,6 +15,7 @@ import '../ai/ai_bits.dart';
 import 'leveringskode_card.dart';
 import 'sp_lopet_flis.dart';
 import 'sporing_bits.dart';
+import 'sp_loop.dart';
 import 'sporing_copy.dart';
 import '../../../networking/ops/cus_api.dart' show CusIssue;
 import '../hjelp/noe_galt_sheet.dart' show IssueSakRad, NoeGaltRad;
@@ -576,7 +577,7 @@ class _Veileder extends StatelessWidget {
       shadows: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .25)), CssShadow(0, 10, 18, -12, rgba(4, 18, 26, .8))],
       child: Row(
         children: [
-          LfLoop(
+          SpLoop(
             builder: (context, t, child) {
               // guideGlod 2.6s
               final p = (t / 2600) % 1.0;
@@ -2208,7 +2209,7 @@ class _PulsPrikk extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 8,
     height: 8,
-    child: LfLoop(
+    child: SpLoop(
       builder: (context, t, _) {
         final e = cssEaseOut.transform((t % 1800) / 1800);
         return Stack(

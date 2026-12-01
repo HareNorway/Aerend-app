@@ -144,8 +144,9 @@ void main() {
     final m = await k.kjor(10);
     final t = k.teller;
     debugPrint('PERF_KART_TEST door 60 Hz: $m · ticks ${t.tikk - t0.tikk} · setState ${t.setStates - t0.setStates}');
-    // (The frames still drawn here are the door card's own glow and bell loops, not the map's.)
     expect(t.tikk - t0.tikk, 0, reason: 'was 600: the ticker, the 10 fps markers and the three polylines every frame (vedHuset > 0)');
+    // What is still drawn: the door card's glow and bell and the door's rings, 20 times a second together.
+    expect(m.rammer, inInclusiveRange(190, 210), reason: 'was 600');
     expect(t.setStates - t0.setStates, 0);
     expect((m.meldinger, m.linjer, m.ring), (0, 0, 0));
     expect(k.st.sirkler, isEmpty, reason: 'no ring at the door');
