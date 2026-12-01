@@ -247,6 +247,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   final Set<int> _storesLoading = {};
   int _storesRequestSeq = 0;
 
+  /// The delivery position the store rails were fetched for, and a counter
+  /// that moves when it changes: the rails are asked for with that position
+  /// and kept per category, so a new address makes every kept list stale
+  /// ([_nyAdresse]) and an answer still on its way for the old one is dropped.
+  String? _storesPos;
+  int _storesGen = 0;
+
   /// Floats the user sank / banned this session (`gjemt`).
   final Set<String> _hiddenFloats = {};
 
@@ -307,7 +314,10 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     _introPlayed = true;
     _bloc = HomeBloc(context, this, false);
     _adrKilde = BergenAdrKilde(_bloc);
-    _adrSub = _bloc.deliveryAddress.listen(_hentHodeEta);
+    _adrSub = _bloc.deliveryAddress.listen((a) {
+      _nyAdresse(a);
+      _hentHodeEta(a);
+    });
     _scroll.addListener(_onScroll);
     // Onboarding: the tour's scroll-into-view must count the sheet's slide
     // (`min(212, offset)`) on top of the list's own movement.
@@ -1550,6 +1560,23 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     });
   }
 
+  /// A new delivery address: the kept store rails were for the old position
+  /// (distance, delivery reach, order), so they are dropped and the rail in
+  /// view is asked for again. The first address of a start only sets the
+  /// position — the rails are fetched for it anyway.
+  void _nyAdresse(AddressListItem? a) {
+    if (a == null) return;
+    final pos = '${a.lat},${a.long}';
+    final forrige = _storesPos;
+    _storesPos = pos;
+    if (forrige == null || forrige == pos || !mounted) return;
+    setState(() {
+      _storesGen++;
+      _storesByCat.clear();
+      _storesLoading.clear();
+    });
+  }
+
   void _ensureStores(BergenCategory cat) {
     if (cat.id == 0) return;
     if (_storesByCat.containsKey(cat.id) || _storesLoading.contains(cat.id)) {
@@ -1557,10 +1584,12 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     }
     _storesLoading.add(cat.id);
     final seq = ++_storesRequestSeq;
+    final gen = _storesGen;
     _storeRepo
         .fetch(cat.id, surface: 'home')
         .then((list) {
-          if (!mounted) return;
+          // An answer for the address before the last change is not shown.
+          if (!mounted || gen != _storesGen) return;
           setState(() {
             _storesLoading.remove(cat.id);
             _storesByCat[cat.id] = [for (final s in list) _storeFromList(s)];
@@ -1571,7 +1600,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
         })
         .catchError((Object e) {
           logd('BergenHome', 'stores for ${cat.id}: $e');
-          if (!mounted) return;
+          if (!mounted || gen != _storesGen) return;
           setState(() {
             _storesLoading.remove(cat.id);
             if (seq == _storesRequestSeq) _storesByCat[cat.id] = const [];
