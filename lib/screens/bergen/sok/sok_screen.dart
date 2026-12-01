@@ -24,11 +24,11 @@ import '../kit/bergen_kit.dart';
 import '../kit/bergen_motion.dart';
 import 'sok_copy.dart';
 import 'sok_oversikt.dart';
-import '../kit/bergen_perf.dart';
 import '../../../ui/kit/ae_haptic.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// `sok` (L5122–5297 in `Ærend Kunde Launch.dc.html`).
 ///
@@ -1689,7 +1689,8 @@ class _StoreRow extends StatelessWidget {
                 height: 52 * s,
                 radius: 16 * s,
                 child: b.bannerUrl != null
-                    ? Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                    // Perf Step 7 (C7): the 52 px tile is decoded at its own size, not at the screen's width.
+                    ? BergenBilde.nett(cacheWidth: BergenBilde.bredde(context, 52 * s),
                         b.bannerUrl!,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const _StoreFallback(),
@@ -1869,7 +1870,7 @@ class _ProductCard extends StatelessWidget {
                     radius: 16 * s,
                     edge: false,
                     child: p.imageUrl != null
-                        ? Image.network(cacheWidth: BergenPerf.decodeWidth, 
+                        ? BergenBilde.nett(cacheWidth: BergenBilde.bredde(context, c.maxWidth, h: c.maxHeight),
                             p.imageUrl!,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => fallback,

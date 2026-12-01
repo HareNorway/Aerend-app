@@ -32,6 +32,7 @@ import '../meg/meg_screen.dart' show MegApne;
 import '../../common/notifications/notifications_repo.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../onboarding/onb_tips.dart';
+import '../kit/bergen_bilde.dart';
 
 // ── Varsler panel (Gap Step 1) ──────────────────────────────────────────────
 // New Bergen `vsAapent` (L8524–8627, logic `apneVarsler` / `varslerVals`
@@ -1701,7 +1702,7 @@ class _Bilder extends StatelessWidget {
             bg: [CssLinear(160, _fyll[i])],
             shadows: const [CssShadow.inset(0, 1, 0, 0, Color.fromRGBO(255, 255, 255, .5)), CssShadow(0, 6, 12, -8, Color.fromRGBO(4, 18, 26, .8))],
             child: i < urls.length
-                ? Image.network(urls[i], fit: BoxFit.cover, width: double.infinity, height: 64, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                ? BergenBilde.nett(urls[i], fit: BoxFit.cover, width: double.infinity, height: 64, errorBuilder: (_, __, ___) => const SizedBox.shrink())
                 : const SizedBox.expand(),
           ),
         ),

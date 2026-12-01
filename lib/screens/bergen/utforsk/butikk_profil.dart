@@ -32,6 +32,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../kit/del_trygt.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_bilde.dart';
 
 /// Butikkprofil (new Bergen L10189–10290, `bpVals` L16721): the store's
 /// page in Ærend Feed — the header (back, name, the «bergensk» dot), the
@@ -923,7 +924,8 @@ class _Flis extends StatelessWidget {
                       );
                     },
                     child: CachedNetworkImage(
-                      imageUrl: _bildeUrl(p),
+                      // Perf Step 7 (C7): a Cloudinary picture is asked for at the width it is decoded at.
+                      imageUrl: BergenBilde.url(_bildeUrl(p), stor ? BergenPerf.decodeWidth : (BergenPerf.decodeWidth ~/ 2)),
                       fit: BoxFit.cover,
                       alignment: _pos[i % _pos.length],
                       memCacheWidth: stor ? BergenPerf.decodeWidth : (BergenPerf.decodeWidth ~/ 2),
@@ -1392,7 +1394,7 @@ class _ViserKort extends StatelessWidget {
               children: [
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment(-.26, -.97), end: Alignment(.26, .97), colors: [Color(0xFFF6E7C8), Color(0xFFD9A254)]))),
                 if (p.hasMedia)
-                  CachedNetworkImage(imageUrl: _bildeUrl(p), fit: BoxFit.cover, memCacheWidth: BergenPerf.decodeWidth, errorWidget: (_, _, _) => const SizedBox.shrink())
+                  CachedNetworkImage(imageUrl: BergenBilde.url(_bildeUrl(p), BergenPerf.decodeWidth), fit: BoxFit.cover, memCacheWidth: BergenPerf.decodeWidth, errorWidget: (_, _, _) => const SizedBox.shrink())
                 else
                   Positioned(
                     left: 18,

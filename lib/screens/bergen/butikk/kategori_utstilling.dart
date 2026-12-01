@@ -16,6 +16,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../../common/auth/launch/lf_css.dart' show CssShadow;
+import '../kit/bergen_bilde.dart';
 
 /// Lys plan: a design shadow list as Flutter shadows, scaled (CSS paints the
 /// first on top; insets are left out, as the dark side leaves them out).
@@ -1325,7 +1326,7 @@ class _KatMoteUtstillingState extends State<KatMoteUtstilling> {
           MoteSkiveVare(
             navn: v.navn,
             pris: kr(v.prisKr),
-            bilde: v.bildeUrl == null ? null : ResizeImage(NetworkImage(v.bildeUrl!), width: BergenPerf.decodeWidth),
+            bilde: v.bildeUrl == null ? null : BergenBilde.kilde(v.bildeUrl!, cacheWidth: BergenPerf.decodeWidth),
             sitat: v.sitat == null ? null : '«${v.sitat}»',
             hvem: [v.hvem, v.butikk].whereType<String>().where((s) => s.isNotEmpty).join(', '),
           ),

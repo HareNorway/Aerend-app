@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 
 import '../../common/auth/launch/lf_css.dart' show jakarta, kf;
 import 'bergen_perf.dart';
+import 'bergen_bilde.dart';
 
 /// TestFlight 6 feedback («the animation that shows live that the product is added to the basket is missing»): the
 /// design's `flyTilKurv()` (25 Nov prototype). A copy of the dish lifts off its picture, squashes, arcs up and over
@@ -233,7 +234,7 @@ class _Fly {
       ),
     );
     if (u == null || u.isEmpty) return varm;
-    return Image.network(u, cacheWidth: BergenPerf.decodeWidth, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => varm);
+    return BergenBilde.nett(u, cacheWidth: BergenPerf.decodeWidth, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => varm);
   }
 
   void _land() {
