@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:aerend_customer/screens/common/orderHistory/order_detail/order_detail_dl.dart';
@@ -26,8 +27,8 @@ class OrderDetailBloc extends Bloc {
       try {
         // Raw API response log to help debug pickup-at-store orders.
         final raw = await _orderDetailRepo.getOrderDetailApi(orderId);
-        // ignore: avoid_print
-        print('OrderDetailApi (order_id=$orderId) response: $raw');
+        // Debug builds only: a whole order answer does not belong in a release log (perf review C10).
+        if (kDebugMode) debugPrint('OrderDetailApi (order_id=$orderId) response: $raw');
 
         var response = OrderDetailPojo.fromJson(raw);
         if (!state.mounted) return;

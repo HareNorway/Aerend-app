@@ -116,6 +116,12 @@ abstract class AegilAppApi {
 class AegilAppRepo implements AegilAppApi {
   ApiBaseHelper get _api => ApiBaseHelper(baseUrl: ApiConst.baseAgentUrl);
 
+  /// Perf review C5: the calls where the server waits for a language model (the chat turn, the weekly basket, the
+  /// dinner plan, gifts, the package scan, the door text) keep a longer wait than the 20 s default; the two that
+  /// place / confirm a payment keep the payment profile's. Every other call here is a plain read or write.
+  static Future<T> _ai<T>(Future<T> Function() call) => ApiTimeouts.ai.run(call);
+  static Future<T> _betaling<T>(Future<T> Function() call) => ApiTimeouts.payment.run(call);
+
   Map<String, dynamic> _auth() => {
     ApiParam.paramUserId: prefGetInt(prefUserId),
     ApiParam.paramAccessToken: prefGetString(prefAccessToken),
@@ -139,7 +145,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<AegilTurn?> chat({String? text, String? intent, int? storeId, String? category, String? recipient, String? conversationId, int? orderId, String? chipId, String? screen, int? sessionId}) async {
     try {
-      final json = _ok(await _api.post('chat', body: {
+      final json = _ok(await _ai(() => _api.post('chat', body: {
         ..._auth(),
         if (text != null) 'text': text,
         if (intent != null) 'intent': intent,
@@ -153,7 +159,7 @@ class AegilAppRepo implements AegilAppApi {
         if (orderId != null) 'order_id': orderId,
         // The delivery point Søk uses, so «billigst i nærheten» searches the stores that deliver here.
         ..._near(),
-      }));
+      })));
       return json == null ? null : AegilTurn.fromJson(json);
     } catch (_) {
       return null;
@@ -364,7 +370,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<AegilTurn?> photoOrder(List<String> items) async {
     try {
-      final json = _ok(await _api.post('photo-order', body: {..._auth(), 'items': items}));
+      final json = _ok(await _ai(() => _api.post('photo-order', body: {..._auth(), 'items': items})));
       return json == null ? null : AegilTurn.fromJson(json);
     } catch (_) {
       return null;
@@ -374,7 +380,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<String?> doorNote(String note) async {
     try {
-      final json = _ok(await _api.post('door-note', body: {..._auth(), 'note': note}));
+      final json = _ok(await _ai(() => _api.post('door-note', body: {..._auth(), 'note': note})));
       return json?['courier_line'] as String?;
     } catch (_) {
       return null;
@@ -447,7 +453,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<({WeeklyOrder? weekly, String? feil})> buildWeekly({bool force = false}) async {
     try {
-      final r = await _api.post('me/weekly/build', body: {..._auth(), if (force) 'force': true});
+      final r = await _ai(() => _api.post('me/weekly/build', body: {..._auth(), if (force) 'force': true}));
       return (weekly: _weekly(_ok(r)), feil: _feil(r));
     } catch (_) {
       return (weekly: null, feil: null);
@@ -485,7 +491,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<({WeeklyConfirmation? conf, String? feil})> weeklyCheckout(int id) async {
     try {
-      final r = await _api.post('me/weekly/$id/checkout', body: _auth());
+      final r = await _betaling(() => _api.post('me/weekly/$id/checkout', body: _auth()));
       final json = _ok(r);
       return (conf: json == null ? null : WeeklyConfirmation.fromJson(json), feil: _feil(r));
     } catch (_) {
@@ -496,7 +502,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<({WeeklyConfirmResult? res, String? feil})> weeklyConfirm(int id, String confirmToken, {String payment = 'vipps'}) async {
     try {
-      final r = await _api.post('me/weekly/$id/confirm', body: {..._auth(), 'confirm_token': confirmToken, 'payment': payment});
+      final r = await _betaling(() => _api.post('me/weekly/$id/confirm', body: {..._auth(), 'confirm_token': confirmToken, 'payment': payment}));
       final json = _ok(r);
       return (res: json == null ? null : WeeklyConfirmResult.fromJson(json), feil: _feil(r));
     } catch (_) {
@@ -570,12 +576,12 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<List<DinnerDay>?> setDinnerPlan(String week, int weekday, {String? choiceType, int? storeProductId}) async {
     try {
-      final json = _ok(await _api.post('me/dinner_plans/$week', body: {
+      final json = _ok(await _ai(() => _api.post('me/dinner_plans/$week', body: {
         ..._auth(),
         'weekday': weekday,
         if (choiceType != null) 'choice_type': choiceType,
         if (storeProductId != null) 'store_product_id': storeProductId,
-      }));
+      })));
       return json == null ? null : ((json['plan'] as List?) ?? const []).whereType<Map>().map((e) => DinnerDay.fromJson(e.cast<String, dynamic>())).toList();
     } catch (_) {
       return null;
@@ -609,7 +615,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<({GiftResult? gift, String? feil})> giftBrief({String text = '', Map<String, dynamic> fields = const {}}) async {
     try {
-      final r = await _api.post('me/gifts/brief', body: {..._auth(), if (text.isNotEmpty) 'text': text, ...fields});
+      final r = await _ai(() => _api.post('me/gifts/brief', body: {..._auth(), if (text.isNotEmpty) 'text': text, ...fields}));
       return (gift: _gift(_ok(r)), feil: _feil(r));
     } catch (_) {
       return (gift: null, feil: null);
@@ -619,7 +625,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<GiftResult?> giftMore(int id) async {
     try {
-      return _gift(_ok(await _api.post('me/gifts/$id/more', body: _auth())));
+      return _gift(_ok(await _ai(() => _api.post('me/gifts/$id/more', body: _auth()))));
     } catch (_) {
       return null;
     }
@@ -628,7 +634,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<GiftResult?> giftCard(int id, String action, {String? text}) async {
     try {
-      return _gift(_ok(await _api.post('me/gifts/$id/card', body: {..._auth(), 'action': action, if (text != null) 'text': text})));
+      return _gift(_ok(await _ai(() => _api.post('me/gifts/$id/card', body: {..._auth(), 'action': action, if (text != null) 'text': text}))));
     } catch (_) {
       return null;
     }
@@ -657,8 +663,8 @@ class AegilAppRepo implements AegilAppApi {
   Future<({ReorderResult? scan, String? feil})> reorderScan({String? filePath, String? dataUrl}) async {
     try {
       final r = filePath != null
-          ? await _api.postFormData('me/reorder/scan', body: {..._auth(), 'photo': await MultipartFile.fromFile(filePath, filename: 'pakke.jpg')})
-          : await _api.post('me/reorder/scan', body: {..._auth(), 'image': dataUrl});
+          ? await _ai(() async => _api.postFormData('me/reorder/scan', body: {..._auth(), 'photo': await MultipartFile.fromFile(filePath, filename: 'pakke.jpg')}))
+          : await _ai(() => _api.post('me/reorder/scan', body: {..._auth(), 'image': dataUrl}));
       return (scan: _scan(_ok(r)), feil: _feil(r));
     } catch (_) {
       return (scan: null, feil: null);
@@ -678,7 +684,7 @@ class AegilAppRepo implements AegilAppApi {
   @override
   Future<DoorResult?> doorParse(int addressId, String text) async {
     try {
-      return _door(_ok(await _api.post('me/addresses/$addressId/door/parse', body: {..._auth(), 'text': text})));
+      return _door(_ok(await _ai(() => _api.post('me/addresses/$addressId/door/parse', body: {..._auth(), 'text': text}))));
     } catch (_) {
       return null;
     }

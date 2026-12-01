@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:app_badge_plus/app_badge_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -334,7 +335,8 @@ class PushNotificationService {
     FirebaseMessaging.instance
         .getToken()
         .then((token) async {
-          debugPrint("$tag FCM getToken: ${token ?? 'null'}");
+          // Debug builds only: the device token does not belong in a release log (perf review C10).
+          if (kDebugMode) debugPrint("$tag FCM getToken: ${token ?? 'null'}");
           if (token != null) {
             await prefSetString(prefDeviceToken, token);
             if (prefGetInt(prefUserId) > 0) {

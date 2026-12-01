@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -40,7 +41,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
         },
         onNavigationRequest: (navigation) {
           String navigationUrl = navigation.url;
-          debugPrint('navigation to $navigationUrl');
+          // Debug builds only: payment URLs carry references (perf review C10).
+          if (kDebugMode) debugPrint('navigation to $navigationUrl');
           if (navigationUrl.contains(widget.successUrl)) {
             Navigator.pop(context, true);
             return NavigationDecision.prevent;
