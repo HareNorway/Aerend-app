@@ -629,6 +629,11 @@ class AegilPositur {
   /// One frame of [dt] seconds at clock [t] (seconds). [skjermDx] is the route direction's x-component on the screen
   /// (unit vector; north up, so sin of the bearing). [vedHuset] is the swing-in's share (0–1, [svingInn]); [ankomst]
   /// seconds since he came to rest at the house (null before).
+  ///
+  /// Heat review 2026-12-01 (the map passes these; the defaults are the design's every-frame look): [pust] false
+  /// leaves out the breathing while he stands (0.9 dp, 0.8° over 3 s — it alone kept the marker changing for ever);
+  /// [gange] false leaves out the ride's bob and the walk's sway too (the `lite` tier, a hot phone); [brat] true
+  /// jumps the lean and the lines to their targets (no continuous animation: the `still` tier, reduced motion).
   void oppdater({
     required double dt,
     required double t,
@@ -638,6 +643,9 @@ class AegilPositur {
     double vedHuset = 0,
     double? ankomst,
     bool reduserBevegelse = false,
+    bool pust = true,
+    bool gange = true,
+    bool brat = false,
   }) {
     final c = f.cruise <= 0 ? 1.0 : f.cruise;
     final vr = f.stale ? 0.0 : math.min(1.0, f.v / c / .45);
@@ -658,8 +666,9 @@ class AegilPositur {
       gy = -(kjoretoy == Kjoretoy.bil ? 3.5 : 5) * (1 - math.cos(ph)) / 2;
       gr = 0;
     }
-    gy = gy * _gA + (1 - _gA) * (-.9 * (1 - math.cos(pu)) / 2);
-    gr = gr * _gA + (1 - _gA) * (-.8 * math.sin(pu));
+    final ga = gange ? _gA : 0.0, pa = pust ? 1 - _gA : 0.0;
+    gy = gy * ga + pa * (-.9 * (1 - math.cos(pu)) / 2);
+    gr = gr * ga + pa * (-.8 * math.sin(pu));
     if (ankomst != null && ankomst >= 0 && ankomst < .5 && !reduserBevegelse) {
       final u = ankomst / .5;
       gy -= 6 * math.sin(math.pi * u) * (1 - u * .3);
@@ -671,9 +680,9 @@ class AegilPositur {
     hopp = gy;
     sving = gr;
     final leanMaal = f.inMotion ? 0.0 : -3.5;
-    _lean += (leanMaal - _lean) * math.min(1.0, dt / .2); // ≈ 600 ms to settle (3 τ)
+    _lean += (leanMaal - _lean) * (brat ? 1.0 : math.min(1.0, dt / .2)); // ≈ 600 ms to settle (3 τ)
     final linjeMaal = f.inMotion ? ((f.v / c - .25) * 1.8).clamp(0.0, 1.0) : 0.0;
-    _linjer += (linjeMaal - _linjer) * math.min(1.0, dt / .083); // ≈ 250 ms
+    _linjer += (linjeMaal - _linjer) * (brat ? 1.0 : math.min(1.0, dt / .083)); // ≈ 250 ms
     // Facing (MSA §6.1): only when the route has passed 12° beyond straight up or down (sin 12° ≈ 0.208); beside the
     // house he faces left while swinging in and turns to the house 220 ms after coming to rest.
     if (vedHuset > 0) {

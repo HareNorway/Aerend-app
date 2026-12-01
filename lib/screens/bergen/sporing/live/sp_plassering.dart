@@ -133,6 +133,9 @@ class SpBoks {
   double? _ut;
   bool _vis = false;
 
+  /// A move of more than 36 dp is under way: faded out, about to jump and fade in.
+  bool get flytter => _ut != null;
+
   /// One frame: [t] the clock (s), [dt] since the last frame (s), [skalVises] false at the door, before Ægil is shown,
   /// and when the stale/arrival states hide it. Returns the box's top-left and whether it shows (the widget fades
   /// 160 ms on the change). The place is kept until it is ruled out or another is better by more than 60; it follows
@@ -269,6 +272,15 @@ class SpBrikke {
 
   int? valgt;
   double? _start;
+
+  /// Seconds left of the first [ventS] at clock [t] (the chip is judged for real when they have passed), or null when
+  /// they are over or the chip has not been placed yet.
+  double? ventIgjen(double t) {
+    final s = _start;
+    if (s == null) return null;
+    final igjen = s + ventS - t;
+    return igjen > 0 ? igjen : null;
+  }
 
   /// The chip's offset from the pin's tip (its top-left) at clock [t] (s). The first place until [ventS] after the
   /// first call; then the best, changing only when better by more than 40 (or as good and earlier in the list). The

@@ -10,6 +10,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../../data/ops/tracking_snapshot.dart';
 import '../../../common/auth/launch/lf_css.dart';
 import '../../kit/ae_kart.dart';
+import '../../kit/bergen_perf.dart';
 import '../sporing_bits.dart';
 import '../sporing_copy.dart';
 import '../sporing_live.dart';
@@ -25,7 +26,72 @@ import 'sp_merc.dart';
 import 'sp_plassering.dart';
 import 'sp_rute.dart';
 import 'sp_skala.dart';
+import 'sp_takt.dart';
 import 'tracking_motion.dart';
+
+/// The live map's pace (heat review 2026-12-01, fixes B, C, F, G): how often it works, sends and pulses. Not look:
+/// the places, sizes and colours are [SpLiveTokens]'.
+abstract final class SpKartTakt {
+  /// A frame (the model, the places): 30 a second while something moves; 15 in the `lite` tier or on a hot phone.
+  /// Nothing at all while nothing moves.
+  static const double steg = 1 / 30, stegSparsom = 1 / 15;
+
+  /// Marker updates to the platform: at most 15 a second (8 in `lite` / hot). Every changed marker is sent whole,
+  /// icon included, and decoded twice on Android.
+  static const double push = 1 / 15, pushSparsom = 1 / 8;
+
+  /// The home ring: 5 updates a second (2 in `lite` / hot).
+  static const double ring = 1 / 5, ringSparsom = 1 / 2;
+
+  /// Without continuous animation the ring is drawn once: the pulse's frame where it is 32 dp wide.
+  static const double ringStilleU = .27;
+
+  /// How long after the last visible change the ticker keeps going (the eases' tails: the lean's last half degree
+  /// comes 140 ms after the one before it; the chip is judged every 200 ms).
+  static const double ro = .45;
+
+  /// Slower than this on the screen (device pixels a second) Ægil is not «moving»: his next frame comes when he has
+  /// moved a pixel.
+  static const double kravlPx = 2;
+
+  /// What counts as a change of a marker: half a degree of rotation (0° upright and −3.5° with a foot down are both
+  /// exact), a hundredth of alpha (the wedge's 95 % is exact), a device pixel of anchor and half a one of place.
+  static const double rotGrad = .5, alfa = .01;
+
+  /// [x] to the nearest [steg].
+  static double kv(double x, double steg) => (x / steg).roundToDouble() * steg;
+}
+
+/// The live map's counters (debug and profile builds print them as `PERF_KART` every 5 s; tests read them).
+class SpKartTeller {
+  /// Ticker callbacks, frames worked out (the model stepped, the places computed), setState calls.
+  int tikk = 0, rammer = 0, setStates = 0;
+
+  /// Marker messages to the platform, and the markers in them (new, changed or gone).
+  int markorPush = 0, markorer = 0;
+
+  /// Route (the three polylines) and ring (the circle) updates.
+  int linjePush = 0, ringPush = 0;
+
+  static const Duration hvert = Duration(seconds: 5);
+
+  SpKartTeller kopi() => SpKartTeller()
+    ..tikk = tikk
+    ..rammer = rammer
+    ..setStates = setStates
+    ..markorPush = markorPush
+    ..markorer = markorer
+    ..linjePush = linjePush
+    ..ringPush = ringPush;
+
+  /// Per second since [fra], [sek] seconds ago.
+  String linje(SpKartTeller fra, double sek, {required String modus, required bool hviler}) {
+    String r(int naa, int da) => ((naa - da) / sek).toStringAsFixed(1);
+    return 'PERF_KART ticks=${r(tikk, fra.tikk)}/s frames=${r(rammer, fra.rammer)}/s setState=${r(setStates, fra.setStates)}/s '
+        'markerPush=${r(markorPush, fra.markorPush)}/s markers=${r(markorer, fra.markorer)}/s lines=${r(linjePush, fra.linjePush)}/s '
+        'ring=${r(ringPush, fra.ringPush)}/s mode=$modus resting=$hviler';
+  }
+}
 
 /// **Live Tracking · the moving map** (step plan Steps 13–17; MSA §3–§9, §12, §14; v1.1 §7–§8).
 ///
@@ -41,6 +107,15 @@ import 'tracking_motion.dart';
 /// Every place on the screen comes from Web Mercator maths on the camera ([SpVindu]), never a map call per frame. The
 /// model ([TrackingMotion]) says where Ægil is drawn; the snapshot says everything else. All business numbers come
 /// from the snapshot's `config`. With `tracking.live_marker` off, the screen keeps the old map ([AeKart]).
+///
+/// **Pace** (heat review 2026-12-01, [SpKartTakt]): everything that moves on the map is a marker, and a changed marker
+/// is sent whole to the platform and its PNG decoded there, so the map works as little as the look allows. One
+/// ticker, 30 frames a second on any screen ([SpTakt]) while something moves and none at all while nothing does — a
+/// position, a snapshot, a touch, the camera or a timer for the next thing that is due wakes it ([_vekk], [_hvil]).
+/// A marker is sent only when it would look different (half a device pixel, half a degree, a hundredth of alpha,
+/// [_flett]), at most 15 times a second; the route when its split has moved; the ring 5 times a second, from a timer
+/// while the ticker rests. In the app's `lite` tier or on a hot phone: 8 marker updates a second, no bob, no motion
+/// lines; in `still` (reduced motion): a frame per change. Debug and profile builds print `PERF_KART` every 5 s.
 class SpLiveKart extends StatefulWidget {
   const SpLiveKart({
     super.key,
@@ -155,6 +230,39 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   double _t = 0, _tegnet = -1, _vurdert = -1, _brikkeVurdert = -1, _ringOppdatert = -1;
   bool _synlig = true;
 
+  // ── Heat review 2026-12-01: the pace, the rest and the tiers (see «the pace» below) ───────────────────────────
+  late final SpTakt _takt;
+  BergenTier _tier = BergenTier.full;
+  double _dpr = 3;
+  ValueListenable<bool>? _modus;
+  Timer? _vekker, _ringTimer, _tellerTimer;
+
+  /// The ticker rests (muted): nothing moves. [_etterHvile]: the next frame is the first after a rest.
+  bool _hviler = false, _etterHvile = false;
+
+  /// The ticker's elapsed time at the last frame (null after a restart), the last visible change and the last
+  /// marker message (the map's clock), the wall clock at the last tick.
+  Duration? _tegnetE;
+  double _sistEndring = -9, _sistPush = -9;
+  int _klokkeVedTick = _klokkeUs();
+
+  /// This frame's verdict: something animates (the next frame at once); else seconds until the next thing is due.
+  bool _aktiv = true;
+  double? _om;
+  bool _ringSynlig = false, _kameraSjekk = true;
+  String? _byggNokkel;
+
+  final SpKartTeller _teller = SpKartTeller();
+  SpKartTeller _tellerFra = SpKartTeller();
+
+  /// The counters since the map appeared (tests; `PERF_KART` prints them per second).
+  @visibleForTesting
+  SpKartTeller get teller => _teller;
+
+  /// The ticker rests (tests).
+  @visibleForTesting
+  bool get hviler => _hviler;
+
   GoogleMapController? _ctl;
   CameraPosition? _cam;
   CameraPosition? _startKamera;
@@ -221,11 +329,12 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   double get _gulvZoom => _gulv == null ? _minZoom : math.max(_minZoom, _gulv!);
 
   void _laerGulv(double zoom) {
+    final t = _naaT();
     if (_gulv != null && zoom < _gulv! - .02) _gulv = null;
     if (_utZoom == null || zoom < _utZoom! - .005) {
       _utZoom = zoom;
-      _utT = _t;
-    } else if (_t - _utT > .2 && zoom <= _minZoom + 3) {
+      _utT = t;
+    } else if (t - _utT > .2 && zoom <= _minZoom + 3) {
       _gulv = zoom;
     }
   }
@@ -259,7 +368,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (ark is! RenderBox || meg is! RenderBox || !ark.attached || !meg.attached || _fs > 0) return;
     final topp = meg.globalToLocal(ark.localToGlobal(Offset.zero)).dy;
     final d = (_kortR.bottom - topp).clamp(0.0, _kortR.height);
-    if (_dekkMalt == null || (d - _dekkMalt!).abs() > .5) setState(() => _dekkMalt = d);
+    if (_dekkMalt == null || (d - _dekkMalt!).abs() > .5) {
+      _sett(() => _dekkMalt = d);
+      _vekk();
+    }
   }
 
   SpRekt? get _budBrikke => widget.fullskjermMaal ? widget.budBrikkeFull : widget.budBrikke;
@@ -297,6 +409,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (_vedDora) _framme();
     _startKamera = _kameraFor(_maal() ?? KameraMaal(lat: _hjem?.$1 ?? 60.39, lng: _hjem?.$2 ?? 5.32, zoom: 15));
     _ticker = createTicker(_tick)..start();
+    _takt = SpTakt(_ticker, modus: () => TickerMode.getNotifier(context));
+    BergenPerf.varme.addListener(_perfEndret);
+    _startTeller();
     widget.fullskjerm?.addListener(_fsEndret);
     unawaited(_lastBilder());
     // The map can first appear at the door (a stage jump): the signal rule judges that arrival too.
@@ -308,6 +423,20 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   void _lesConfig() {
     _kp = KameraParams.fromConfig(_s.config.values);
     _kamera = SpKamera(_kp);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Fix F: the app's motion tier (`still` under reduced motion) and, with [BergenPerf.varme], its heat level.
+    _tier = BergenPerf.of(context);
+    _dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3;
+    final m = TickerMode.getNotifier(context);
+    if (!identical(m, _modus)) {
+      _modus?.removeListener(_modusEndret);
+      _modus = m..addListener(_modusEndret);
+    }
+    _vekk();
   }
 
   @override
@@ -338,16 +467,27 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (old.fullskjermMaal != widget.fullskjermMaal) _nyttVindu();
     _vurderSignal();
     if (_s.courier?.vehicleKind != old.snap.courier?.vehicleKind) unawaited(_lastBilder());
+    // A new position, snapshot or layout: a frame (it rests again if nothing moves).
+    _vekk();
   }
 
   void _fsEndret() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _sett(() {});
+    _vekk();
   }
 
   @override
   void dispose() {
     widget.fullskjerm?.removeListener(_fsEndret);
     WidgetsBinding.instance.removeObserver(this);
+    BergenPerf.varme.removeListener(_perfEndret);
+    _modus?.removeListener(_modusEndret);
+    _vekker?.cancel();
+    _ringTimer?.cancel();
+    _tellerTimer?.cancel();
+    _takt.stopp();
+    PerfTakt.slipp(_ticker);
     _ticker.dispose();
     super.dispose();
   }
@@ -357,10 +497,23 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     // One ticker, none when hidden (plan Step 12) — `inactive` (a notification shade, a dialog) keeps drawing.
     _synlig = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     if (_synlig && !_ticker.isActive) {
+      // The clock runs on over the time away (the ticker's own elapsed time starts again at zero).
+      _tBase = _naaT();
+      _tegnetE = null;
+      _hviler = false;
+      _etterHvile = true;
+      _kameraSjekk = true;
+      _ticker.muted = !(_modus?.value ?? true);
       _ticker.start();
+      _startTeller();
     } else if (!_synlig && _ticker.isActive) {
-      // The clock runs on from here when the ticker restarts (its own elapsed time starts again at zero).
-      _tBase = _t;
+      _vekker?.cancel();
+      _vekker = null;
+      _ringTimer?.cancel();
+      _ringTimer = null;
+      _tellerTimer?.cancel();
+      _tellerTimer = null;
+      _takt.stopp();
       _ticker.stop();
     }
   }
@@ -409,6 +562,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final ut = <String, SpBilde>{
       'aegilV': await SpLiveBilder.aegil(k, venstre: true),
       'aegilH': await SpLiveBilder.aegil(k, venstre: false),
+      if (k == Kjoretoy.sykkel) ...{
+        'aegilVL': await SpLiveBilder.aegil(k, venstre: true, medLinjer: true),
+        'aegilHL': await SpLiveBilder.aegil(k, venstre: false, medLinjer: true),
+      },
       'skygge': await SpLiveBilder.skygge(),
       'kile': await SpLiveBilder.kile(),
       'glod': await SpLiveBilder.glod(),
@@ -420,12 +577,13 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     }
     final butikk = await SpLiveBilder.butikk(logo: _s.store?.logo, navn: _s.store?.name ?? '');
     if (!mounted) return;
-    setState(() {
+    _sett(() {
       _b
         ..clear()
         ..addAll(ut);
       _butikkBilde = butikk;
     });
+    _vekk();
   }
 
   Future<void> _boksTekster(String l1, String l2) async {
@@ -433,14 +591,20 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (key == _boksTekst) return;
     _boksTekst = key;
     final b = await SpLiveBilder.boks(l1, l2);
-    if (mounted && _boksTekst == key) _boksBilde = b;
+    if (mounted && _boksTekst == key) {
+      _boksBilde = b;
+      _vekk();
+    }
   }
 
   Future<void> _brikkeTekstFor(String tekst) async {
     if (tekst == _brikkeTekst) return;
     _brikkeTekst = tekst;
     final b = await SpLiveBilder.brikke(tekst);
-    if (mounted && _brikkeTekst == tekst) _brikkeBilde = b;
+    if (mounted && _brikkeTekst == tekst) {
+      _brikkeBilde = b;
+      _vekk();
+    }
   }
 
   /// Fullscreen on or off (Step 21): the map's padding jumps to the new window at once — the camera is moved in the
@@ -461,7 +625,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final t = v0.tilVerden((nx - ox + r.width / 2, ny - oy + r.height / 2));
     final ctl = _ctl!;
     // The fit waits a moment so it starts from the moved camera.
-    _vurdert = _t - .3;
+    _vurdert = _naaT() - .3;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(ctl.moveCamera(CameraUpdate.newLatLng(LatLng(t.$1, t.$2)))));
   }
 
@@ -521,42 +685,231 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     return _kamera.folg(aegil: a ?? hjem, hjem: hjem, felt: _felt);
   }
 
+  // ── the pace (heat review 2026-12-01, fixes B, C, F, G) ───────────────────────────────────────────────────────
+
+  /// `still` (also reduced motion, and a phone at critical heat): no continuous animation — a frame per change.
+  bool get _stille => widget.reduserBevegelse || _tier == BergenTier.still || BergenPerf.varme.value >= 2;
+
+  /// `lite`, or a hot phone: fewer updates, no bob, no motion lines, a slower ring.
+  bool get _sparsom => !_stille && (_tier == BergenTier.lite || BergenPerf.varme.value >= 1);
+
+  double get _steg => _sparsom ? SpKartTakt.stegSparsom : SpKartTakt.steg;
+  double get _pushHvert => _sparsom ? SpKartTakt.pushSparsom : SpKartTakt.push;
+  double get _ringHvert => _sparsom ? SpKartTakt.ringSparsom : SpKartTakt.ring;
+
+  /// The map's clock now (s): [_t] is the last tick's; between ticks (a resting ticker, a touch, a timer) the wall
+  /// clock carries it on.
+  double _naaT() => _t + math.max(0, _klokkeUs() - _klokkeVedTick) / 1e6;
+
+  /// The wall clock (µs); a test puts its fake clock in [debugKlokkeUs].
+  @visibleForTesting
+  static int Function()? debugKlokkeUs;
+  static final Stopwatch _ur = Stopwatch()..start();
+  static int _klokkeUs() => debugKlokkeUs?.call() ?? _ur.elapsedMicroseconds;
+
+  void _sett(VoidCallback fn) {
+    _teller.setStates++;
+    setState(fn);
+  }
+
+  /// Something may have changed — a position or a snapshot, a touch, the camera, a bitmap that is ready, a timer that
+  /// is due: the ticker runs again from the next vsync, and the frame after it decides whether to go on or to rest.
+  void _vekk() {
+    if (!mounted) return;
+    _vekker?.cancel();
+    _vekker = null;
+    _ringTimer?.cancel();
+    _ringTimer = null;
+    _kameraSjekk = true;
+    if (!_hviler) return;
+    _hviler = false;
+    _etterHvile = true;
+    if (_ticker.isActive) _ticker.muted = !(_modus?.value ?? true);
+  }
+
+  /// Nothing moves (fix C): no more frames. The ticker is muted — its clock runs on — until [_vekk]; [om] seconds
+  /// from now the next thing is due (the position turning old, following coming back, a pending camera fit, a slow
+  /// crawl's next pixel), and the home ring pulses from a slow timer meanwhile (fix G).
+  void _hvil(double? om) {
+    _hviler = true;
+    _takt.stopp();
+    _ticker.muted = true;
+    _vekker?.cancel();
+    _vekker = om == null ? null : Timer(Duration(microseconds: (om * 1e6).ceil() + 2000), _vekk);
+    _ringTimer?.cancel();
+    _ringTimer = _ringSynlig && !_stille && (_modus?.value ?? true)
+        ? Timer.periodic(Duration(microseconds: (_ringHvert * 1e6).round()), (_) => _ringTikk())
+        : null;
+  }
+
+  void _modusEndret() {
+    if (_modus?.value ?? true) {
+      _vekk();
+    } else {
+      // A covered route: the ticker is muted by its TickerMode; no timers either.
+      _vekker?.cancel();
+      _vekker = null;
+      _ringTimer?.cancel();
+      _ringTimer = null;
+    }
+  }
+
+  void _perfEndret() => _vekk();
+
+  /// `PERF_KART` every 5 s in debug and profile builds (read it with `adb logcat | grep PERF_KART`): per second over
+  /// the last 5 s — ticker callbacks, frames worked out, setState calls, marker messages to the platform and the
+  /// markers in them (each is two PNG decodes on Android), route and ring updates — then the pace and whether the
+  /// ticker rests.
+  void _startTeller() {
+    if (kReleaseMode || _tellerTimer != null) return;
+    _tellerFra = _teller.kopi();
+    _tellerTimer = Timer.periodic(SpKartTeller.hvert, (_) {
+      debugPrint(_teller.linje(_tellerFra, SpKartTeller.hvert.inMicroseconds / 1e6, modus: _stille ? 'still' : (_sparsom ? 'lite' : 'full'), hviler: _hviler));
+      _tellerFra = _teller.kopi();
+    });
+  }
+
   // ── the frame ─────────────────────────────────────────────────────────────────────────────────────────────────
 
   /// Ægil is drawn: live mode, the order on the way or at the door, and a route or a position.
   bool get _aegilVis => !_status && (_l.paaVei || _vedDora) && (_m.rute != null || _posSeq >= 0);
 
   void _tick(Duration e) {
+    _takt.tikk();
     _t = _tBase + e.inMicroseconds / 1e6;
+    _klokkeVedTick = _klokkeUs();
+    _teller.tikk++;
+    if (_hviler) {
+      // Unmuted by its TickerMode (a route uncovered) while resting: as a wake.
+      _vekk();
+      _hviler = false;
+      _etterHvile = true;
+    }
+    final steg = Duration(microseconds: (_steg * 1e6).round());
+    const slakk = Duration(milliseconds: 4);
+    // The pace first (fix C): nothing — not the model either — runs on a vsync between two frames, and the ticker is
+    // muted until just before the next one ([SpTakt]; on the app's shared 30 fps takt while the phone is hot or
+    // idle), so a 120 Hz screen does not call back 120 times a second.
+    final sist = _tegnetE;
+    var naa = e;
+    if (sist != null && !_etterHvile) {
+      if (PerfTakt.paa) {
+        final n = PerfTakt.steg(e, sist, steg);
+        if (n == null) {
+          _takt.etter(e, sist, steg);
+          return;
+        }
+        naa = n;
+      } else if (e - sist < steg - slakk) {
+        _takt.etter(e, sist, steg);
+        return;
+      }
+    }
+    // The model integrates on a grid anchored to the clock, not to its calls: stepping it less often gives the same
+    // places (`tracking_motion_test.dart`).
     final f = _m.step(widget.naa());
     _f = f;
-    // ≥ 30 fps while he moves, 10 fps standing (plan Step 12).
-    final rytme = f.inMotion || _hvileT != null && _t - _hvileT! < 2 || _brikkeNaa != _brikkeTil ? 1 / 30 : 1 / 10;
-    if (_tegnet >= 0 && _t - _tegnet < rytme - .004) return;
-    final dt = _tegnet < 0 ? 1 / 30 : (_t - _tegnet).clamp(0.0, .25);
+    final dt = _tegnet < 0 || _etterHvile ? _steg : (_t - _tegnet).clamp(0.0, .25);
+    _etterHvile = false;
     _tegnet = _t;
+    _tegnetE = naa;
+    _teller.rammer++;
+    _aktiv = false;
+    _om = null;
     _ramme(f, dt);
+    if (!mounted || !_ticker.isActive) return;
+    final om = _om;
+    if (_stille) {
+      // No continuous animation: one frame per change; what is under way (a fade, the arrival) is looked at twice a
+      // second until it is done.
+      _hvil(_aktiv ? math.min(om ?? .5, .5) : om);
+    } else if (_aktiv || _t - _sistEndring < SpKartTakt.ro || (om != null && om < 2 * _steg)) {
+      _takt.etter(e, naa, steg);
+    } else {
+      _hvil(om);
+    }
+  }
+
+  /// Route and pins fade when the route is shorter than 12–18 dp on the screen (world zoom, MSA §11.1).
+  double _ruteA(SpVindu v) {
+    final rute = _m.rute;
+    final ruteDp = rute == null ? 999.0 : rute.lengde / v.meterPerDp;
+    return ((ruteDp - 12) / 6).clamp(0.0, 1.0);
+  }
+
+  /// The home ring (32 dp, 2 dp mint, scale .5 → 1.6, opacity .75 → 0 over 3.2 s) at clock [t]; without continuous
+  /// animation ([_stille]) the pulse's own frame where the ring is 32 dp wide.
+  Circle _ring(SpVindu v, (double, double) hjem, double ruteA, double t) {
+    final u = _stille ? SpKartTakt.ringStilleU : (t % 3.2) / 3.2;
+    final skala = .5 + 1.1 * Curves.easeOut.transform(u);
+    final op = u < .7 ? .75 - (.75 - .18) * (u / .7) : .18 * (1 - (u - .7) / .3);
+    return Circle(
+      circleId: const CircleId('ring'),
+      center: LatLng(hjem.$1, hjem.$2),
+      radius: 16 * skala * v.meterPerDp,
+      strokeWidth: 2,
+      strokeColor: SpLiveTokens.mint.withValues(alpha: (op * ruteA).clamp(0.0, 1.0)),
+      fillColor: Colors.transparent,
+      zIndex: 1,
+    );
+  }
+
+  /// The ring's pulse while the ticker rests (fix G): from a timer, 5 × a second (2 in `lite` / hot), never a vsync.
+  void _ringTikk() {
+    final v = vindu, hjem = _hjem;
+    if (!mounted || !_hviler || v == null || hjem == null) return;
+    final ny = _ring(v, hjem, _ruteA(v), _naaT());
+    _teller.ringPush++;
+    _sett(() => _sirkler = {ny});
+  }
+
+  /// What the build reads besides the map's layers: a change redraws.
+  String _byggNokkelNaa() => '${_folger.visSentrer}|${_klode.apen}|${_fs > 0 ? '${_pilleLinje1()}|${_pilleLinje2()}' : ''}';
+
+  void _byggSjekk() {
+    final n = _byggNokkelNaa();
+    if (n == _byggNokkel) return;
+    _byggNokkel = n;
+    _sistEndring = _t;
+    _sett(() {});
   }
 
   void _ramme(MotionFrame f, double dt) {
-    _klodeRamme(f, dt);
-    // While the globe is open the map's markers rest (snapshots and positions are still taken).
-    if (_klode.apen && _klodeA >= 1) return;
+    // Seconds until the next thing is due while the ticker rests.
+    void due(double s) {
+      if (!s.isFinite) return;
+      final x = math.max(0.0, s);
+      if (_om == null || x < _om!) _om = x;
+    }
+
+    if (_klodeRamme(f, dt)) _aktiv = true;
+    if (widget.klodeTvang && !_tvangGjort) due(3.05 - _t);
+    // While the globe is open the map's markers rest (snapshots and positions are still taken); the globe's own
+    // clock (its idle close, the opening's hold, Ægil's line) is looked at 4 × a second.
+    if (_klode.apen && _klodeA >= 1) {
+      _ringSynlig = false;
+      due(.25);
+      _byggSjekk();
+      return;
+    }
     final v = vindu;
     final hjem = _hjem;
-    if (v == null || hjem == null) return;
+    if (v == null || hjem == null) {
+      _ringSynlig = false;
+      return;
+    }
     final now = widget.naa();
-    final markers = <Marker>{};
-    final linjer = <Polyline>{};
-    final sirkler = <Circle>{};
+    final stille = _stille, sparsom = _sparsom;
+    // Fix B: marker updates go to the platform at most 15 × a second (8 in `lite` / hot); the frames between only
+    // work out where things are.
+    final kanPushe = stille || _markers.isEmpty || _t - _sistPush >= _pushHvert - .004;
+    final markers = <Marker>[];
 
-    // Route and pins fade when the route is shorter than 12–18 dp on the screen (world zoom, MSA §11.1).
     final rute = _m.rute;
-    final ruteDp = rute == null ? 999.0 : rute.lengde / v.meterPerDp;
-    final ruteA = ((ruteDp - 12) / 6).clamp(0.0, 1.0);
+    final ruteA = _ruteA(v);
 
     final hs = v.tilSkjerm(hjem);
-    _spiss = Offset(hs.$1, hs.$2);
+    final spiss = Offset(hs.$1, hs.$2);
 
     // ── Ægil.
     (double, double)? aegilSkjerm;
@@ -587,10 +940,24 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         vedHuset: _vedDora ? math.max(vedHuset, 1e-3) : vedHuset,
         ankomst: _hvileT == null ? null : _t - _hvileT!,
         reduserBevegelse: widget.reduserBevegelse,
+        // Standing he stands still (the 0.9 dp breathing alone kept his marker changing for ever); no bob in `lite`
+        // or on a hot phone; no eases without continuous animation.
+        pust: false,
+        gange: !sparsom && !stille,
+        brat: stille,
       );
       // Appear: fade in at the store over 400 ms, 0.5 s after pickup. Old: 50 %.
       final fra = _s.times.pickedUpAt;
-      final inn = fra == null ? 1.0 : ((now.difference(fra).inMilliseconds / 1000 - .5) / .4).clamp(0.0, 1.0);
+      final sidenHent = fra == null ? null : now.difference(fra).inMilliseconds / 1000;
+      final inn = sidenHent == null ? 1.0 : ((sidenHent - .5) / .4).clamp(0.0, 1.0);
+      if (sidenHent != null && inn < 1) {
+        if (inn > 0) {
+          _aktiv = true;
+        } else {
+          due(.5 - sidenHent);
+        }
+      }
+      if (f.alpha < 1) _aktiv = true;
       final a = (inn * f.alpha * (f.stale || _l.gammel ? .5 : 1) * math.max(ruteA, _vedDora ? 1 : 0)).clamp(0.0, 1.0);
       final pos = LatLng(aegilGeo!.$1, aegilGeo.$2);
       final venstre = _pose.venstre;
@@ -598,6 +965,8 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       final fig = _b[venstre ? 'aegilV' : 'aegilH'];
       final sk0 = _b['skygge'];
       final ki = _b['kile'];
+      // The shadow and the wedge stay markers of their own: the shadow lies on the ground while he bobs and leans
+      // (in his bitmap it would lift and turn with him), and the wedge lies between the two and turns to the route.
       if (sk0 != null) markers.add(_mk('skygge', pos, sk0, a: a, z: 40));
       if (ki != null && b != null) {
         final ka = AegilPositur.kile(f.igjenM, framme: f.arrived || _vedDora) * a;
@@ -605,50 +974,77 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         final kp = v.tilVerden((sk.$1 + SpLiveTokens.kileForan * math.sin(r), sk.$2 - SpLiveTokens.kileForan * math.cos(r)));
         if (ka > .01) markers.add(_mk('kile', LatLng(kp.$1, kp.$2), ki, a: ka, z: 41, rot: b - 90));
       }
-      if (fig != null) markers.add(_mk('aegil', pos, fig, a: a, z: 42, rot: rot, dy: _pose.hopp));
+      // The motion lines (none in `lite` / hot / still). At full strength on a fully shown Ægil they are in his own
+      // bitmap — the two clips drawn one over the other, what the two markers showed — so one marker moves, not two.
       final li = _b[venstre ? 'linjerV' : 'linjerH'];
-      if (li != null && _pose.linjer > .01 && !f.stale) markers.add(_mk('linjer', pos, li, a: a * _pose.linjer, z: 43, rot: rot, dy: _pose.hopp));
+      final visLinjer = li != null && !sparsom && !stille && _pose.linjer > .01 && !f.stale;
+      final hel = visLinjer && SpKartTakt.kv(a * _pose.linjer, SpKartTakt.alfa) >= 1 ? _b[venstre ? 'aegilVL' : 'aegilHL'] : null;
+      if (fig != null) markers.add(_mk('aegil', pos, hel ?? fig, a: a, z: 42, rot: rot, dy: _pose.hopp));
+      if (li != null && visLinjer && hel == null) markers.add(_mk('linjer', pos, li, a: a * _pose.linjer, z: 43, rot: rot, dy: _pose.hopp));
+
+      // ── Is he moving? (fix C.) In motion, or faster than 2 device pixels a second on the screen: the next frame.
+      // Slower: the frame when he has moved a pixel. Without continuous animation: the next position.
+      if (!stille) {
+        final px = f.v / v.meterPerDp * _dpr;
+        if (f.inMotion || px >= SpKartTakt.kravlPx) {
+          _aktiv = true;
+        } else if (px > 1 / 30) {
+          due(1 / px);
+        }
+      } else if (_m.framme && !f.arrived) {
+        due(.3); // the arrival's glide is not drawn: looked at until he is there
+      }
+      // The arrival at rest: his hop, the house's hop, the glow, the turn to the house (1.44 s in all).
+      if (_hvileT != null && _t - _hvileT! < 1.5) _aktiv = true;
+      // «Old after 20 s»: the frame that dims him.
+      final alder = _m.alder(now);
+      if (alder != null && !f.stale && !_m.framme) due(_m.p.staleAfterS - alder + .03);
     }
 
-    // ── The route: behind and ahead, split at his point (updated when he has moved 10 m, every frame in the swing-in).
+    // ── The route: behind and ahead, split at his point. Fix G: sent again when he has moved 10 m — or, in the
+    // swing-in and off the route (where his point leaves the line), 1 dp on the screen if that is less.
+    Set<Polyline>? nyeLinjer;
     if (rute != null && ruteA > 0) {
       final s = _aegilVis ? f.s.clamp(0.0, rute.lengde) : 0.0;
       final punkt = aegilGeo ?? rute.punktVed(s) ?? rute.punkter.first;
-      final flytt = _delS == null || (s - _delS!).abs() >= 10 || vedHuset > 0 || _delPunkt != punkt && f.offRoute;
-      if (flytt || _linjer.isEmpty) {
+      var flytt = _delS == null || _linjer.isEmpty || (s - _delS!).abs() >= 10;
+      final gml = _delPunkt;
+      if (!flytt && gml != null && gml != punkt && (vedHuset > 0 || f.offRoute)) {
+        final p0 = v.tilSkjerm(gml), p1 = v.tilSkjerm(punkt);
+        final dx = p0.$1 - p1.$1, dy = p0.$2 - p1.$2;
+        flytt = dx * dx + dy * dy > 1;
+      }
+      if (flytt && (kanPushe || _linjer.isEmpty)) {
         _delS = s;
         _delPunkt = punkt;
         final bak = [...rute.del(0, s), punkt];
         final foran = [punkt, ...rute.del(s, rute.lengde)];
-        linjer.addAll([
+        nyeLinjer = {
           if (_aegilVis && bak.length > 1) _pl('bak', bak, SpLiveTokens.glodBak, SpLiveTokens.ruteBak, ruteA, 1),
           _pl('halo', foran, SpLiveTokens.glodHalo, SpLiveTokens.ruteHalo, ruteA, 2),
           _pl('foran', foran, SpLiveTokens.glod, SpLiveTokens.ruteForan, ruteA, 3),
-        ]);
-      } else {
-        linjer.addAll(_linjer);
+        };
+      } else if (flytt) {
+        _aktiv = true; // waits for its turn
       }
+    } else if (_linjer.isNotEmpty) {
+      nyeLinjer = {};
     }
 
-    // ── The home ring (32 dp, 2 dp mint, scale .5 → 1.6, opacity .75 → 0 over 3.2 s; updated 10 × a second).
-    if (!_vedDora && ruteA > 0) {
-      if (_t - _ringOppdatert >= .1 || _sirkler.isEmpty) {
+    // ── The home ring. Fix G: at most 5 updates a second (2 in `lite` / hot, one drawn ring without continuous
+    // animation), none while it cannot be seen; it never keeps the ticker going ([_hvil] pulses it from a timer).
+    Set<Circle>? nyRing;
+    _ringSynlig = !_vedDora && ruteA > 0;
+    if (_ringSynlig) {
+      if (stille) {
+        final c = _ring(v, hjem, ruteA, 0);
+        if (_sirkler.length != 1 || _sirkler.first != c) nyRing = {c};
+      } else if (_sirkler.isEmpty || _t - _ringOppdatert >= _ringHvert - .004) {
         _ringOppdatert = _t;
-        final u = (_t % 3.2) / 3.2;
-        final skala = .5 + 1.1 * Curves.easeOut.transform(u);
-        final op = u < .7 ? .75 - (.75 - .18) * (u / .7) : .18 * (1 - (u - .7) / .3);
-        sirkler.add(Circle(
-          circleId: const CircleId('ring'),
-          center: LatLng(hjem.$1, hjem.$2),
-          radius: 16 * skala * v.meterPerDp,
-          strokeWidth: 2,
-          strokeColor: SpLiveTokens.mint.withValues(alpha: (op * ruteA).clamp(0.0, 1.0)),
-          fillColor: Colors.transparent,
-          zIndex: 1,
-        ));
-      } else {
-        sirkler.addAll(_sirkler);
+        nyRing = {_ring(v, hjem, ruteA, _t)};
       }
+    } else if (_sirkler.isNotEmpty) {
+      nyRing = {};
     }
 
     // ── The home pin; the house's hop and the gull glow at rest (Step 17).
@@ -703,11 +1099,14 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
           foran: foran,
         ),
         t: _t,
-        dt: dt,
+        // Without continuous animation the box stands at its place at once.
+        dt: stille ? 1 : dt,
         skalVises: visBoks,
       );
       final maalA = boksPlass.synlig ? 1.0 : 0.0;
-      _boksA += (maalA - _boksA) * math.min(1.0, dt / .16 * 2.2);
+      _boksA = stille ? maalA : _boksA + (maalA - _boksA) * math.min(1.0, dt / .16 * 2.2);
+      // Its 160 ms fade, and a move of more than 36 dp (out, jump, in), are under way.
+      if ((maalA - _boksA).abs() > .005 || _boks.flytter) _aktiv = true;
       final bi = _boksBilde;
       if (bi != null && _boksA > .01) {
         final g = v.tilVerden((boksPlass.x, boksPlass.y));
@@ -746,9 +1145,13 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
           _brikkeT0 = _t;
         }
       }
-      final u = ((_t - _brikkeT0) / .3).clamp(0.0, 1.0);
+      // It is judged for real when its first 1.8 s have passed: a frame then.
+      final vent = _brikke.ventIgjen(_t);
+      if (vent != null) due(vent + .21);
+      final u = stille ? 1.0 : ((_t - _brikkeT0) / .3).clamp(0.0, 1.0);
       final e = const Cubic(.2, .9, .3, 1).transform(u);
       _brikkeNaa = _brikkeTil == null ? null : Offset.lerp(_brikkeFra, _brikkeTil, e);
+      if (_brikkeNaa != _brikkeTil) _aktiv = true; // gliding
       final bi = _brikkeBilde;
       final o = _brikkeNaa;
       if (bi != null && o != null) {
@@ -757,28 +1160,99 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       }
     }
 
-    // ── The camera (MSA §8.3): judged 2–3 × a second and on every change.
+    // ── The camera (MSA §8.3): judged 2–3 × a second and on every change — and once after every wake; while the
+    // ticker rests, a timer brings the frame in which a fit is due (the refit rule, following coming back).
     if (_t - _vurdert >= .4 || _vurdert < 0) {
       _vurdert = _t;
+      _kameraSjekk = false;
       _vurderKamera();
     }
+    if (_ctl != null || !AeKart.aktiv) {
+      final igjen = .4 - (_t - _vurdert) + .01;
+      if (_kameraSjekk) due(igjen);
+      final m = _maal();
+      final k = m == null ? null : _folger.nesteOm(now: _t, maal: m);
+      if (k != null) due(math.max(k + .01, igjen));
+    }
 
+    // ── To the map (fix B): only what changed, and a rebuild only then.
+    final ny = _flett(markers, v);
+    final pushM = ny != null && kanPushe;
     final skala = SpSkala.forMeterPerDp(v.meterPerDp);
-    setState(() {
-      _markers = markers;
-      _linjer = linjer;
-      _sirkler = sirkler;
-      _skala = skala;
+    final gs = _skala;
+    final skalaNy = skala?.etikett != gs?.etikett || ((skala?.bredde ?? 0) - (gs?.bredde ?? 0)).abs() > .25;
+    final spissNy = _spiss == null || (_spiss! - spiss).distance > .25;
+    final bygg = _byggNokkelNaa();
+    final byggNy = bygg != _byggNokkel;
+    // A change keeps the ticker going for a moment (the eases' tails) — also one that waits for its turn.
+    if (ny != null || nyeLinjer != null || skalaNy || spissNy || byggNy) _sistEndring = _t;
+    if (!pushM && nyeLinjer == null && nyRing == null && !skalaNy && !spissNy && !byggNy) return;
+    if (pushM) {
+      _sistPush = _t;
+      _teller.markorPush++;
+      _teller.markorer += _flettAntall;
+    }
+    if (nyeLinjer != null) _teller.linjePush++;
+    if (nyRing != null) _teller.ringPush++;
+    _byggNokkel = bygg;
+    _sett(() {
+      if (pushM) _markers = ny;
+      if (nyeLinjer != null) _linjer = nyeLinjer;
+      if (nyRing != null) _sirkler = nyRing;
+      if (skalaNy) _skala = skala;
+      if (spissNy) _spiss = spiss;
     });
+  }
+
+  int _flettAntall = 0;
+
+  /// This frame's markers against the ones on the map (fix B): a marker that would look the same — within half a
+  /// device pixel of where it is, the same icon, anchor, alpha and rotation (those are quantised in [_mk]) — is kept
+  /// as the object it is, so the plugin does not send it again. Null: nothing changed; else the new set, and
+  /// [_flettAntall] markers in it are new, changed or gone.
+  Set<Marker>? _flett(List<Marker> ny, SpVindu v) {
+    final gml = {for (final m in _markers) m.markerId: m};
+    final grense = .5 / _dpr;
+    var funnet = 0, antall = 0;
+    final ut = <Marker>{};
+    // Markers on one point (Ægil, his shadow, his lines) stay on one point: a point kept for one is kept for all.
+    final holdt = <LatLng, LatLng>{};
+    for (var m in ny) {
+      final g = gml[m.markerId];
+      if (g != null) {
+        funnet++;
+        if (g.position != m.position) {
+          final a = v.tilSkjerm((g.position.latitude, g.position.longitude)), b = v.tilSkjerm((m.position.latitude, m.position.longitude));
+          final dx = a.$1 - b.$1, dy = a.$2 - b.$2;
+          if (dx * dx + dy * dy < grense * grense) {
+            holdt[m.position] = g.position;
+            m = m.copyWith(positionParam: g.position);
+          }
+        }
+        if (m == g) {
+          ut.add(g);
+          continue;
+        }
+      } else if (holdt[m.position] case final p?) {
+        m = m.copyWith(positionParam: p);
+      }
+      antall++;
+      ut.add(m);
+    }
+    final borte = gml.length - funnet;
+    _flettAntall = antall + borte;
+    return antall > 0 || borte > 0 ? ut : null;
   }
 
   Marker _mk(String id, LatLng p, SpBilde b, {double a = 1, int z = 0, double rot = 0, double dy = 0}) => Marker(
     markerId: MarkerId(id),
     position: p,
     icon: b.bilde,
-    anchor: b.anker(dy: dy),
-    alpha: a.clamp(0.0, 1.0),
-    rotation: rot,
+    // Fix B: what changes all the time is sent in steps — a device pixel of bob, a hundredth of alpha, half a degree —
+    // so a change too small to see is no change (and nothing is sent).
+    anchor: b.anker(dy: SpKartTakt.kv(dy, 1 / _dpr)),
+    alpha: SpKartTakt.kv(a.clamp(0.0, 1.0), SpKartTakt.alfa),
+    rotation: SpKartTakt.kv(rot, SpKartTakt.rotGrad),
     zIndexInt: z,
     // M-T20: no tap handler, no info window — a tap on a marker does nothing.
     consumeTapEvents: true,
@@ -828,7 +1302,8 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
 
   // ── Step 22: the globe ────────────────────────────────────────────────────────────────────────────────────────
 
-  void _klodeRamme(MotionFrame f, double dt) {
+  /// True while the globe's cross-fade runs (frames at once).
+  bool _klodeRamme(MotionFrame f, double dt) {
     final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
     // The world map's first visit (`tracking_world_zoom`) and the tip, once per customer.
     if (_verdensZoom && zoom <= _gulvZoom * 1.03 + .01) {
@@ -850,6 +1325,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
         _klodeA = 1;
         widget.onSett?.call('globe_intro');
         widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': 'apning'});
+        _sett(() {});
       }
     }
     if (widget.klodeTvang && !_tvangGjort && _t > 3 && _ctl != null) {
@@ -861,9 +1337,12 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final grunn = _klode.tikk(_t);
     if (grunn != null) _klodeLukket(grunn);
     final maal = _klode.apen ? 1.0 : 0.0;
+    var toner = false;
     if (_klodeA != maal) {
-      _klodeA = maal > _klodeA ? math.min(1.0, _klodeA + dt / .4) : math.max(0.0, _klodeA - dt / .4);
-      setState(() {});
+      // Without continuous animation it is there (or gone) at once.
+      _klodeA = _stille ? maal : (maal > _klodeA ? math.min(1.0, _klodeA + dt / .4) : math.max(0.0, _klodeA - dt / .4));
+      toner = _klodeA != maal;
+      _sett(() {});
     }
     // Ægil's line: the tip at the world map's floor, «Jeg er her nede. … igjen.» on the globe (refreshed each second).
     String? linje;
@@ -878,18 +1357,20 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       _linjeSist = linje;
       widget.onLinje?.call(linje);
     }
+    return toner;
   }
 
   void _klodeApne(String kilde) {
     if (!_kanApne || _klode.apen) return;
-    if (_klode.apne(_t, kilde)) {
+    if (_klode.apne(_naaT(), kilde)) {
       widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': kilde});
-      setState(() {});
+      _sett(() {});
+      _vekk();
     }
   }
 
   void _klodeLukk(String grunn) {
-    final g = _klode.lukk(_t, grunn);
+    final g = _klode.lukk(_naaT(), grunn);
     if (g != null) _klodeLukket(g);
   }
 
@@ -902,14 +1383,15 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (ctl != null && maal != null) {
       final fra = (_cam ?? _startKamera)?.zoom ?? 14;
       final ms = widget.reduserBevegelse ? 0 : _kp.tilbakeMs(fra);
-      _folger.vurder(now: _t, maal: maal, tilstand: 'klode-tilbake', felt: _felt);
+      _folger.vurder(now: _naaT(), maal: maal, tilstand: 'klode-tilbake', felt: _felt);
       unawaited(ctl.animateCamera(CameraUpdate.newCameraPosition(_kameraFor(maal)), duration: Duration(milliseconds: ms)));
     }
-    setState(() {});
+    _sett(() {});
+    _vekk();
   }
 
   void _klodeTrykk(bool paaAegil) {
-    final r = _klode.trykk(_t, paaAegil: paaAegil);
+    final r = _klode.trykk(_naaT(), paaAegil: paaAegil);
     if (r == 'bjelle') {
       SpLyd.bjelle();
       _klodeKey.currentState?.ring();
@@ -927,8 +1409,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       _pinchD0 = (_pekere.values.first - _pekere.values.last).distance;
       _utZoom = null; // each pinch judges the floor from its own start
     }
-    _klode.rort(_t);
-    final naa = _t;
+    // A touch: the map's clock now (the ticker may rest), and frames again.
+    final naa = _naaT();
+    _klode.rort(naa);
+    _vekk();
     if (_pekere.length >= 2) {
       _rort();
     } else if (_sistNed != null && naa - _sistNed! < .3 && (_sistNedPos! - e.localPosition).distance < 30) {
@@ -942,20 +1426,21 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final fra = _pekere[e.pointer];
     if (fra == null) return;
     final d = e.localPosition - fra;
+    _vekk();
     if (_pekere.length >= 2 || _folger.erDrag(d.dx, d.dy)) _rort();
     final d0 = _pinchD0;
     if (_pekere.length == 2 && d0 != null && d0 > 8) {
       final pk = Map.of(_pekere)..[e.pointer] = e.localPosition;
       final d1 = (pk.values.first - pk.values.last).distance;
       if (_klode.apen) {
-        final g = _klode.knip(_t, d1 / d0);
+        final g = _klode.knip(_naaT(), d1 / d0);
         if (g != null) _klodeLukket(g);
       } else if (d1 / d0 < .92) {
         final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
         _laerGulv(zoom);
-        if (_klode.vedMin(t: _t, zoom: zoom, minZoom: _gulvZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
+        if (_klode.vedMin(t: _naaT(), zoom: zoom, minZoom: _gulvZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
           widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': 'zoom'});
-          setState(() {});
+          _sett(() {});
         }
       }
     }
@@ -967,7 +1452,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   }
 
   void _rort() {
-    if (_folger.beroring(_t)) setState(() {});
+    if (_folger.beroring(_naaT())) _sett(() {});
   }
 
   void sentrer() {
@@ -978,15 +1463,28 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     _folger.sentrer();
     widget.onHendelse?.call('tracking_recenter', {'order_id': _s.orderId});
     _vurdert = -1;
-    setState(() {});
+    _sett(() {});
+    _vekk();
   }
 
   // ── build ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The camera moved (`onCameraMove`): the box, the chip and the wedge are placed on the screen, so they follow it.
+  void _kameraFlyttet(CameraPosition c) {
+    _cam = c;
+    _vekk();
+  }
+
+  /// Tests: the camera as the map reports it.
+  @visibleForTesting
+  void debugKamera(CameraPosition c) => _kameraFlyttet(c);
 
   @visibleForTesting
   Set<Marker> get markers => _markers;
   @visibleForTesting
   Set<Polyline> get linjer => _linjer;
+  @visibleForTesting
+  Set<Circle> get sirkler => _sirkler;
   @visibleForTesting
   KameraFolger get folger => _folger;
   @visibleForTesting
@@ -998,7 +1496,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       if (mounted) _malDekk();
       final ro = _doerKey.currentContext?.findRenderObject();
       final h = ro is RenderBox && ro.hasSize ? ro.size.height : null;
-      if (mounted && h != _doerH && (h == null || (h - (_doerH ?? -99)).abs() > .5)) setState(() => _doerH = h);
+      if (mounted && h != _doerH && (h == null || (h - (_doerH ?? -99)).abs() > .5)) {
+        _sett(() => _doerH = h);
+        _vekk();
+      }
     });
     final visSentrer = _folger.visSentrer || _klode.apen;
     final knappBunn = _knappBunn;
@@ -1054,8 +1555,9 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
                           _ctl = c;
                           _vurdert = -1;
                           _folger.tving();
+                          _vekk();
                         },
-                        onCameraMove: (c) => _cam = c,
+                        onCameraMove: _kameraFlyttet,
                       )
                     : const ColoredBox(key: Key('sp-live-kart-test'), color: SpLiveTokens.kortBg),
               ),
