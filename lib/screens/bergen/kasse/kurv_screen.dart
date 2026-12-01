@@ -11,6 +11,7 @@ import '../onboarding/onb_maal.dart';
 import '../onboarding/onb_runde.dart';
 import '../onboarding/onb_tips.dart';
 
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../data/ops/fee_quote.dart';
 import '../../../data/ops/kasse_models.dart';
 import '../../../services/customer/client_flags.dart';
@@ -25,6 +26,7 @@ import '../../common/auth/onboarding_kit.dart';
 import '../../common/home/bergen/bergen_kit.dart';
 import '../../common/home/bergen/bergen_nav.dart';
 import '../kit/fane_bytte.dart';
+import '../kit/ae_primitiver.dart' show AeKnappPille;
 import '../../common/homeMainV1/home_main_v1.dart';
 import '../../common/manageAddress/manage_address_dl.dart';
 import '../../deliveryService/checkout/checkout_dl.dart';
@@ -239,6 +241,9 @@ class KurvScreen extends StatefulWidget {
   /// the next load; null or no matching slot = «Så fort som mulig». Read once.
   static String? hurtigTid;
 
+  /// Dispatch v1 (call-off «Hent selv»): the next Kassen opens in pickup. Read once.
+  static bool apneHenting = false;
+
   const KurvScreen({super.key, this.embedded = true, this.api, this.customerApi, this.butikkApi});
 
   final bool embedded;
@@ -273,6 +278,12 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   bool _outOfCoverage = false;
   int _quoteRetry = 0;
   Timer? _quoteTimer;
+
+  /// Dispatch v1 (CONTRACT §1.1): the gate for courier delivery — the last quote (null, or `commit_mode` null: today's
+  /// fixed 30 min), its 60 s refresh while Kassen is open, and one retry after a 409 `QUOTE_CHANGED`.
+  DispatchQuote? _gate;
+  Timer? _gateTimer;
+  int _dspRetry = 0;
 
   /// 03 test pass (CUS-A12, decided 2026-11-03): the delivery fee (øre) the customer last saw — on the first load and
   /// after their own changes. A silent refresh (the quote ran out, the app came back) does not move it, so a higher fee
@@ -378,6 +389,10 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     WidgetsBinding.instance.addObserver(this);
     BergenFaneBytte.aktiv.addListener(_faneVist);
+    if (KurvScreen.apneHenting) {
+      KurvScreen.apneHenting = false;
+      _pickup = true;
+    }
     _load();
     if (kDebugMode) {
       if (HjemHarness.kurvFlere) _dorAapen = true;
@@ -437,6 +452,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     _rull.dispose();
     _quoteTimer?.cancel();
+    _gateTimer?.cancel();
     BergenFaneBytte.aktiv.removeListener(_faneVist);
     WidgetsBinding.instance.removeObserver(this);
     _firmaNavn.dispose();
@@ -506,6 +522,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       _premieData = _api.lastFreeDeliveryPremie;
       _outOfCoverage = _api.lastPreviewError == 'OUT_OF_COVERAGE';
     });
+    // Dispatch v1: the gate on every load (the basket or the address may have changed).
+    unawaited(_hentGate());
     if (_feeSettOre == null || cart.lines.length != _linjerSett) {
       _feeSettOre = _feeNaaOre;
       _linjerSett = cart.lines.length;
@@ -561,7 +579,141 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     return m == null ? null : '${m.group(1)!.padLeft(2, '0')}:${m.group(2)}';
   }
 
-  List<KasseSlot> get _slots {
+  // ── Dispatch v1: the gate (courier before kitchen) ─────────────────────
+
+  /// The gate is on for this store and address (`commit_mode = courier_first`); off, Kassen is as before.
+  bool get _courierFirst => _gate?.isCourierFirst == true;
+
+  /// Courier delivery is chosen and the gate decides its time.
+  bool get _gateLevering => !_pickup && _courierFirst;
+  bool get _gateStengt => _gate?.isClosed == true;
+  bool get _gateSenere => _gate?.isLater == true;
+
+  /// «Hent selv» where the store has pickup (Annex A.2); unknown store: shown.
+  bool get _hentMulig => _store?.pickupPossible ?? true;
+
+  /// The quote for the basket's store and the chosen address (CONTRACT §1.1): on load, on an address or basket
+  /// change, and every 60 s while Kassen is open with courier delivery. No answer or `commit_mode` null keeps
+  /// today's behaviour.
+  Future<void> _hentGate() async {
+    final cart = _cart;
+    if (cart == null || cart.isEmpty) return;
+    DispatchQuote? q;
+    if (kDebugMode && HjemHarness.leveringGate != null) {
+      q = HjemHarness.gateQuote(DateTime.now());
+    } else {
+      final a = _address;
+      q = await _api.dispatchQuote(
+        storeId: cart.storeId,
+        addressId: a?.addressId,
+        lat: a == null ? null : double.tryParse(a.lat),
+        lng: a == null ? null : double.tryParse(a.long),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _gate = q);
+    if (q?.isCourierFirst == true) {
+      _gateTimer ??= Timer.periodic(const Duration(seconds: 60), (_) {
+        if (!mounted || _placing || _pickup) return;
+        // The Kurv tab stays up behind the others: only while it is the one shown.
+        if (widget.embedded && BergenFaneBytte.aktiv.value != BergenTab.cart.index) return;
+        _hentGate();
+      });
+    } else {
+      _gateTimer?.cancel();
+      _gateTimer = null;
+    }
+  }
+
+  void _tilHenting() {
+    if (!mounted) return;
+    setState(() => _pickup = true);
+  }
+
+  /// The mode switch: delivery the gate has closed cannot be chosen; back on delivery the gate is read again.
+  void _settModus(bool m) {
+    if (!m && _gateStengt) return;
+    final byttet = m != _pickup;
+    setState(() => _pickup = m);
+    if (byttet && !m) unawaited(_hentGate());
+  }
+
+  /// Delivery the gate has closed (Annex A.2: «never a choice that fails when the customer pays»): the line and
+  /// «Hent selv».
+  Future<void> _stengtArk() async {
+    await showBergenArk<void>(
+      context,
+      title: KasseCopy.dsp_closed_title,
+      subtitle: KasseCopy.dsp_closed_line,
+      primary: _hentMulig
+          ? BergenArkAction(
+              label: KasseCopy.dsp_hent_selv,
+              onTap: () {
+                Navigator.of(context).pop();
+                _tilHenting();
+              },
+            )
+          : null,
+    );
+  }
+
+  /// 409 `QUOTE_CHANGED` (CONTRACT §1.2): «Tiden er oppdatert: Hos deg {vindu}» · Bekreft · Avbryt, as «Ny total».
+  Future<bool> _bekreftNyTid(DispatchQuote ny) async {
+    final ok = await showBergenArk<bool>(
+      context,
+      title: KasseCopy.dsp_quote_changed(ny.vindu ?? ''),
+      primary: BergenArkAction(label: KasseCopy.dsp_bekreft, onTap: () => Navigator.of(context).pop(true)),
+      secondary: BergenArkAction(label: KasseCopy.dsp_avbryt, onTap: () => Navigator.of(context).pop(false)),
+    );
+    return ok == true;
+  }
+
+  /// 422 `DELIVERY_UNAVAILABLE` (at pay or at Vipps' start): nothing was charged; Kassen goes to the closed state.
+  void _leveringOpptatt(DispatchQuote? quote) {
+    AeHaptikk.feil();
+    setState(() {
+      _gate = quote != null && quote.isClosed ? quote : const DispatchQuote(commitMode: DispatchQuote.courierFirst, status: DispatchQuote.closed);
+    });
+    showBergenToast(context, KasseCopy.dsp_unavailable);
+  }
+
+  /// The slot Kassen uses: with the gate on for delivery only «Så fort som mulig» and the flex window are offered
+  /// (UD3), so a scheduled slot picked before falls back to the first.
+  KasseSlot get _valgtSlot {
+    final slots = _slots;
+    if (!_gateLevering) return _slot ?? slots.first;
+    return slots.where((x) => x.id == _slot?.id).firstOrNull ?? slots.first;
+  }
+
+  /// [_slots] for one mode: with the gate on, courier delivery has «Så fort som mulig» with the quote's window («Hos
+  /// deg 18:12–18:22», or the closed line) and the flex window; pickup keeps every slot.
+  List<KasseSlot> _slotsFor({required bool pickup}) {
+    final g = _gate;
+    if (pickup || g == null || !g.isCourierFirst || _stengt || (!g.isClosed && !g.hasWindow)) return _slots0;
+    final now = DateTime.now();
+    String hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return [
+      KasseSlot(
+        id: 'asap',
+        label: g.isClosed ? KasseCopy.dsp_closed_title : KasseCopy.a1_kasse_tid_asap,
+        line: g.isClosed ? KasseCopy.dsp_closed_line : KasseCopy.dsp_hos_deg(g.vindu!),
+      ),
+      if (ClientFlags.on('pricing.flex_window') && !g.isClosed)
+        KasseSlot(
+          id: 'flex',
+          label: languages.flex_window_short,
+          line: languages.flex_window_line(
+            feeAmount((_flex ? _preview?.feeQuote : _flexQuote)?.lines.where((l) => l.key == 'flex').firstOrNull?.amountOre ?? 0),
+            hhmm(now.add(const Duration(hours: 2))),
+          ),
+        ),
+    ];
+  }
+
+  List<KasseSlot> get _slots => _gateLevering ? _slotsFor(pickup: false) : _slots0;
+
+  /// Today's slots (the fixed 30 min) — the fallback whenever the gate is off, and pickup's times.
+  List<KasseSlot> get _slots0 {
     final now = DateTime.now();
     final eta = _preview == null ? 30 : 30;
     final asapEnd = now.add(Duration(minutes: eta + 5));
@@ -650,6 +802,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     setState(() {
       _address = addresses.where((a) => a.addressId == id).firstOrNull ?? _address;
     });
+    // Dispatch v1: a new address, a new gate.
+    unawaited(_hentGate());
     await _requote(sett: true);
   }
 
@@ -757,12 +911,24 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openLevering() async {
+    // Dispatch v1: with the gate on, delivery offers «Så fort som mulig» (the quote's window) and the flex window
+    // only, pickup every time; the busy or the closed line stands at the top of the sheet.
+    final gate = _courierFirst;
     final chosen = await showLeveringSheet(
       context,
-      slots: _slots,
-      selected: _slot,
+      slots: gate ? _slotsFor(pickup: false) : _slots,
+      hentSlots: gate ? _slots0 : null,
+      selected: _valgtSlot,
       pickup: _pickup,
-      onModeChanged: (m) => setState(() => _pickup = m),
+      onModeChanged: _settModus,
+      leveringMerknad: !gate
+          ? null
+          : _gateStengt
+          ? '${KasseCopy.dsp_closed_title} · ${KasseCopy.dsp_closed_line}'
+          : _gateSenere
+          ? KasseCopy.dsp_busy
+          : null,
+      leveringAv: _gateStengt,
     );
     if (chosen != null && mounted) {
       aegilGuideFerdig(const [kAeTipKurvEndre]);
@@ -896,6 +1062,11 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       await _utenforDekning();
       return false;
     }
+    // Dispatch v1: delivery the gate has closed is not offered — nothing is placed.
+    if (_gateLevering && _gateStengt) {
+      await _stengtArk();
+      return false;
+    }
     // 03 test pass (CUS-A12): the fee went up in a silent refresh since the customer last looked — «Ny total» first.
     final sett = _feeSettOre;
     final fq = _preview?.feeQuote;
@@ -925,7 +1096,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       pickup: _pickup,
       cartIds: [for (final l in cart.lines) l.cartId],
       note: _fullNote,
-      scheduleDateTime: _slot?.scheduleDateTime,
+      scheduleDateTime: _gateLevering ? _valgtSlot.scheduleDateTime : _slot?.scheduleDateTime,
       tip: _tipNaa.toDouble(),
       quoteId: _pickup ? null : _preview?.feeQuote?.quoteId,
       flex: !_pickup && _flex,
@@ -933,6 +1104,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       companyOrgNr: _harFirma ? _orgnr : null,
       useFreeDelivery: _pickup ? null : _brukPremie,
       premieLineClaimId: _medKodePremie ? _kodePremie?.id : null,
+      // Dispatch v1 (CONTRACT §1.2): the gate's quote, only for courier delivery in a courier_first region.
+      dispatchQuoteId: _gateLevering ? _gate?.quoteId : null,
     );
     if (!mounted) return false;
     if (response == null || response['status'] != 1) {
@@ -941,6 +1114,31 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         _departing = false;
       });
       final code = '${response?['error'] ?? response?['code'] ?? ''}';
+      final http = (response?['http_status'] as num?)?.toInt();
+      // Dispatch v1 (CONTRACT §1.2): 422 `DELIVERY_UNAVAILABLE` — nothing created or authorised; the closed state.
+      if (code == 'DELIVERY_UNAVAILABLE' && (http == null || http == 422)) {
+        _leveringOpptatt(DispatchQuote.fromJson(response?['quote']));
+        return false;
+      }
+      // 409 `QUOTE_CHANGED`: the new window first («Tiden er oppdatert»), then once more with the new quote.
+      if (code == 'QUOTE_CHANGED' && (http == null || http == 409) && _dspRetry == 0) {
+        final ny = DispatchQuote.fromJson(response?['quote']);
+        if (ny != null && ny.isClosed) {
+          _leveringOpptatt(ny);
+          return false;
+        }
+        if (ny != null && ny.hasWindow) {
+          setState(() => _gate = ny);
+          if (!await _bekreftNyTid(ny)) return false;
+          if (!mounted) return false;
+          _dspRetry = 1;
+          try {
+            return await _pay();
+          } finally {
+            _dspRetry = 0;
+          }
+        }
+      }
       // Customer v2 Step 1 (pricing spec §11): the quote ran out — a new fee that is not higher is used at once;
       // a higher one is shown first («Ny total»). One retry.
       if (code == 'QUOTE_EXPIRED' && _quoteRetry == 0) {
@@ -998,9 +1196,17 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     if (apiPaymentType != 3) {
       return _payWithStripe(response, orderId, apiPaymentType, cart);
     }
-    final url = orderId > 0 ? await _api.vippsRedirect(orderId) : null;
+    final vipps = orderId > 0 ? await _api.vippsInitiate(orderId, dispatchQuoteId: _gateLevering ? _gate?.quoteId : null) : null;
+    final url = vipps?.url;
     if (!mounted) return false;
     setState(() => _placing = false);
+    // Dispatch v1 (CONTRACT §1.2): Vipps' start re-runs the gate — 422 `DELIVERY_UNAVAILABLE` cancelled the unpaid
+    // order and authorised nothing.
+    if (url == null && vipps?.error == 'DELIVERY_UNAVAILABLE' && vipps!.status == 422) {
+      setState(() => _departing = false);
+      _leveringOpptatt(vipps.quote);
+      return false;
+    }
     if (url == null) {
       AeHaptikk.feil();
       showBergenToast(context, KasseCopy.a1_kasse_vipps);
@@ -1360,7 +1566,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
 
   Widget _filled(BuildContext context, KurvState cart) {
     final s = context.bs;
-    final slot = _slot ?? _slots.first;
+    final slot = _valgtSlot;
     final address = _address;
     final delivery = _delivery();
     final fees = _fees();
@@ -1385,7 +1591,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(height: 10 * s),
-        OnbMaal(id: 'levhent', radius: 30, child: KurvModus(pickup: _pickup, onMode: (m) => setState(() => _pickup = m))),
+        OnbMaal(id: 'levhent', radius: 30, child: KurvModus(pickup: _pickup, onMode: _settModus, leveringAv: _gateStengt)),
         SizedBox(height: 12 * s),
         KurvGlass(
           key: const Key('a1_kasse_linjer'),
@@ -1451,6 +1657,14 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 action: KasseCopy.a1_kasse_endre,
                 onTap: _openLevering,
               )),
+              // Dispatch v1: later — the busy line under the time row; closed — «Hent selv» (the row says why).
+              if (_gateLevering && _gateSenere)
+                KurvGateLinje(key: const Key('dsp_kasse_travelt'), tekst: KasseCopy.dsp_busy),
+              if (_gateLevering && _gateStengt && _hentMulig)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 10 * s),
+                  child: AeKnappPille(key: const Key('dsp_kasse_hent_selv'), label: KasseCopy.dsp_hent_selv, height: 44, onPressed: _tilHenting),
+                ),
               KurvEndreRad(
                 keyName: 'a1_kasse_rad_betaling',
                 icon: KurvIcons.card,

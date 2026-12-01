@@ -16,8 +16,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../onboarding/onb_status.dart';
 
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../data/ops/tracking_models.dart';
 import '../../../data/ops/tracking_snapshot.dart';
+import '../kasse/finner_bud.dart' show FinnerBudScreen;
 import '../../../services/tracking/tracking_sync.dart';
 import 'sporing_live.dart';
 import 'live/sp_live_kart.dart';
@@ -168,6 +170,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   /// Design 21 Nov (D4): the «Poeng kreditert» check runs once per visit (the order's own once-memory is in prefs).
   bool _krSjekket = false;
   bool _harness = false;
+
+  /// Dispatch v1: handed over to «Finner bud» once.
+  bool _finnerBud = false;
 
   OpsCustomerApi get _api => widget.api ?? OpsCustomerApi();
 
@@ -445,6 +450,17 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     {
       // Design 21 Nov plan Steps 5–6 (debug harness `sporingSpill`): a played session on the snapshot for the gate.
       if (kDebugMode && HjemHarness.sporingSpill != null) json = {...json, 'game': HjemHarness.sporingSpill};
+      // Dispatch v1 (CONTRACT §1.3): an order still being booked belongs on «Finner bud» (opened from the list, a push
+      // or the Vipps return) — until its deadline; past it Sporing shows what the server says.
+      if (widget.poll && !_finnerBud && (snap?.isBooking ?? json['state'] == DispatchBooking.booking)) {
+        final b = DispatchBooking.fromTracking(snap?.raw ?? json);
+        if (FinnerBudScreen.vises(b)) {
+          _finnerBud = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) Navigator.of(context).pushReplacement(FinnerBudScreen.rute(orderId: _id, butikk: b.storeName, frist: b.dispatch?.bookingDeadlineAt));
+          });
+        }
+      }
       if (snap != null && '${json['mode'] ?? 'delivery'}' != OpsTracking.modePickup) {
         json = {...json, 'state': snap.state, 'stage': SpLive.steg(snap, fallback: (json['stage'] as num?)?.toInt() ?? 0)};
       }
@@ -1129,6 +1145,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       if (live?.stoppChip() case final c?) SpLiveChip(key: const Key('sp-live-stopp'), tekst: c, prikk: kSpGull),
       if (live?.alderChip() case final c?) SpLiveChip(key: const Key('sp-live-alder'), tekst: c, klokke: true),
       if (live?.nyTid() case final c?) SpLiveChip(key: const Key('sp-live-ny-tid'), tekst: c),
+      // Dispatch v1 (Annex A.1): the courier fell away and the food is ready.
+      if (live?.matenKlarChip() case final c?) SpLiveChip(key: const Key('dsp-sp-maten-klar'), tekst: c),
     ];
     // Bug-7a / Bug-8 (TestFlight feedback 2026-11-13/14): the bottom panel covered the map's arrival card, the river and
     // the boat at Bekreftet, the house at Levert. A first fix scaled each scene down to fit above the measured panel —

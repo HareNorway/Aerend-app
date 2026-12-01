@@ -119,6 +119,16 @@ class OpsCustomerApi {
   /// Step 10 (v1.1 §6.1): the tracking screen is open — Bud reports faster while somebody watches.
   Future<bool> trackingWatch(int orderId) async => (await _guarded(() => _post('${_base}orders/$orderId/tracking/watch', const {}))) != null;
 
+  /// Dispatch v1 (CONTRACT §1.3): «Avbryt bestillingen» on «Finner bud» — `POST orders/{id}/cancel_booking`. 200
+  /// `{"ok": true}`, or 409 `TOO_LATE` when the store already has the order. Throws offline.
+  Future<({int status, String? error})> cancelBooking(int orderId) async {
+    final auth = authParams();
+    if (auth == null || !networkEnabled) throw UnauthorisedException('Ikke innlogget');
+    final r = await _helper.postAllowClientError('${_base}orders/$orderId/cancel_booking?${_qs(auth)}', body: const <String, dynamic>{});
+    final j = r.data;
+    return (status: r.statusCode, error: j is Map ? j['error']?.toString() : null);
+  }
+
   /// Step 18 (MSA §9.3): «Jeg kommer ned», once per order. `status` 200 on success, 409 when not allowed; throws offline.
   Future<({int status, Map<String, dynamic>? json})> comingDown(int orderId, String idempotencyKey) async {
     final auth = authParams();

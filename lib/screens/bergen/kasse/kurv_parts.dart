@@ -392,10 +392,13 @@ class KurvFrost extends StatelessWidget {
 /// rgba(11,38,45,.85), 0 7px 11px -5px …`) sliding `.5s cubic-bezier(.3,1.25,.4,1)`;
 /// labels 12.5px 800 white / `#55504A` with the truck and bag icons.
 class KurvModus extends StatelessWidget {
-  const KurvModus({super.key, required this.pickup, required this.onMode});
+  const KurvModus({super.key, required this.pickup, required this.onMode, this.leveringAv = false});
 
   final bool pickup;
   final ValueChanged<bool> onMode;
+
+  /// Dispatch v1: delivery the gate has closed — the Levering side is greyed and a tap on it does nothing.
+  final bool leveringAv;
 
   @override
   Widget build(BuildContext context) {
@@ -495,22 +498,28 @@ class KurvModus extends StatelessWidget {
                         Expanded(
                           child: OnbPressable(
                             key: Key(m ? 'a1_kasse_henting' : 'a1_kasse_levering'),
-                            onTap: () => onMode(m),
-                            pressDy: 1.5,
-                            child: Stack(
-                              children: [
-                                etikett(m, label, draw, lys: false),
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: ExcludeSemantics(
-                                      child: ClipRect(
-                                        clipper: KasseTommelKlipp(venstre - (m ? halv : 0), w),
-                                        child: etikett(m, label, draw, lys: true),
+                            onTap: () {
+                              if (!m && leveringAv) return;
+                              onMode(m);
+                            },
+                            pressDy: !m && leveringAv ? 0 : 1.5,
+                            child: Opacity(
+                              opacity: !m && leveringAv ? .45 : 1,
+                              child: Stack(
+                                children: [
+                                  etikett(m, label, draw, lys: false),
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      child: ExcludeSemantics(
+                                        child: ClipRect(
+                                          clipper: KasseTommelKlipp(venstre - (m ? halv : 0), w),
+                                          child: etikett(m, label, draw, lys: true),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -521,6 +530,26 @@ class KurvModus extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// Dispatch v1 (spec v2.2 §15 «Checkout, busy»): a line under the time row — «Mange bestiller nå. Leveringen tar
+/// litt lenger tid enn vanlig.» — set in from the row's icon tile, gull in Mørk and amber ink in Lys.
+class KurvGateLinje extends StatelessWidget {
+  const KurvGateLinje({super.key, required this.tekst});
+
+  final String tekst;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.bs;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(47 * s, 0, 0, 10 * s),
+      child: Text(
+        tekst,
+        style: bText(context, 11.5, weight: FontWeight.w700, height: 1.35, color: context.aeM(const Color(0xFFF2C14E), const Color(0xFF9A6B00))),
       ),
     );
   }

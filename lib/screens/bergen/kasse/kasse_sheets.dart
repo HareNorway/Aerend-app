@@ -237,15 +237,24 @@ String kasseTidNavn(KasseSlot slot) => slot.at == null ? slot.label : KasseCopy.
 /// ([AeRadioKort]: the longship tile for «Så fort som mulig», the clock time for the rest; the flex window and the
 /// pickup lines stay the app's), and the 56 px pill «Bekreft levering · snarest / 18:30» ([AeKnappPille]). Returns
 /// the chosen slot; the mode is reported on the pill.
+///
+/// Dispatch v1 (courier before kitchen): [slots] are the delivery times and [hentSlots] the pickup times (the
+/// scheduled slots are hidden for courier delivery, so the lists differ); [leveringMerknad] stands at the top of the
+/// sheet in delivery mode — «Mange bestiller nå …» (later) or «Ingen ledige bud akkurat nå · …» (closed); with
+/// [leveringAv] the Levering tab is greyed.
 Future<KasseSlot?> showLeveringSheet(
   BuildContext context, {
   required List<KasseSlot> slots,
+  List<KasseSlot>? hentSlots,
   KasseSlot? selected,
   required bool pickup,
   required ValueChanged<bool> onModeChanged,
+  String? leveringMerknad,
+  bool leveringAv = false,
 }) {
   var mode = pickup;
-  KasseSlot? chosen = selected ?? slots.firstOrNull;
+  List<KasseSlot> liste() => mode ? (hentSlots ?? slots) : slots;
+  KasseSlot? chosen = selected ?? liste().firstOrNull;
   return visKasseArk<KasseSlot>(
     context,
     lys: false,
@@ -253,7 +262,9 @@ Future<KasseSlot?> showLeveringSheet(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         final s = ctx.bs;
-        final valgt = chosen ?? slots.firstOrNull;
+        final slots = liste();
+        // A time from the other mode's list (a scheduled slot after switching to delivery) falls back to the first.
+        final valgt = slots.where((x) => x.id == chosen?.id).firstOrNull ?? slots.firstOrNull;
         // «snarest», «18:30», «innen 2 timer» — the time named in the pill.
         final tidTx = valgt == null || valgt.id == 'asap'
             ? KasseCopy.a1_kasse_snarest
@@ -267,10 +278,18 @@ Future<KasseSlot?> showLeveringSheet(
           children: [
             SizedBox(height: 14 * s),
             KasseArkHode(tittel: KasseCopy.a1_kasse_lev_sheet_title, linje: mode ? KasseCopy.a1_kasse_lev_sub_hent : KasseCopy.a1_kasse_lev_sub_lev),
+            if (!mode && leveringMerknad != null) ...[
+              SizedBox(height: 10 * s),
+              Text(
+                leveringMerknad,
+                key: const Key('dsp_kasse_ark_merknad'),
+                style: bText(ctx, 12.5, weight: FontWeight.w700, height: 1.35, color: ctx.aeM(const Color(0xFFF2C14E), const Color(0xFF9A6B00))),
+              ),
+            ],
             SizedBox(height: 14 * s),
             AeFanePille(
               faner: [
-                AeFane(label: KasseCopy.a1_kasse_levering, icon: Icons.home_outlined, key: const Key('a1_kasse_ark_levering')),
+                AeFane(label: KasseCopy.a1_kasse_levering, icon: Icons.home_outlined, key: const Key('a1_kasse_ark_levering'), av: leveringAv),
                 AeFane(label: KasseCopy.a1_kasse_henting, icon: Icons.shopping_bag_outlined, key: const Key('a1_kasse_ark_henting')),
               ],
               valgt: mode ? 1 : 0,
@@ -287,7 +306,8 @@ Future<KasseSlot?> showLeveringSheet(
                     // Customer v2 Step 1: «Innen 2 timer» (pricing.flex_window).
                     : slots[i].id == 'flex'
                     ? languages.flex_window_title
-                    : (i == 1 ? KasseCopy.a1_kasse_lev_middag : KasseCopy.a1_kasse_lev_kveld),
+                    // By id, not by place: courier delivery may hide the scheduled slots (Dispatch v1).
+                    : (slots[i].id == 'slot1' ? KasseCopy.a1_kasse_lev_middag : KasseCopy.a1_kasse_lev_kveld),
                 under: kasseTidLinje(slots[i], i, hent: mode),
                 ikon: i == 0
                     ? bergenSvg('longship3d', width: 32 * s, height: 17 * s)
@@ -300,7 +320,9 @@ Future<KasseSlot?> showLeveringSheet(
               label: mode ? KasseCopy.a1_kasse_bekreft_hent(tidTx) : KasseCopy.a1_kasse_bekreft_lev(tidTx),
               onPressed: () {
                 onModeChanged(mode);
-                Navigator.of(ctx).pop(chosen);
+                // Read at the tap (not from this build): a time picked a moment ago counts.
+                final l = liste();
+                Navigator.of(ctx).pop(l.where((x) => x.id == chosen?.id).firstOrNull ?? l.firstOrNull);
               },
             ),
           ],

@@ -92,12 +92,14 @@ class _FakeKasse extends OpsKasseApi {
     String? companyOrgNr,
     bool? useFreeDelivery,
     int? premieLineClaimId,
+    int? dispatchQuoteId,
   }) async {
     lastPlace = {
       'useFreeDelivery': useFreeDelivery,
       'companyName': companyName,
       'companyOrgNr': companyOrgNr,
       'quoteId': quoteId,
+      'dispatchQuoteId': dispatchQuoteId,
       'flex': flex,
       'storeId': storeId,
       'paymentType': paymentType,

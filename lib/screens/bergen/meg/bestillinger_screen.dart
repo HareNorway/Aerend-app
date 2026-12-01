@@ -86,7 +86,8 @@ class _Ordre {
         'picked_up' || 'arrived_customer' => hent ? 5 : 4,
         'ready' when hent => 4,
         'seen' || 'ready' => 3,
-        'accepted' => 2,
+        // Dispatch v1: booked (a courier said yes; the store gets it at its kitchen start) reads as Bekreftet.
+        'accepted' || 'booked' => 2,
         _ => 1,
       };
   List<Map> get linjer => raw['items'] is List ? (raw['items'] as List).whereType<Map>().toList() : const [];
@@ -287,6 +288,10 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
     if (sak != null && sak.loest) return const _Status(OhCopy.sakLoest, gull: true, ikon: _ikSkjold);
     if (o.levert || (o.hent && o.state == 'picked_up')) return _Status(o.hent ? OhCopy.hentet : OhCopy.levert);
     if (o.avbestilt) return const _Status(OhCopy.avbestilt, oransje: true, ikon: _ikKryss);
+    // Dispatch v1 (CONTRACT §1.3): «Finner bud» while a courier is being found; booked is confirmed. Neither says a
+    // courier is on the way (D25).
+    if (o.state == 'booking') return _Status(KasseCopy.dsp_finner_tittel);
+    if (o.state == 'booked') return _Status(OhCopy.tid[1]);
     return _Status(o.stageLabel.isEmpty ? OhCopy.paaVei : o.stageLabel);
   }
 

@@ -1,3 +1,5 @@
+import 'dispatch_v1.dart';
+
 /// Live Tracking v1.1 §4.1 (step plan Step 6): the order's numbered snapshot, as the server writes it
 /// (Hare-AdminPanel `docs/four-plans/v3/live-tracking/CONTRACT.md` §1). The tracking screen is drawn from the newest
 /// snapshot and the position messages, and from nothing else (D1): a snapshot is replaced whole, never merged — so
@@ -29,6 +31,8 @@ class TrackingSnapshot {
     this.flags = const TrackingFlags(),
     this.realtime,
     this.seen = const {},
+    this.cancelReason,
+    this.dispatch,
     this.raw = const {},
   });
 
@@ -74,6 +78,12 @@ class TrackingSnapshot {
   final TrackingFlags flags;
   final TrackingRealtimeConfig? realtime;
   final Map<String, bool> seen;
+
+  /// Dispatch v1 (CONTRACT §1.3): why a cancelled order was cancelled (`no_courier_before_store`, `no_courier`, …).
+  final String? cancelReason;
+
+  /// Dispatch v1: the courier-first block; null for an order not paid in courier_first (then nothing changes).
+  final TrackingDispatch? dispatch;
   final Map<String, dynamic> raw;
 
   bool get isOnTheWay => customerStatus == onTheWay;
@@ -81,6 +91,12 @@ class TrackingSnapshot {
   bool get isDelivered => customerStatus == delivered;
   bool get isCancelled => customerStatus == cancelled;
   bool get isLive => trackingMode == modeLive;
+
+  /// Dispatch v1: paid, and a courier is being found («Finner bud»; the store does not have the order).
+  bool get isBooking => state == DispatchBooking.booking;
+
+  /// Dispatch v1: booked, and the store gets the order at its kitchen start.
+  bool get isHeld => dispatch?.held == true;
 
   /// At the door by override, further away than `tracking.arrival_far_m` (MSA §4 «Ved døra, far away»).
   bool get arrivedFar => isAtDoor && arrival != null && arrival!.by == TrackingArrival.byOverride && (arrival!.distanceM ?? 0) > config.arrivalFarM;
@@ -121,6 +137,8 @@ class TrackingSnapshot {
       flags: TrackingFlags.fromJson(_m(j['flags'])),
       realtime: j['realtime'] is Map ? TrackingRealtimeConfig.fromJson(_m(j['realtime'])) : null,
       seen: {for (final e in seenJ.entries) e.key: e.value == true},
+      cancelReason: j['cancel_reason']?.toString(),
+      dispatch: TrackingDispatch.fromJson(j['dispatch']),
       raw: j,
     );
   }

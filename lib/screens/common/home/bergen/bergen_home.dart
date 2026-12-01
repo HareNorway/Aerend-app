@@ -18,6 +18,7 @@ import '../../../../networking/ops/ops_customer_api.dart';
 import '../../../bergen/sporing/hjelp_sheet.dart';
 import '../../../bergen/utforsk/utforsk_screen.dart';
 import '../../../bergen/kasse/kjop_sekvens.dart' show KjopBekreftetScreen;
+import '../../../bergen/kasse/finner_bud.dart' show AvlystScreen, FinnerBudManus, FinnerBudScreen;
 import '../../../bergen/kit/bergen_perf.dart';
 import '../../../bergen/kit/drape_route.dart' show DrapePek;
 import '../../../bergen/aegil/aegil_entry.dart';
@@ -465,6 +466,17 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
           }
           if (HjemHarness.betalt case final id?) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => KjopBekreftetScreen(orderId: id)));
+          }
+          // Dispatch v1 (Step 8): «Finner bud» on a script (no network), and «Vi fant ikke bud».
+          if (HjemHarness.finnerBud case final fb?) {
+            Navigator.of(context).push(FinnerBudScreen.rute(
+              orderId: (fb['order'] as num?)?.toInt() ?? 0,
+              butikk: fb['store']?.toString(),
+              manus: FinnerBudManus(utfall: fb['then']?.toString(), etter: Duration(seconds: (fb['after_s'] as num?)?.toInt() ?? 4)),
+            ));
+          }
+          if (HjemHarness.avlyst case final id?) {
+            Navigator.of(context).push(AvlystScreen.rute(orderId: id));
           }
           if (HjemHarness.hurtig) {
             BergenRoutes.push<dynamic>(context, '/bergen/hurtig');

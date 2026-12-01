@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../data/ops/dispatch_v1.dart';
 import '../../data/ops/fee_quote.dart';
 import '../../data/ops/kasse_models.dart';
 import '../../screens/common/manageAddress/manage_address_dl.dart';
@@ -8,6 +9,7 @@ import '../../screens/common/orderCart/order_cart_repo.dart';
 import '../../screens/deliveryService/checkout/checkout_dl.dart';
 import '../../screens/deliveryService/checkout/checkout_repo.dart';
 import '../../utils/utils.dart';
+import '../api_base_helper.dart';
 import 'ops_customer_api.dart';
 
 /// The cart, preview, address and order calls the Kasse group makes (AGIL-1
@@ -137,6 +139,7 @@ class OpsKasseApi {
     String? companyOrgNr,
     bool? useFreeDelivery,
     int? premieLineClaimId,
+    int? dispatchQuoteId,
   }) async {
     if (_off) return null;
     try {
@@ -165,6 +168,7 @@ class OpsKasseApi {
         companyOrgNr: companyOrgNr,
         useFreeDelivery: useFreeDelivery,
         premieLineClaimId: premieLineClaimId,
+        dispatchQuoteId: dispatchQuoteId,
       );
       // The order rows the app reads back carry no payment type: remember it for Bestillingsdetaljer.
       if (json is Map && json['status'] == 1) {
@@ -213,20 +217,52 @@ class OpsKasseApi {
   }
 
   /// The Vipps redirect for an order; null when initiation failed.
-  Future<String?> vippsRedirect(int orderId) async {
-    if (_off) return null;
+  Future<String?> vippsRedirect(int orderId) async => (await vippsInitiate(orderId)).url;
+
+  /// Dispatch v1 (CONTRACT §1.2): Vipps' start, with the refusal kept — `vipps/initiate` re-runs the gate and can
+  /// answer 422 `DELIVERY_UNAVAILABLE` (the unpaid order was cancelled; nothing was authorised), with the closed quote.
+  /// [dispatchQuoteId]: the gate's quote (`dispatch_quote_id`), only for courier delivery in a courier_first region.
+  Future<({String? url, int status, String? error, DispatchQuote? quote})> vippsInitiate(int orderId, {int? dispatchQuoteId}) async {
+    if (_off) return (url: null, status: 0, error: null, quote: null);
     try {
-      final json = await CheckoutRepo().initiateVippsViaBackend(orderId);
+      final json = await CheckoutRepo().initiateVippsViaBackend(orderId, clientErrors: true, dispatchQuoteId: dispatchQuoteId);
+      final status = json is Map ? ((json['http_status'] as num?)?.toInt() ?? 200) : 0;
       if (json is Map && (json['status'] == 1 || json['status'] == true)) {
         final url = json['redirect_url'] ?? json['redirectUrl'];
         if (url != null && '$url'.isNotEmpty) {
           prefSetInt('vipps_pending_order_id', orderId);
-          return '$url';
+          return (url: '$url', status: status, error: null, quote: null);
         }
       }
+      if (json is Map) return (url: null, status: status, error: json['error']?.toString(), quote: DispatchQuote.fromJson(json['quote']));
     } catch (_) {
       // Fall through.
     }
-    return null;
+    return (url: null, status: 0, error: null, quote: null);
   }
+
+  /// Dispatch v1 (CONTRACT §1.1): the gate for courier delivery from this store to the address (`address_id`, or
+  /// `lat` + `lng`). Null when the server has no answer (offline, a guest, an older server without the route) — the
+  /// screen then keeps today's behaviour, as with `commit_mode` null.
+  Future<DispatchQuote?> dispatchQuote({required int storeId, int? addressId, double? lat, double? lng}) async {
+    if (_off) return null;
+    final auth = OpsCustomerApi.authParams();
+    if (auth == null || storeId <= 0) return null;
+    final q = <String, String>{
+      ...auth,
+      'store_id': '$storeId',
+      if (addressId != null && addressId > 0)
+        'address_id': '$addressId'
+      else if (lat != null && lng != null) ...{'lat': '$lat', 'lng': '$lng'},
+    };
+    try {
+      final r = await ApiBaseHelper(baseUrl: BaseUrl.domain).getAllowClientError('$dispatchQuotePath?${Uri(queryParameters: q).query}');
+      if (r.statusCode >= 400) return null;
+      return DispatchQuote.fromJson(r.data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const String dispatchQuotePath = 'api/ops/customer/dispatch/quote';
 }

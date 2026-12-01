@@ -8,6 +8,8 @@ import '../../../utils/utils.dart';
 /// Info sheet ≈L6913, `arkAapent` ≈L7143, `automat` ≈L4636). AGIL-CONTRACT
 /// §3.2: class `ButikkCopy`, keys `a1_butikk_*`, NO and EN.
 abstract final class ButikkCopy {
+  /// Dispatch v1 (spec v2.2 §15.2 «Store list and store page, a closed zone»): «Bare henting nå».
+  static String get dsp_bare_henting => languages.ops_dispatch_pickup_only;
   static bool get _en => resolveSelectedLanguage() == 'en';
   static String _t(String no, String en) => _en ? en : no;
 

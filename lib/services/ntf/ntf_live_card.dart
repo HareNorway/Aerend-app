@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../constant/constant.dart' show appUrlScheme;
+import '../../data/ops/dispatch_v1.dart' show DispatchTid;
 import '../../networking/ops/cus_api.dart';
 import '../../utils/shared_pref_utill.dart';
 
@@ -146,9 +147,20 @@ abstract final class NtfLiveCard {
         : ['Bestilling bekreftet', 'Maten lages', partner ? 'Maten er på vei' : 'Ægil er på vei', 'Levert på døra'])[stage];
     final hos = area.isEmpty ? butikk : '$butikk · $area';
     final kode = s('order_code');
-    final sub = (hent
+    var sub = (hent
         ? ['$butikk har fått bestillingen', hos, kode.isEmpty ? 'Vis koden i disken' : 'Vis koden $kode i disken', appetitt]
         : ['$butikk har fått bestillingen', hos, fram, appetitt])[stage];
+    // Dispatch v1 (spec v2.2 §15.2, Annex A.1): in booking the store does not have the order yet; booked, it gets it
+    // at its kitchen start. Neither says the store has it, nor that a courier is on the way (D25). Norwegian here, as
+    // the card's other words (a push can draw it without the app's localisations).
+    var tittelNaa = tittel;
+    if (!hent && state == 'booking') {
+      tittelNaa = 'Finner bud';
+      sub = 'Vi finner et bud før $butikk begynner på maten. Det tar som regel noen sekunder.';
+    } else if (!hent && state == 'booked') {
+      final kl = DateTime.tryParse(s('kitchen_start_at'));
+      sub = kl == null ? 'Budet er booket.' : 'Budet er booket. $butikk begynner på maten ${DispatchTid.klokke(kl)}, så den er fersk når budet kommer.';
+    }
 
     // The track: each step's share of the bar, and how far into the step we are (design `lsP`).
     double inn;
@@ -173,7 +185,7 @@ abstract final class NtfLiveCard {
       timeText = 'Snart!';
       timeSub = eta == null ? (hent ? 'klar snart' : 'ankommer snart') : '${hent ? 'klar' : 'ankommer'} ${_hm(eta)}';
     }
-    final (plainTitle, plainBody) = (tittel, sub);
+    final (plainTitle, plainBody) = (tittelNaa, sub);
 
     return {
       'title': plainTitle,

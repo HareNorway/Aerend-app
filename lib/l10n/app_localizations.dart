@@ -16543,6 +16543,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Map data'**
   String get ops_sporing_live_map_data;
+
+  /// No description provided for @ops_dispatch_hos_deg.
+  ///
+  /// In en, this message translates to:
+  /// **'At your door {window}'**
+  String ops_dispatch_hos_deg(String window);
+
+  /// No description provided for @ops_dispatch_busy.
+  ///
+  /// In en, this message translates to:
+  /// **'Many are ordering now. Delivery takes a little longer than usual.'**
+  String get ops_dispatch_busy;
+
+  /// No description provided for @ops_dispatch_closed_title.
+  ///
+  /// In en, this message translates to:
+  /// **'No couriers free right now'**
+  String get ops_dispatch_closed_title;
+
+  /// No description provided for @ops_dispatch_closed_line.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a little while, or collect it yourself.'**
+  String get ops_dispatch_closed_line;
+
+  /// No description provided for @ops_dispatch_collect_myself.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect it myself'**
+  String get ops_dispatch_collect_myself;
+
+  /// No description provided for @ops_dispatch_pickup_only.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup only right now'**
+  String get ops_dispatch_pickup_only;
+
+  /// No description provided for @ops_dispatch_unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The last free courier was taken. You have not been charged.'**
+  String get ops_dispatch_unavailable;
+
+  /// No description provided for @ops_dispatch_quote_changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The time has changed: At your door {window}'**
+  String ops_dispatch_quote_changed(String window);
+
+  /// No description provided for @ops_dispatch_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get ops_dispatch_confirm;
+
+  /// No description provided for @ops_dispatch_cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get ops_dispatch_cancel;
+
+  /// No description provided for @ops_dispatch_finding_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding a courier'**
+  String get ops_dispatch_finding_title;
+
+  /// No description provided for @ops_dispatch_finding_line.
+  ///
+  /// In en, this message translates to:
+  /// **'We find a courier before {store} starts on the food. It usually takes a few seconds.'**
+  String ops_dispatch_finding_line(String store);
+
+  /// No description provided for @ops_dispatch_cancel_order.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the order'**
+  String get ops_dispatch_cancel_order;
+
+  /// No description provided for @ops_dispatch_none_title.
+  ///
+  /// In en, this message translates to:
+  /// **'We found no courier'**
+  String get ops_dispatch_none_title;
+
+  /// No description provided for @ops_dispatch_none_line.
+  ///
+  /// In en, this message translates to:
+  /// **'The order is called off, and you have not been charged.'**
+  String get ops_dispatch_none_line;
+
+  /// No description provided for @ops_dispatch_try_again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get ops_dispatch_try_again;
+
+  /// No description provided for @ops_dispatch_track_held.
+  ///
+  /// In en, this message translates to:
+  /// **'Your courier is booked. {store} starts on the food at {time}, so that it is fresh when the courier comes.'**
+  String ops_dispatch_track_held(String store, String time);
+
+  /// No description provided for @ops_dispatch_track_has_order.
+  ///
+  /// In en, this message translates to:
+  /// **'{store} has your order.'**
+  String ops_dispatch_track_has_order(String store);
+
+  /// No description provided for @ops_dispatch_track_assigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{store} is making the food. A courier is ready to collect it.'**
+  String ops_dispatch_track_assigned(String store);
+
+  /// No description provided for @ops_dispatch_track_new_courier.
+  ///
+  /// In en, this message translates to:
+  /// **'{store} is making the food. We are finding a new courier.'**
+  String ops_dispatch_track_new_courier(String store);
+
+  /// No description provided for @ops_dispatch_track_new_courier_ready.
+  ///
+  /// In en, this message translates to:
+  /// **'The food is ready. We are finding a new courier.'**
+  String get ops_dispatch_track_new_courier_ready;
+
+  /// No description provided for @ops_dispatch_track_ready_assigned.
+  ///
+  /// In en, this message translates to:
+  /// **'The food is ready. A courier is ready to collect it.'**
+  String get ops_dispatch_track_ready_assigned;
+
+  /// No description provided for @ops_dispatch_chip_food_ready.
+  ///
+  /// In en, this message translates to:
+  /// **'The food is ready'**
+  String get ops_dispatch_chip_food_ready;
 }
 
 class _AppLocalizationsDelegate

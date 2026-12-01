@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter/widgets.dart' show Visibility, Widget;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../theme/lys/bergen_modus.dart';
 import '../../../ui/kit/kglatt.dart';
 import '../../common/auth/launch/lf_css.dart';
@@ -184,6 +185,36 @@ abstract final class HjemHarness {
   /// Kassen's back key once loaded, then 4 s later the store's back key
   /// (`maybePop`) — the Kassen ⇄ store round trip.
   static bool kurvTilbake = false;
+
+  /// Dispatch v1 (Step 8), every state without a server: `leveringGate` gives Kassen a courier_first quote — `open`
+  /// («Hos deg» now+25–35 min), `later` (now+45–55 min and the busy line) or `closed` (delivery greyed, «Hent
+  /// selv»). `finnerBud` opens «Finner bud» for that order id, held in booking; as a map
+  /// (`{"order": 880, "store": "Bryggeloftet", "then": "booked" | "avlyst", "after_s": 4}`) it plays the outcome
+  /// (Sporing, or the call-off). `avlyst` opens «Vi fant ikke bud» for that order id. `butikkSone: "closed"` shows
+  /// «Bare henting nå» on the store page (`"open"`: none), without asking the quote.
+  static String? leveringGate;
+  static Map<String, dynamic>? finnerBud;
+  static int? avlyst;
+  static String? butikkSone;
+
+  /// The `leveringGate` quote at [naa] (minutes rounded to the minute, as the server's window).
+  static DispatchQuote? gateQuote(DateTime naa) {
+    final g = leveringGate;
+    if (g == null) return null;
+    final t0 = DateTime.utc(naa.toUtc().year, naa.toUtc().month, naa.toUtc().day, naa.toUtc().hour, naa.toUtc().minute);
+    final senere = g == DispatchQuote.later;
+    return DispatchQuote(
+      commitMode: DispatchQuote.courierFirst,
+      status: g == DispatchQuote.closed || senere ? g : DispatchQuote.open,
+      windowFrom: g == DispatchQuote.closed ? null : t0.add(Duration(minutes: senere ? 45 : 25)),
+      windowTo: g == DispatchQuote.closed ? null : t0.add(Duration(minutes: senere ? 55 : 35)),
+      kitchenStartAt: g == DispatchQuote.closed ? null : t0.add(const Duration(minutes: 6)),
+      quoteId: g == DispatchQuote.closed ? null : 1,
+      busy: senere,
+      reason: g == DispatchQuote.closed ? 'min_couriers' : null,
+      validUntil: t0.add(const Duration(seconds: 60)),
+    );
+  }
 
   /// Open «Betalt» (the payment-confirmed sequence) for this order.
   static int? betalt;
@@ -585,6 +616,10 @@ abstract final class HjemHarness {
         kurvKart = false;
         kurvArk = null;
         kurvTilbake = false;
+        leveringGate = null;
+        finnerBud = null;
+        avlyst = null;
+        butikkSone = null;
         betalt = null;
         katLive = false;
         hurtig = hurtigTenk = hurtigFokus = false;
@@ -805,6 +840,11 @@ abstract final class HjemHarness {
       kurvKart = m['kurvKart'] == true;
       kurvArk = m['kurvArk'] as String?;
       kurvTilbake = m['kurvTilbake'] == true;
+      leveringGate = m['leveringGate']?.toString();
+      final fb = m['finnerBud'];
+      finnerBud = fb is num ? {'order': fb.toInt()} : (fb as Map?)?.cast<String, dynamic>();
+      avlyst = (m['avlyst'] as num?)?.toInt();
+      butikkSone = m['butikkSone']?.toString();
       betalt = m['betalt'] as int?;
       // `treg`: slow every animation down this many times (frame checks).
       timeDilation = (m['treg'] as num?)?.toDouble() ?? 1.0;

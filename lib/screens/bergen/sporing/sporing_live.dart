@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../data/ops/tracking_models.dart';
 import '../../../data/ops/tracking_snapshot.dart';
 import '../../common/auth/launch/lf_css.dart';
@@ -157,6 +158,7 @@ class SpLive {
     final butikk = s.store?.name ?? t.store?.name ?? '';
     final adresse = s.address?.label ?? '';
     if (vedDora) return langtUnna ? SporingCopy.live_line_override : SporingCopy.live_line_at_door(adresse);
+    if (dispatchLinje(butikk) case final l?) return l;
     if (s.customerStatus == TrackingSnapshot.preparing && !_hent) {
       return switch (s.courierProgress) {
         'en_route_pickup' => SporingCopy.live_line_to_store(butikk),
@@ -173,6 +175,30 @@ class SpLive {
     if (s.stopsBefore > 0) return SporingCopy.live_line_stop_first(ord);
     if (s.position?.moving == false) return SporingCopy.live_line_waiting(ord, adresse);
     return SporingCopy.live_line_on_way(s.courier?.vehicleKind, butikk, ord, adresse);
+  }
+
+  /// Dispatch v1 (Annex A.1, CONTRACT §1.3): Ægil's line before pickup for an order paid in courier_first — held,
+  /// a courier booked who has not left, a courier who fell away. Null: not such an order, or a state the old lines
+  /// word (`en_route_pickup`, `at_pickup`, after pickup). Nothing here says a courier is on the way (D25).
+  String? dispatchLinje(String butikk) {
+    final d = s.dispatch;
+    if (d == null || _hent || s.isCancelled || paaVei || s.isDelivered) return null;
+    final fremdrift = s.courierProgress ?? 'none';
+    final klar = s.state == 'ready';
+    if (d.held && d.kitchenStartAt != null) return SporingCopy.dsp_held(butikk, DispatchTid.klokke(d.kitchenStartAt!));
+    if (d.handedBack && fremdrift == 'none') return klar ? SporingCopy.dsp_nytt_bud_klar : SporingCopy.dsp_nytt_bud(butikk);
+    if (fremdrift == 'assigned') {
+      if (klar) return SporingCopy.dsp_klar_bud_klart;
+      return s.customerStatus == TrackingSnapshot.preparing ? SporingCopy.dsp_bud_klart(butikk) : SporingCopy.dsp_har_bestillingen(butikk);
+    }
+    return null;
+  }
+
+  /// «Maten er klar» (Annex A.1): the courier fell away and the food is ready.
+  String? matenKlarChip() {
+    final d = s.dispatch;
+    if (d == null || _hent || !d.handedBack || (s.courierProgress ?? 'none') != 'none' || s.state != 'ready') return null;
+    return SporingCopy.dsp_chip_maten_klar;
   }
 
   /// Changes when a text on the screen that the clock drives changes — the 1 Hz ticker redraws only then.

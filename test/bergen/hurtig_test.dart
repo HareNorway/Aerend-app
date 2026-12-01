@@ -97,6 +97,7 @@ class _FakeKasse extends OpsKasseApi {
     String? companyOrgNr,
     bool? useFreeDelivery,
     int? premieLineClaimId,
+    int? dispatchQuoteId,
   }) async {
     placed++;
     return null;

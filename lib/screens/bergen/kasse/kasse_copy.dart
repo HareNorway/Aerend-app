@@ -292,6 +292,24 @@ abstract final class KasseCopy {
     return out.toString();
   }
 
+  // ── Dispatch v1 (courier before kitchen; spec v2.2 §15, §15.2, Annex A; keys `ops_dispatch_*`) ─────────────
+  /// «Hos deg 18:12–18:22» — the time row and the sheet.
+  static String dsp_hos_deg(String vindu) => languages.ops_dispatch_hos_deg(vindu);
+  static String get dsp_busy => languages.ops_dispatch_busy;
+  static String get dsp_closed_title => languages.ops_dispatch_closed_title;
+  static String get dsp_closed_line => languages.ops_dispatch_closed_line;
+  static String get dsp_hent_selv => languages.ops_dispatch_collect_myself;
+  static String get dsp_unavailable => languages.ops_dispatch_unavailable;
+  static String dsp_quote_changed(String vindu) => languages.ops_dispatch_quote_changed(vindu);
+  static String get dsp_bekreft => languages.ops_dispatch_confirm;
+  static String get dsp_avbryt => languages.ops_dispatch_cancel;
+  static String get dsp_finner_tittel => languages.ops_dispatch_finding_title;
+  static String dsp_finner_linje(String butikk) => languages.ops_dispatch_finding_line(butikk);
+  static String get dsp_avbryt_bestillingen => languages.ops_dispatch_cancel_order;
+  static String get dsp_avlyst_tittel => languages.ops_dispatch_none_title;
+  static String get dsp_avlyst_linje => languages.ops_dispatch_none_line;
+  static String get dsp_prov_igjen => languages.ops_dispatch_try_again;
+
   /// Customer Step 11 (v3 §11.4.6): the consequence stated at checkout when the code is on.
   static String get cus_kasse_kode_retur => _t('Leveres bare til deg · uten mottaker går bestillingen tilbake til butikken, aldri ved døren', 'Handed only to you · with no receiver the order returns to the store, never left at the door');
 }

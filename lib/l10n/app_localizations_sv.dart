@@ -9430,4 +9430,93 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get ops_sporing_live_map_data => 'Map data';
+
+  @override
+  String ops_dispatch_hos_deg(String window) {
+    return 'At your door $window';
+  }
+
+  @override
+  String get ops_dispatch_busy =>
+      'Many are ordering now. Delivery takes a little longer than usual.';
+
+  @override
+  String get ops_dispatch_closed_title => 'No couriers free right now';
+
+  @override
+  String get ops_dispatch_closed_line =>
+      'Try again in a little while, or collect it yourself.';
+
+  @override
+  String get ops_dispatch_collect_myself => 'Collect it myself';
+
+  @override
+  String get ops_dispatch_pickup_only => 'Pickup only right now';
+
+  @override
+  String get ops_dispatch_unavailable =>
+      'The last free courier was taken. You have not been charged.';
+
+  @override
+  String ops_dispatch_quote_changed(String window) {
+    return 'The time has changed: At your door $window';
+  }
+
+  @override
+  String get ops_dispatch_confirm => 'Confirm';
+
+  @override
+  String get ops_dispatch_cancel => 'Cancel';
+
+  @override
+  String get ops_dispatch_finding_title => 'Finding a courier';
+
+  @override
+  String ops_dispatch_finding_line(String store) {
+    return 'We find a courier before $store starts on the food. It usually takes a few seconds.';
+  }
+
+  @override
+  String get ops_dispatch_cancel_order => 'Cancel the order';
+
+  @override
+  String get ops_dispatch_none_title => 'We found no courier';
+
+  @override
+  String get ops_dispatch_none_line =>
+      'The order is called off, and you have not been charged.';
+
+  @override
+  String get ops_dispatch_try_again => 'Try again';
+
+  @override
+  String ops_dispatch_track_held(String store, String time) {
+    return 'Your courier is booked. $store starts on the food at $time, so that it is fresh when the courier comes.';
+  }
+
+  @override
+  String ops_dispatch_track_has_order(String store) {
+    return '$store has your order.';
+  }
+
+  @override
+  String ops_dispatch_track_assigned(String store) {
+    return '$store is making the food. A courier is ready to collect it.';
+  }
+
+  @override
+  String ops_dispatch_track_new_courier(String store) {
+    return '$store is making the food. We are finding a new courier.';
+  }
+
+  @override
+  String get ops_dispatch_track_new_courier_ready =>
+      'The food is ready. We are finding a new courier.';
+
+  @override
+  String get ops_dispatch_track_ready_assigned =>
+      'The food is ready. A courier is ready to collect it.';
+
+  @override
+  String get ops_dispatch_chip_food_ready => 'The food is ready';
 }

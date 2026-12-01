@@ -9434,4 +9434,92 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String get ops_sporing_live_map_data => 'Kartdata';
+
+  @override
+  String ops_dispatch_hos_deg(String window) {
+    return 'Hos deg $window';
+  }
+
+  @override
+  String get ops_dispatch_busy =>
+      'Mange bestiller nå. Leveringen tar litt lenger tid enn vanlig.';
+
+  @override
+  String get ops_dispatch_closed_title => 'Ingen ledige bud akkurat nå';
+
+  @override
+  String get ops_dispatch_closed_line => 'Prøv igjen om litt, eller hent selv.';
+
+  @override
+  String get ops_dispatch_collect_myself => 'Hent selv';
+
+  @override
+  String get ops_dispatch_pickup_only => 'Bare henting nå';
+
+  @override
+  String get ops_dispatch_unavailable =>
+      'Det siste ledige budet ble opptatt. Du er ikke belastet.';
+
+  @override
+  String ops_dispatch_quote_changed(String window) {
+    return 'Tiden er oppdatert: Hos deg $window';
+  }
+
+  @override
+  String get ops_dispatch_confirm => 'Bekreft';
+
+  @override
+  String get ops_dispatch_cancel => 'Avbryt';
+
+  @override
+  String get ops_dispatch_finding_title => 'Finner bud';
+
+  @override
+  String ops_dispatch_finding_line(String store) {
+    return 'Vi finner et bud før $store begynner på maten. Det tar som regel noen sekunder.';
+  }
+
+  @override
+  String get ops_dispatch_cancel_order => 'Avbryt bestillingen';
+
+  @override
+  String get ops_dispatch_none_title => 'Vi fant ikke bud';
+
+  @override
+  String get ops_dispatch_none_line =>
+      'Bestillingen er avlyst, og du er ikke belastet.';
+
+  @override
+  String get ops_dispatch_try_again => 'Prøv igjen';
+
+  @override
+  String ops_dispatch_track_held(String store, String time) {
+    return 'Budet er booket. $store begynner på maten $time, så den er fersk når budet kommer.';
+  }
+
+  @override
+  String ops_dispatch_track_has_order(String store) {
+    return '$store har fått bestillingen.';
+  }
+
+  @override
+  String ops_dispatch_track_assigned(String store) {
+    return '$store lager maten. Et bud er klart til å hente den.';
+  }
+
+  @override
+  String ops_dispatch_track_new_courier(String store) {
+    return '$store lager maten. Vi finner et nytt bud.';
+  }
+
+  @override
+  String get ops_dispatch_track_new_courier_ready =>
+      'Maten er klar. Vi finner et nytt bud.';
+
+  @override
+  String get ops_dispatch_track_ready_assigned =>
+      'Maten er klar. Et bud er klart til å hente den.';
+
+  @override
+  String get ops_dispatch_chip_food_ready => 'Maten er klar';
 }

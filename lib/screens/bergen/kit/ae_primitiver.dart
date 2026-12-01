@@ -246,10 +246,13 @@ class AeRadioKort extends StatelessWidget {
 // ── the tab pill ────────────────────────────────────────────────────────────
 
 class AeFane {
-  const AeFane({required this.label, this.icon, this.key});
+  const AeFane({required this.label, this.icon, this.key, this.av = false});
   final String label;
   final IconData? icon;
   final Key? key;
+
+  /// Dispatch v1: a tab that cannot be chosen now (delivery the gate has closed) — greyed, and a tap does nothing.
+  final bool av;
 }
 
 /// The segmented pill with a sliding thumb (`role=tablist`, 42 px): white/cream thumb on a dark inset track (dark
@@ -330,21 +333,23 @@ class AeFanePille extends StatelessWidget {
     final paa = lys ? Colors.white : const Color(0xFF1E4F5C);
     final av = lys ? LysPalett.fjord : rgba(255, 255, 255, .78);
     final c = Color.lerp(av, paa, k)!;
+    final row = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (f.icon != null) ...[Icon(f.icon, size: 15 * s, color: c), SizedBox(width: 7 * s)],
+        Text(f.label, style: BergenTokens.text(13.5 * s, weight: FontWeight.w800, color: c)),
+      ],
+    );
     return Semantics(
       selected: valgt == i,
       button: true,
+      enabled: !f.av,
       label: f.label,
       child: GestureDetector(
         key: f.key,
         behavior: HitTestBehavior.opaque,
-        onTap: aeTrykkTikk(() => onValg(i)),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (f.icon != null) ...[Icon(f.icon, size: 15 * s, color: c), SizedBox(width: 7 * s)],
-            Text(f.label, style: BergenTokens.text(13.5 * s, weight: FontWeight.w800, color: c)),
-          ],
-        ),
+        onTap: f.av ? null : aeTrykkTikk(() => onValg(i)),
+        child: f.av ? Opacity(opacity: .4, child: row) : row,
       ),
     );
   }

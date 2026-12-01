@@ -126,6 +126,10 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
   BergenProductDetail? _detail;
   Map<String, dynamic>? _availability;
 
+  /// Dispatch v1 (CONTRACT §1.4): the gate for this store and the customer's chosen address is closed — «Bare
+  /// henting nå». False without an answer (and wherever the region is not courier_first).
+  bool _bareHenting = false;
+
   final ScrollController _scroll = ScrollController();
 
   /// The menu panel (the Tilbud grid when that orb is on): the `section` scroll target.
@@ -276,6 +280,23 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
     }
     final avail = await widget.customerApi.driftNotice(storeId: store.id);
     if (mounted && avail != null) setState(() => _availability = avail);
+    await _lesSone();
+  }
+
+  /// Dispatch v1 (CONTRACT §1.4): the quote for (this store, the chosen address); the debug key `butikkSone` pins it.
+  Future<void> _lesSone() async {
+    if (kDebugMode && HjemHarness.butikkSone != null) {
+      if (mounted) setState(() => _bareHenting = HjemHarness.butikkSone == 'closed');
+      return;
+    }
+    try {
+      final adr = prefGetInt(prefNewDeliveryAddressId);
+      final pos = adr > 0 ? null : prefGetLatLng();
+      final q = await _kasse.dispatchQuote(storeId: store.id, addressId: adr > 0 ? adr : null, lat: pos?.latitude, lng: pos?.longitude);
+      if (mounted) setState(() => _bareHenting = q?.isClosed == true);
+    } catch (_) {
+      // No answer: no chip (today's page).
+    }
   }
 
   // ── the basket ──────────────────────────────────────────────────────────
@@ -473,6 +494,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                     ModusStatusMork(child: _Hero(
                       store: store,
                       kitchen: _kitchenText,
+                      bareHenting: _bareHenting,
                       onBack: () => Navigator.of(context).maybePop(),
                       perKjop: _perKjop,
                     )),
@@ -840,10 +862,13 @@ class _Damp extends StatelessWidget {
 // ── hero ────────────────────────────────────────────────────────────────────
 
 class _Hero extends StatefulWidget {
-  const _Hero({required this.store, required this.kitchen, required this.onBack, this.perKjop});
+  const _Hero({required this.store, required this.kitchen, required this.onBack, this.perKjop, this.bareHenting = false});
 
   final BergenStoreInfo store;
   final String kitchen;
+
+  /// Dispatch v1: the chip «Bare henting nå» beside the kitchen pill.
+  final bool bareHenting;
   final VoidCallback onBack;
 
   /// "+65 per kjøp"; null hides the coin.
@@ -1160,6 +1185,18 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
                     ),
                   ),
                   const Spacer(),
+                  if (widget.bareHenting) ...[
+                    Container(
+                      key: const Key('dsp_butikk_bare_henting'),
+                      padding: EdgeInsets.fromLTRB(11 * s, 7 * s, 11 * s, 7 * s),
+                      decoration: _heroGlass(s),
+                      child: Text(
+                        ButikkCopy.dsp_bare_henting,
+                        style: bText(context, 10.5, weight: FontWeight.w800, letterSpacingEm: .01, color: BergenColors.ink),
+                      ),
+                    ),
+                    SizedBox(width: 6 * s),
+                  ],
                   Container(
                     padding: EdgeInsets.fromLTRB(11 * s, 7 * s, 13 * s, 7 * s),
                     decoration: _heroGlass(s),

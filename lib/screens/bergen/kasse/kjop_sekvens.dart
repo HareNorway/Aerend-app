@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../services/ntf/ntf_live_card.dart';
 
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../utils/utils.dart';
 import '../../common/auth/onboarding_kit.dart' show onbBlur;
@@ -16,6 +17,7 @@ import '../kit/bergen_css.dart';
 import '../kit/bergen_motion.dart';
 import '../kit/bergen_kit.dart';
 import 'package:aerend_customer/utils/route_names.dart';
+import 'finner_bud.dart';
 import 'kasse_copy.dart';
 
 /// Betalt (`betOvergang`, L17590): the moment the payment is through. The
@@ -55,6 +57,19 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
   double? _sum;
   bool _videre = false;
 
+  /// Dispatch v1 (CONTRACT §1.3): the order's tracking, read while Betalt plays — `booking` goes to «Finner bud»
+  /// instead of Sporing. No answer (offline, an older server) is Sporing, as today.
+  late final Future<DispatchBooking?> _booking = _lesBooking();
+
+  Future<DispatchBooking?> _lesBooking() async {
+    try {
+      final json = await (widget.customerApi ?? OpsCustomerApi()).tracking(widget.orderId);
+      return DispatchBooking.fromTracking(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +97,7 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
         return;
       }
       AeHaptikk.tung();
+      unawaited(_booking);
       if (_sum == null) _hentSum();
       if (MediaQuery.disableAnimationsOf(context)) {
         _t.value = 1;
@@ -105,10 +121,13 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
     super.dispose();
   }
 
-  /// Sporing underneath, the water sliding off it.
-  void _follow() {
+  /// Sporing underneath, the water sliding off it — or «Finner bud» while a courier is being found (Dispatch v1).
+  Future<void> _follow() async {
     if (_videre || !mounted) return;
     _videre = true;
+    // The read started with the sequence; it gets a little more time if it is not in yet.
+    final booking = await _booking.timeout(const Duration(milliseconds: 1500), onTimeout: () => null);
+    if (!mounted) return;
     final navn = '/bergen/sporing/${widget.orderId}';
     final key = BergenRoutes.resolve(navn);
     if (key == null) {
@@ -116,7 +135,9 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
       return;
     }
     // Fresh from the purchase: the panel's slot shows the vervebillett.
-    final side = BergenRoutes.generate(RouteSettings(name: navn, arguments: const {'fersk': '1'})) as PageRoute;
+    final PageRoute side = booking != null && FinnerBudScreen.vises(booking)
+        ? FinnerBudScreen.rute(orderId: widget.orderId, butikk: booking.storeName, frist: booking.dispatch?.bookingDeadlineAt) as PageRoute
+        : BergenRoutes.generate(RouteSettings(name: navn, arguments: const {'fersk': '1'})) as PageRoute;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final frame = _Ramme(t: 1, sum: _sum);
     final nav = Navigator.of(context);

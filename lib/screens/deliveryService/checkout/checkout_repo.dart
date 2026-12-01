@@ -9,6 +9,10 @@ import '../../common/orderCart/order_cart_repo.dart';
 class CheckoutRepo {
   final ApiBaseHelper _apiBaseHelper = ApiBaseHelper();
 
+  /// Dispatch v1 (CONTRACT-V1 §1.2): the form field that carries the dispatch quote's id in `store-place-order` and
+  /// `vipps/initiate`. Not `quote_id`: that is the pricing engine's fee quote (Customer v2 Step 1), left as it is.
+  static const String dispatchQuoteField = 'dispatch_quote_id';
+
   /// Perf review C5: placing the order, the Stripe intent and the Vipps start / confirm talk to the payment provider
   /// inside the request, so they keep the payment profile's longer wait instead of the 20 s default — a cut-off here
   /// could leave the customer paid with no answer on screen.
@@ -88,10 +92,17 @@ class CheckoutRepo {
     String? companyOrgNr,
     bool? useFreeDelivery,
     int? premieLineClaimId,
+    int? dispatchQuoteId,
   }) async {
     // Customer v2 Step 1: with [clientErrors] a 422 (`QUOTE_EXPIRED`, `OUT_OF_COVERAGE`) comes back as its body.
+    // Dispatch v1 (CONTRACT §1.2): the HTTP status rides along as `http_status` — 422 `DELIVERY_UNAVAILABLE` and
+    // 409 `QUOTE_CHANGED` are told apart by the status and the `error` code.
     final post = clientErrors
-        ? ((String url, {required Map<String, dynamic> body}) async => (await _apiBaseHelper.postFormDataAllowClientError(url, body: body)).data)
+        ? ((String url, {required Map<String, dynamic> body}) async {
+            final r = await _apiBaseHelper.postFormDataAllowClientError(url, body: body);
+            final data = r.data;
+            return data is Map<String, dynamic> ? <String, dynamic>{...data, 'http_status': r.statusCode} : data;
+          })
         : ((String url, {required Map<String, dynamic> body}) => _apiBaseHelper.postFormData(url, body: body));
     final response = await _betaling(() async => await post(
       ApiConst.endPointDsPlaceOrder,
@@ -122,6 +133,8 @@ class CheckoutRepo {
         if (useFreeDelivery != null) 'use_free_delivery': useFreeDelivery ? 1 : 0,
         // Points plan follow-up (points spec §6.2 kode): a premie from this store as a 0 kr line.
         if (premieLineClaimId != null) 'premie_line_claim_id': premieLineClaimId,
+        // Dispatch v1 (CONTRACT §1.2): the dispatch quote the customer saw — only in a courier_first region.
+        if (dispatchQuoteId != null) dispatchQuoteField: dispatchQuoteId,
         // Payments plan Step 3 (payments spec v1.3 §2.1): Bedriftskvittering — the company on the receipt.
         if (companyOrgNr != null && companyOrgNr.isNotEmpty) 'company_org_nr': companyOrgNr,
         if (companyOrgNr != null && companyOrgNr.isNotEmpty && (companyName ?? '').isNotEmpty) 'company_name': companyName,
@@ -146,14 +159,23 @@ class CheckoutRepo {
     return response;
   }
 
-  initiateVippsViaBackend(int orderId) async {
+  /// [clientErrors] (Dispatch v1, CONTRACT §1.2): a 4xx body comes back with its `http_status` instead of throwing —
+  /// `vipps/initiate` can answer 422 `DELIVERY_UNAVAILABLE`.
+  initiateVippsViaBackend(int orderId, {bool clientErrors = false, int? dispatchQuoteId}) async {
+    final body = {
+      'order_id': orderId,
+      if (dispatchQuoteId != null) dispatchQuoteField: dispatchQuoteId,
+      ApiParam.paramUserId: prefGetInt(prefUserId),
+      ApiParam.paramAccessToken: prefGetString(prefAccessToken),
+    };
+    if (clientErrors) {
+      final r = await _betaling(() => _apiBaseHelper.postAllowClientError(ApiConst.endPointVippsInitiate, body: body));
+      final data = r.data;
+      return data is Map<String, dynamic> ? <String, dynamic>{...data, 'http_status': r.statusCode} : data;
+    }
     final response = await _betaling(() => _apiBaseHelper.post(
       ApiConst.endPointVippsInitiate,
-      body: {
-        'order_id': orderId,
-        ApiParam.paramUserId: prefGetInt(prefUserId),
-        ApiParam.paramAccessToken: prefGetString(prefAccessToken),
-      },
+      body: body,
     ));
     return response;
   }

@@ -57,6 +57,26 @@ abstract final class SporingCopy {
       : _t('Posen står klar. Vi finner et bud.', 'The bag is ready. We are finding a courier.');
   static String a1_sporing_gave_venter(String navn) => languages.ops_sporing_gave_venter(navn);
 
+  // ── Dispatch v1: before pickup, courier before kitchen (spec v2.2 §15.1–15.2, Annex A.1; `ops_dispatch_*`) ──
+  /// held: «Budet er booket. {butikk} begynner på maten {kl}, så den er fersk når budet kommer.»
+  static String dsp_held(String butikk, String kl) => languages.ops_dispatch_track_held(butikk, kl);
+
+  /// assigned, stage Bekreftet: «{butikk} har fått bestillingen.»
+  static String dsp_har_bestillingen(String butikk) => languages.ops_dispatch_track_has_order(butikk);
+
+  /// assigned, stage Tilberedes: «{butikk} lager maten. Et bud er klart til å hente den.»
+  static String dsp_bud_klart(String butikk) => languages.ops_dispatch_track_assigned(butikk);
+
+  /// assigned and the food ready (no spec line of its own; the two halves of A.1's lines, see the step report).
+  static String get dsp_klar_bud_klart => languages.ops_dispatch_track_ready_assigned;
+
+  /// The courier fell away: «{butikk} lager maten. Vi finner et nytt bud.» / «Maten er klar. Vi finner et nytt bud.»
+  static String dsp_nytt_bud(String butikk) => languages.ops_dispatch_track_new_courier(butikk);
+  static String get dsp_nytt_bud_klar => languages.ops_dispatch_track_new_courier_ready;
+
+  /// The chip «Maten er klar».
+  static String get dsp_chip_maten_klar => languages.ops_dispatch_chip_food_ready;
+
   // ── stages ──────────────────────────────────────────────────────────────
   static List<String> stages(bool pickup) => pickup
       ? [_t('Bekreftet', 'Confirmed'), _t('Tilberedes', 'Preparing'), _t('Klar for henting', 'Ready for pickup'), _t('Hentet', 'Picked up')]
