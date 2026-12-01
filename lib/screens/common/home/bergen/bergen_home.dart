@@ -138,6 +138,10 @@ class BergenHome extends StatefulWidget {
   /// (`onbWow`): the next Hjem plays `hjemInn` once, then clears it.
   static bool hjemInn = false;
 
+  /// Perf plan Step 7 (C3): how many times the whole screen has been built (tests count it around a change).
+  @visibleForTesting
+  static int byggTeller = 0;
+
   @override
   State<BergenHome> createState() => _BergenHomeState();
 }
@@ -261,19 +265,26 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
 
   late final BergenAdrKilde _adrKilde;
   StreamSubscription<AddressListItem?>? _adrSub;
-  String? _hodeEta;
+
+  // Perf plan Step 7 (C3): the pieces that change most often after start — the bell's count and tilt, the
+  // header's «· 25–35 min» and the Utforsk card's «N nye» — are notifiers. Only the widget that shows one
+  // listens to it; a new value no longer rebuilds the whole screen. What is drawn, and when, is the same.
+
+  /// The header's "· 25–35 min".
+  final ValueNotifier<String?> _hodeEtaN = ValueNotifier<String?>(null);
 
   /// The bell tilts (`bjelleTilt .3s`) when the count rises while Hjem is up.
-  int _bjelleTilt = 0;
+  final ValueNotifier<int> _bjelleTiltN = ValueNotifier<int>(0);
   int _sisteUleste = -1;
+
+  /// What the header listens to: the bell's count, its tilt and the ETA.
+  late final Listenable _hodeLytt = Listenable.merge([HjemVarsler.uleste, _bjelleTiltN, _hodeEtaN]);
 
   void _ulesteEndret() {
     if (!mounted) return;
     final n = HjemVarsler.uleste.value;
-    setState(() {
-      if (_sisteUleste >= 0 && n > _sisteUleste) _bjelleTilt++;
-      _sisteUleste = n;
-    });
+    if (_sisteUleste >= 0 && n > _sisteUleste) _bjelleTiltN.value++;
+    _sisteUleste = n;
   }
 
   @override
@@ -662,13 +673,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// customer follows since they last read the Følger tab, counted by the
   /// feed service (`GET /v1/feed/unread?tab=folger`). None, or no answer:
   /// the line is left out.
-  int _folgerNye = 0;
+  final ValueNotifier<int> _folgerNyeN = ValueNotifier<int>(0);
 
   Future<void> _lastFolgerNye() async {
     if (isGuestUser()) return;
     try {
       final r = await FeedRepo().fetchUnread(tab: 'folger');
-      if (mounted && r.unread != _folgerNye) setState(() => _folgerNye = r.unread);
+      if (mounted) _folgerNyeN.value = r.unread;
     } catch (_) {}
   }
 
@@ -724,6 +735,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     OnbMaalRegistry.kobling.remove(_scroll);
     _kN.dispose();
     _pullN.dispose();
+    _hodeEtaN.dispose();
+    _bjelleTiltN.dispose();
+    _folgerNyeN.dispose();
     HjemNy.endret.removeListener(_nyEndret);
     HjemVarsler.uleste.removeListener(_ulesteEndret);
     BergenFaneBytte.aktiv.removeListener(_faneVist);
@@ -1707,7 +1721,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     if (a == null || a.addressId == 0) return;
     _lastFrakt(a);
     _adrKilde.dekning(a).then((d) {
-      if (mounted) setState(() => _hodeEta = d?.hodeEta);
+      if (mounted) _hodeEtaN.value = d?.hodeEta;
     });
   }
 
@@ -1751,6 +1765,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    BergenHome.byggTeller++;
     final s = context.bs;
     final safeTop = MediaQuery.paddingOf(context).top;
     final screenH = MediaQuery.sizeOf(context).height;
@@ -2052,18 +2067,22 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                                   stream: _bloc.deliveryAddress,
                                   builder: (context, snap) {
                                     final raw = snap.data?.address ?? '';
-                                    return HjemHeader(
-                                      address: raw.isEmpty
-                                          ? ''
-                                          : raw.split(',').first.trim(),
-                                      type: hjemAdrType(snap.data?.type ?? ''),
-                                      eta: _hodeEta,
-                                      unread:
-                                          HjemHarness.unread ??
-                                          HjemVarsler.uleste.value,
-                                      onAddress: _openAddressSheet,
-                                      bjelleTilt: _bjelleTilt,
-                                      onBell: () => HjemVarsler.apne(context),
+                                    // Perf Step 7 (C3): the header alone follows the bell and the ETA.
+                                    return ListenableBuilder(
+                                      listenable: _hodeLytt,
+                                      builder: (context, _) => HjemHeader(
+                                        address: raw.isEmpty
+                                            ? ''
+                                            : raw.split(',').first.trim(),
+                                        type: hjemAdrType(snap.data?.type ?? ''),
+                                        eta: _hodeEtaN.value,
+                                        unread:
+                                            HjemHarness.unread ??
+                                            HjemVarsler.uleste.value,
+                                        onAddress: _openAddressSheet,
+                                        bjelleTilt: _bjelleTiltN.value,
+                                        onBell: () => HjemVarsler.apne(context),
+                                      ),
                                     );
                                   },
                                 ),
@@ -2105,14 +2124,15 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                                 stream: _bloc.deliveryAddress,
                                 builder: (context, snap) {
                                   final raw = snap.data?.address ?? '';
-                                  return HjemVinduLag(
+                                  // Perf Step 7 (C3): Vindu's bell follows the count by itself.
+                                  return ValueListenableBuilder<int>(
+                                    valueListenable: HjemVarsler.uleste,
+                                    builder: (context, uleste, _) => HjemVinduLag(
                                     vaer: _hjemVaer(look),
                                     adresse: raw.isEmpty
                                         ? 'Velg adresse'
                                         : raw.split(',').first.trim(),
-                                    uleste:
-                                        HjemHarness.unread ??
-                                        HjemVarsler.uleste.value,
+                                    uleste: HjemHarness.unread ?? uleste,
                                     live: [
                                       restLive,
                                       for (var k = 1; k < 5; k++)
@@ -2134,6 +2154,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                                       _velgHjul(k, categories, slots);
                                       _settVindu(false);
                                     },
+                                  ),
                                   );
                                 },
                               ),
@@ -2382,10 +2403,14 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                 padding: EdgeInsets.only(top: 12 * s, bottom: 2 * s),
                 child: lfFlow(
                   358,
-                  HjemHarness.probe('utforsk', HjemUtforskKort(
-                    tittel: BergenCopy.exploreTitle,
-                    linje: _folgerNye > 0 ? BergenCopy.exploreNye(_folgerNye) : null,
-                    onTap: _toExplore,
+                  HjemHarness.probe('utforsk', ValueListenableBuilder<int>(
+                    // Perf Step 7 (C3): the card alone follows the count.
+                    valueListenable: _folgerNyeN,
+                    builder: (context, nye, _) => HjemUtforskKort(
+                      tittel: BergenCopy.exploreTitle,
+                      linje: nye > 0 ? BergenCopy.exploreNye(nye) : null,
+                      onTap: _toExplore,
+                    ),
                   )),
                 ),
               ),
