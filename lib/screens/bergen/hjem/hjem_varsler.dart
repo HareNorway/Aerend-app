@@ -26,6 +26,7 @@ import '../kit/live_aerend.dart';
 import '../hjelp/support.dart';
 import '../sporing/hjelp_sheet.dart' show HjelpScreen, HjelpState;
 import 'hjem_harness.dart';
+import 'hjem_lager.dart';
 import '../meg/a3_services.dart';
 import '../meg/meg_screen.dart' show MegApne;
 import '../../common/notifications/notifications_repo.dart';
@@ -380,16 +381,24 @@ abstract final class HjemVarsler {
     uleste.value = 0;
   }
 
-  static Future<void> oppdater() async {
+  /// True when the server gave a count. Perf plan Step 2: that count is saved, so the next start can show it at
+  /// once while it asks again ([HjemLager]; display only).
+  static Future<bool> oppdater() async {
+    final eier = HjemLager.bruker;
     try {
       // The inbox's unread count when it is on; else broadcasts + Ægil.
       if (await kilde.antall().catchError((_) => null) case final n?) {
         uleste.value = n;
-        return;
+      } else {
+        final r = await Future.wait([kilde.unseen(), kilde.aegil()]);
+        uleste.value = (r[0] as ({int antall, DateTime? sett})).antall + (r[1] as List<AwayItem>).length;
       }
-      final r = await Future.wait([kilde.unseen(), kilde.aegil()]);
-      uleste.value = (r[0] as ({int antall, DateTime? sett})).antall + (r[1] as List<AwayItem>).length;
-    } catch (_) {}
+      // (Not when the user changed while the count was on its way.)
+      if (HjemLager.bruker == eier) HjemLager.lagre(HjemSeksjon.varsler, {'n': uleste.value});
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Opens the panel over the current screen (`apneVarsler(filter)`).

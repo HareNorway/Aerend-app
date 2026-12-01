@@ -25,6 +25,7 @@ import '../../../bergen/hjem/hjem_harness.dart';
 import '../../../bergen/sok/sok_screen.dart';
 import '../../../bergen/hjem/hjem_header.dart';
 import '../../../bergen/hjem/hjem_varsler.dart';
+import '../../../bergen/hjem/hjem_lager.dart';
 import '../../../bergen/hjem/hjem_hero.dart';
 import '../../auth/launch/lf_css.dart' show LfFrame, lfFlow;
 import '../../../bergen/hjem/hjem_hjul.dart';
@@ -286,6 +287,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     // A cold start signs in a moment after Hjem is built: look again then.
     Future.delayed(const Duration(seconds: 4), () => LopetPort.sjekk(tving: true));
     HjemNy.endret.addListener(_nyEndret);
+    // Perf plan Step 2: the bell's saved count shows until the fresh one lands (once per app start, and never
+    // over a fresh count). Before the listener: a saved count is not «new», so the bell does not tilt for it.
+    HjemForhent.malVarsler();
     HjemVarsler.uleste.addListener(_ulesteEndret);
     DrapePek.lytt();
     _playIntro = !_introPlayed;
@@ -304,6 +308,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     BergenFaneBytte.aktiv.addListener(_faneVist);
     BergenPerf.fane = BergenFaneBytte.aktiv;
     _sistLastet = DateTime.now();
+    _malLagret();
     _lastSnart();
     _lastPose();
     _lastFrakt();
@@ -534,12 +539,123 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   Future<void> _refreshSeams() async {
     A3Services.reducedMotion.value = prefGetBool(kPrefA3Rolig);
     if (isGuestUser()) return;
+    // Perf plan Step 2: on a cold start these three were asked for when the splash began ([HjemForhent]); each
+    // is handed over once, and every later call (resume, the tab shown again, the pull) asks as before.
     await Future.wait<Object?>([
-      refreshAegilFindCount(),
-      refreshMensDuVarBorte(),
-      HjemVarsler.oppdater(),
+      HjemForhent.ta<int>(HjemForhent.kFunn, refreshAegilFindCount),
+      HjemForhent.ta<List<AwayItem>>(HjemForhent.kBorte, refreshMensDuVarBorte),
+      HjemForhent.ta<Map<String, dynamic>?>(HjemForhent.kSeksjon(HjemSeksjon.varsler), HjemKilder.varsler),
     ]);
     if (mounted) setState(() {});
+  }
+
+  // ── Saved Hjem state (perf plan Step 2, review C4) ──────────────────────
+  //
+  // The sections below paint from their saved copy on a cold start and are
+  // replaced by the server's answer as it lands (stale-while-revalidate).
+  // SAFETY RULE: a saved copy is display only. Every tap that starts from one
+  // of these sections goes through [_medFersk] (or [HjemFersk.vent]), which
+  // waits for the server's answer and then acts on THAT — never on the copy.
+
+  final HjemFersk _fersk = HjemFersk();
+
+  /// The saved copies, before the first frame. Only this user's, only this
+  /// build's shape, only recent ones ([HjemLager.les]).
+  void _malLagret() {
+    if (isGuestUser()) return;
+    for (final s in const [HjemSeksjon.katalog, HjemSeksjon.tilbud, HjemSeksjon.poser, HjemSeksjon.igjen, HjemSeksjon.snart]) {
+      final json = HjemLager.les(s);
+      if (json == null) continue;
+      _settSeksjon(s, json);
+      _fersk.merkLagret(s);
+    }
+    // A saved coupon that has run out since is not shown at all.
+    if (_personlig case final p? when !p.gyldigTil.isAfter(DateTime.now())) _personlig = null;
+  }
+
+  /// One section's answer — the server's, or the saved copy of one — into the
+  /// state Hjem draws from. (Call inside `setState` once Hjem is built.)
+  void _settSeksjon(HjemSeksjon s, Map<String, dynamic> json) {
+    switch (s) {
+      case HjemSeksjon.katalog:
+        _katalog = json;
+      case HjemSeksjon.tilbud:
+        _personlig = OpsCustomerApi.myOffersOf(json).map(HjemPersonlig.fraJson).whereType<HjemPersonlig>().firstOrNull;
+      case HjemSeksjon.poser:
+        _poser = OpsCustomerApi.poserOf(json);
+      case HjemSeksjon.igjen:
+        _igjen = HjemKilder.igjenAv(json);
+      case HjemSeksjon.snart:
+        final rows = OpsCustomerApi.launchCategoriesOf(json);
+        if (rows.isEmpty) {
+          // No rows is «no answer» for the wheel: the design's four stay coming.
+          _snart = null;
+          _snartVarsle = {};
+          break;
+        }
+        final m = <int, HjemSnartInfo>{};
+        for (final r in rows) {
+          final e = HjemSnartInfo.fraJson(r);
+          if (e != null) m[e.$1] = e.$2;
+        }
+        _snart = m;
+        _snartVarsle = {for (final e in m.entries) if (e.value.varsles) e.key};
+      case HjemSeksjon.varsler:
+        break; // The bell's count lives in [HjemVarsler.uleste].
+    }
+  }
+
+  /// Asks the server for [s] (or takes the answer the splash asked for), saves
+  /// it for the next start and shows it. No answer — offline, or the feature
+  /// is off: what is shown stays, and a saved copy stays «saved».
+  Future<void> _hentSeksjon(HjemSeksjon s) => _fersk.spor(s, () async {
+        final eier = HjemLager.bruker;
+        final json = await HjemForhent.ta<Map<String, dynamic>?>(HjemForhent.kSeksjon(s), () => HjemKilder.hent(s));
+        if (json == null) return;
+        // An answer that outlived its user's session (a logout on the way) is neither saved nor shown.
+        if (HjemLager.bruker != eier) return;
+        HjemLager.lagre(s, HjemKilder.tilLager(s, json));
+        if (!mounted) return;
+        setState(() {
+          _settSeksjon(s, json);
+          _fersk.merkFersk(s);
+        });
+      }());
+
+  /// The safety rule for a tap that starts from section [s]: [handling] runs
+  /// at once when the section is fresh (as it always did); when it still shows
+  /// its saved copy, only after the server has answered — and [handling] must
+  /// then read the state as it is NOW. No answer: a word, and nothing happens.
+  Future<void> _medFersk(HjemSeksjon s, VoidCallback handling) async {
+    if (!_fersk.erLagret(s)) return handling();
+    final ok = await _fersk.vent(s, () => _hentSeksjon(s));
+    if (!mounted) return;
+    if (ok) {
+      handling();
+    } else {
+      openSimpleSnackbar(languages.internetConnLostTitle);
+    }
+  }
+
+  /// A hero offer's (or the FRAKT campaign's) tap, resolved against the
+  /// catalogue as it is now: its shop, or Utforsk for an offer without one.
+  /// An offer the server no longer lists opens nothing.
+  void _aapneKatalogTilbud({Object? id, int? plass, bool frakt = false}) {
+    Object? row;
+    if (frakt) {
+      row = _katalog?['free_delivery'];
+    } else if (_katalog?['featured'] case final List rows) {
+      final alle = rows.whereType<Map<String, dynamic>>().take(4).toList();
+      row = id != null ? alle.where((o) => o['id'] == id).firstOrNull : (plass != null && plass < alle.length ? alle[plass] : null);
+    }
+    if (row is! Map) return;
+    final store = row['store'] is Map ? row['store'] as Map : null;
+    final storeId = (store?['id'] as num?)?.toInt();
+    if (storeId != null) {
+      BergenRoutes.push(context, '/bergen/butikk/$storeId');
+    } else {
+      _toExplore();
+    }
   }
 
   /// The Utforsk card's line (`utforskLinje`): posts from the stores the
@@ -558,7 +674,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
 
   Future<void> _loadUnderKaien() async {
     if (isGuestUser()) return;
-    final finds = await OpsCustomerApi().underKaien();
+    final finds = await HjemForhent.ta<List<Map<String, dynamic>>>(HjemForhent.kUnderKaien, () => OpsCustomerApi().underKaien());
     if (!mounted || finds.isEmpty) return;
     final f = finds.first;
     final ore = (f['price_ore'] as num?)?.toInt();
@@ -650,11 +766,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// Forundringspose card: the first bag and the count.
   List<Map<String, dynamic>> _poser = const [];
 
-  Future<void> _lastPose() async {
-    final bags = await OpsCustomerApi().poser();
-    if (!mounted || bags.isEmpty) return;
-    setState(() => _poser = bags);
-  }
+  Future<void> _lastPose() => _hentSeksjon(HjemSeksjon.poser);
+
+  /// The pose cards' tap: Utforsk's pose segment — once tonight's bags are the
+  /// server's (a saved card is display only), and only while there still are any.
+  void _trykkPose() => _medFersk(HjemSeksjon.poser, () {
+        if (_poser.isNotEmpty) _openPose();
+      });
 
   /// `scenePose` / `poseFn`: Utforsk on the Forundringspose segment.
   void _openPose() {
@@ -679,7 +797,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       under: verdi > 0 ? 'Verdi minst $verdi kr' : '${bag['store_name'] ?? ''}',
       pris: '$kr kr',
       merke: BergenCopy.poseIgjen(_poser.length),
-      onTap: _openPose,
+      onTap: _trykkPose,
     );
   }
 
@@ -690,14 +808,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     final kampanje = _katalog?['free_delivery'];
     if (kampanje is Map<String, dynamic>) {
       final store = kampanje['store'] is Map ? kampanje['store'] as Map : null;
-      final storeId = (store?['id'] as num?)?.toInt();
       final now = (kampanje['now_ore'] as num?)?.toInt();
       return HjemKaienFunn(
         tittel: '${kampanje['title'] ?? 'Gratis levering'}',
         under: [kampanje['sub'], store?['name']].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
         pris: now == null || now == 0 ? '0 kr' : '${now ~/ 100} kr',
         merke: kampanje['badge'] as String?,
-        onTap: storeId != null ? () => BergenRoutes.push(context, '/bergen/butikk/$storeId') : _toExplore,
+        onTap: () => _medFersk(HjemSeksjon.katalog, () => _aapneKatalogTilbud(frakt: true)),
       );
     }
     final f = _frakt;
@@ -725,7 +842,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       igjen: BergenCopy.poseIgjen(_poser.length),
       verdi: verdi > 0 ? BergenCopy.poseVerdi(verdi) : '',
       kr: '$kr',
-      onTap: _openPose,
+      onTap: _trykkPose,
     );
   }
 
@@ -973,19 +1090,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// The coming categories, their texts and counts, and which of them this
   /// customer asked to hear about — all from the server (Step 8; the device
   /// list in prefs is gone).
-  Future<void> _lastSnart() async {
-    final rows = await OpsCustomerApi().launchCategories();
-    if (!mounted || rows.isEmpty) return;
-    final m = <int, HjemSnartInfo>{};
-    for (final r in rows) {
-      final e = HjemSnartInfo.fraJson(r);
-      if (e != null) m[e.$1] = e.$2;
-    }
-    setState(() {
-      _snart = m;
-      _snartVarsle = {for (final e in m.entries) if (e.value.varsles) e.key};
-    });
-  }
+  Future<void> _lastSnart() => _hentSeksjon(HjemSeksjon.snart);
 
   /// Is wheel slot [k] still coming? Restaurant never is; without an answer
   /// from the server the design's four stay coming.
@@ -1041,26 +1146,29 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   Future<void> _lastFrakt([AddressListItem? a]) async {
     final lat = double.tryParse(a?.lat ?? '');
     final lng = double.tryParse(a?.long ?? '');
-    final store = await OpsCustomerApi().freeDelivery(lat: lat, lng: lng);
+    // Without a position this is the call the splash already made ([HjemForhent]).
+    final store = lat == null || lng == null
+        ? await HjemForhent.ta<Map<String, dynamic>?>(HjemForhent.kFrakt, () => OpsCustomerApi().freeDelivery())
+        : await OpsCustomerApi().freeDelivery(lat: lat, lng: lng);
     if (mounted) setState(() => _frakt = store);
   }
 
   /// «Tilbud og fremheving» for Hjem (Step 12).
-  Future<void> _lastKatalog() async {
-    final home = await OpsCustomerApi().catalogHome();
-    if (mounted && home != null) setState(() => _katalog = home);
-  }
+  Future<void> _lastKatalog() => _hentSeksjon(HjemSeksjon.katalog);
 
   /// The first personal offer still good (Step 12); none for a guest.
   Future<void> _lastPersonlig() async {
     if (isGuestUser()) return;
-    final rows = await OpsCustomerApi().myOffers();
-    final p = rows.map(HjemPersonlig.fraJson).whereType<HjemPersonlig>().firstOrNull;
-    if (mounted) setState(() => _personlig = p);
+    await _hentSeksjon(HjemSeksjon.tilbud);
   }
 
   /// «Avslør» on the mystery coupon.
   Future<HjemPersonlig?> _avslorPersonlig(HjemPersonlig p) async {
+    // Safety rule: a saved coupon is revealed only once the server has said it is still this customer's.
+    if (_fersk.erLagret(HjemSeksjon.tilbud)) {
+      final ok = await _fersk.vent(HjemSeksjon.tilbud, _lastPersonlig);
+      if (!ok || _personlig?.id != p.id) return null;
+    }
     final r = await OpsCustomerApi().revealOffer(p.id);
     final avslort = r == null ? null : HjemPersonlig.fraJson(r);
     if (mounted && avslort != null) setState(() => _personlig = avslort);
@@ -1068,35 +1176,36 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   }
 
   /// The revealed coupon's «Til butikken» / «Handle nå».
-  void _tilPersonlig() {
-    final id = _personlig?.butikkId;
-    if (id != null) {
-      BergenRoutes.push(context, '/bergen/butikk/$id');
-    } else {
-      _toExplore();
-    }
-  }
+  void _tilPersonlig() => _medFersk(HjemSeksjon.tilbud, () {
+        final id = _personlig?.butikkId;
+        if (id != null) {
+          BergenRoutes.push(context, '/bergen/butikk/$id');
+        } else {
+          _toExplore();
+        }
+      });
 
   /// The two shops this customer last ordered from, with that order's lines.
   Future<void> _lastIgjen() async {
     if (isGuestUser()) return;
-    final rows = await OpsCustomerApi().orders(limit: 20);
-    final seen = <int>{};
-    final out = <Map<String, dynamic>>[];
-    for (final r in rows) {
-      final store = r['store'] is Map ? r['store'] as Map : const {};
-      final id = (store['id'] as num?)?.toInt() ?? 0;
-      final items = r['items'] is List ? r['items'] as List : const [];
-      if (id == 0 || items.isEmpty || r['state'] == 'cancelled' || !seen.add(id)) continue;
-      out.add(r);
-      if (out.length == 2) break;
-    }
-    if (mounted) setState(() => _igjen = out);
+    await _hentSeksjon(HjemSeksjon.igjen);
   }
 
   Future<void> _bestillIgjen(int i) async {
     if (i >= _igjen.length) return;
-    final r = _igjen[i];
+    final valgt = ((_igjen[i]['store'] as Map)['id'] as num?)?.toInt();
+    // Safety rule: «Bestill igjen» leads straight to an order, so a saved row is never ordered from — the
+    // server's list of this customer's orders comes first, and the shop is looked up in THAT.
+    if (_fersk.erLagret(HjemSeksjon.igjen)) {
+      final ok = await _fersk.vent(HjemSeksjon.igjen, _lastIgjen);
+      if (!mounted) return;
+      if (!ok) {
+        openSimpleSnackbar(languages.internetConnLostTitle);
+        return;
+      }
+    }
+    final r = _igjen.where((r) => ((r['store'] as Map)['id'] as num?)?.toInt() == valgt).firstOrNull;
+    if (r == null) return;
     final store = r['store'] as Map;
     await bestillIgjen(
       context,
@@ -1218,10 +1327,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     const farger = {'oransje': HjemStub.oransje, 'rosa': HjemStub.oransje, 'gronn': HjemStub.mint, 'bla': HjemStub.teal, 'lilla': HjemStub.teal};
     String kr(int ore) => ore == 0 ? 'Gratis' : '${(ore / 100).round()} kr';
     return [
-      for (final o in rows.whereType<Map<String, dynamic>>().take(4))
+      for (final (plass, o) in rows.whereType<Map<String, dynamic>>().take(4).indexed)
         () {
           final store = o['store'] is Map ? o['store'] as Map : null;
-          final storeId = (store?['id'] as num?)?.toInt();
           final was = (o['was_ore'] as num?)?.toInt();
           final now = (o['now_ore'] as num?)?.toInt();
           final badge = (o['badge'] as String?)?.trim();
@@ -1240,7 +1348,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
             under: was != null && now != null && was > now ? 'Spar ${kr(was - now)}' : (store == null ? 'Hele Ærend' : 'Hos ${store['name']}'),
             verdiStr: (badge?.length ?? 0) > 6 ? 20.0 : 28.0,
             stub: farger[o['grad']] ?? HjemStub.oransje,
-            onTap: storeId != null ? () => BergenRoutes.push(context, '/bergen/butikk/$storeId') : _toExplore,
+            // Safety rule: a saved offer opens nothing until the server's catalogue is in; the tap then
+            // follows the offer as the server has it now.
+            onTap: () => _medFersk(HjemSeksjon.katalog, () => _aapneKatalogTilbud(id: o['id'], plass: plass)),
           );
         }(),
     ];
