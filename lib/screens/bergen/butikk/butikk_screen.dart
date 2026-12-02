@@ -155,6 +155,8 @@ class _ButikkScreenState extends State<ButikkScreen> {
           api: _api,
           customerApi: _customer,
           readyMinutes: store.deliveryMinutes,
+          storeName: store.name,
+          leveringMin: store.deliveryMinutes,
         );
       }
     });

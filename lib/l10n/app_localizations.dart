@@ -16753,6 +16753,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We found no courier. You have not been charged.'**
   String get ops_dispatch_none_aegil;
+
+  /// No description provided for @ops_dispatch_eta_min.
+  ///
+  /// In en, this message translates to:
+  /// **'{min} min'**
+  String ops_dispatch_eta_min(String min);
+
+  /// No description provided for @ops_pay_reserved_with.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved with {provider}'**
+  String ops_pay_reserved_with(String provider);
+
+  /// No description provided for @ops_pay_reserved_at.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved {time}'**
+  String ops_pay_reserved_at(String time);
+
+  /// No description provided for @ops_pay_not_charged.
+  ///
+  /// In en, this message translates to:
+  /// **'Not charged'**
+  String get ops_pay_not_charged;
 }
 
 class _AppLocalizationsDelegate

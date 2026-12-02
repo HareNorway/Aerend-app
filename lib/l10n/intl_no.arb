@@ -3054,5 +3054,9 @@
   "ops_kasse_reservert": "Reservert",
   "ops_dispatch_cancelled_toast": "Bestillingen er avbrutt. Du er ikke belastet.",
   "ops_dispatch_status_called_off": "Avlyst",
-  "ops_dispatch_none_aegil": "Vi fant ikke bud. Du er ikke belastet."
+  "ops_dispatch_none_aegil": "Vi fant ikke bud. Du er ikke belastet.",
+  "ops_dispatch_eta_min": "{min} min",
+  "ops_pay_reserved_with": "Reservert med {provider}",
+  "ops_pay_reserved_at": "Reservert {time}",
+  "ops_pay_not_charged": "Ikke belastet"
 }

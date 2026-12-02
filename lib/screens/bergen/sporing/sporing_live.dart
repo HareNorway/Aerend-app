@@ -93,7 +93,9 @@ class SpLive {
     if (paaVei && k != null) return gammel ? SporingCopy.live_time_ca(SpTid.klokke(k)) : SpTid.klokke(k);
     final e = s.eta;
     if (!_hent && e.isWindow && (s.customerStatus == TrackingSnapshot.preparing || s.customerStatus == TrackingSnapshot.placed)) {
-      return SpTid.vindu(e.from!, e.to!);
+      // Dispatch v1.1 (guide §11): never before the latest window the customer saw.
+      final v = rolig.vindu(e.from!, e.to!);
+      return SpTid.vindu(v.fra, v.til);
     }
     return null;
   }
@@ -115,7 +117,8 @@ class SpLive {
     if (paaVei && k != null) {
       m = SpTid.punktMinutter(k, naa, gammel: gammel);
     } else if (s.eta.isWindow) {
-      m = SpTid.vinduMinutter(s.eta.from!, s.eta.to!, naa);
+      final v = rolig.vindu(s.eta.from!, s.eta.to!);
+      m = SpTid.vinduMinutter(v.fra, v.til, naa);
     } else {
       return null;
     }

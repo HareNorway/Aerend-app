@@ -450,12 +450,12 @@ void main() {
 
   // Dispatch v1.1 (design pass, Step 3; customer guide §5): «Finner bud», held and the call-off are Sporing's states.
   group('v1.1 Sporing: the courier phase', () {
-    Map<String, dynamic> snap(String fase, {String? badge}) => {
+    Map<String, dynamic> snap(String fase, {String? badge, String store = 'Bryggeloftet'}) => {
       'v': 2,
       'seq': 1,
       'order_id': 42,
       'server_ms': DateTime.now().millisecondsSinceEpoch,
-      ...HjemHarness.dspSpor(fase, badge: badge),
+      ...HjemHarness.dspSpor(fase, badge: badge, store: store),
     };
 
     Future<void> sporing(WidgetTester tester, Map<String, dynamic> p, {_Customer? api}) async {
@@ -540,6 +540,26 @@ void main() {
       expect(api.cancels, 1);
       expect(KurvScreen.apneToast, isNull);
       expect(find.byType(SporingScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('«Ordrestatus» = the pill; the payment badge rule in both sheets (guide §6)', (tester) async {
+      // A short store name: the test font's 1-em glyphs overflow the quay's sign once the scene has settled.
+      await sporing(tester, snap('finner', badge: 'reserved', store: 'Mat'));
+      await tester.tap(find.byKey(const Key('a1_sporing_detaljer')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.widget<Text>(find.byKey(const Key('dsp_sporing_ordrestatus'))).data, 'Finner bud');
+      await tester.drag(find.byKey(const Key('cus-sporing-detaljer')), const Offset(0, -300));
+      await tester.pump();
+      expect(find.byKey(const Key('dsp_sporing_betalt_merke')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('dsp_sporing_betalt_merke')), matching: find.text('Reservert')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await sporing(tester, snap('ikke', badge: 'not_charged', store: 'Mat'));
+      await tester.tap(find.byKey(const Key('a1_sporing_sammendrag')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.descendant(of: find.byKey(const Key('dsp_sporing_betalt_sammendrag')), matching: find.text('Ikke belastet')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

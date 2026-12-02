@@ -113,6 +113,8 @@ class TrackingDispatch {
     this.kitchenStartAt,
     this.held = false,
     this.handedBack = false,
+    this.promisedFrom,
+    this.promisedTo,
   });
 
   final String? commitMode;
@@ -130,6 +132,9 @@ class TrackingDispatch {
   /// The booked courier handed the trip back; a new one is being found.
   final bool handedBack;
 
+  /// Dispatch v1.1 (CONTRACT «v1.1», customer guide §11): the window shown at checkout — no ETA is shown earlier.
+  final DateTime? promisedFrom, promisedTo;
+
   static TrackingDispatch? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final j = Map<String, dynamic>.from(raw);
@@ -140,6 +145,8 @@ class TrackingDispatch {
       kitchenStartAt: DispatchTid.parse(j['kitchen_start_at']),
       held: j['held'] == true,
       handedBack: j['handed_back'] == true,
+      promisedFrom: DispatchTid.parse(j['promised_from']),
+      promisedTo: DispatchTid.parse(j['promised_to']),
     );
   }
 }

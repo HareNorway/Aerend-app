@@ -5750,5 +5750,13 @@
   "ops_dispatch_status_called_off": "Called off",
   "@ops_dispatch_status_called_off": {},
   "ops_dispatch_none_aegil": "We found no courier. You have not been charged.",
-  "@ops_dispatch_none_aegil": {}
+  "@ops_dispatch_none_aegil": {},
+  "ops_dispatch_eta_min": "{min} min",
+  "@ops_dispatch_eta_min": {"placeholders": {"min": {"type": "String"}}},
+  "ops_pay_reserved_with": "Reserved with {provider}",
+  "@ops_pay_reserved_with": {"placeholders": {"provider": {"type": "String"}}},
+  "ops_pay_reserved_at": "Reserved {time}",
+  "@ops_pay_reserved_at": {"placeholders": {"time": {"type": "String"}}},
+  "ops_pay_not_charged": "Not charged",
+  "@ops_pay_not_charged": {}
 }

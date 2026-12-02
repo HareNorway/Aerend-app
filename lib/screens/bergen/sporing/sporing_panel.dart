@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../data/ops/betaling_merke.dart';
 import '../../../data/ops/bud_for_kjokken.dart';
 import '../../../data/ops/fee_quote.dart';
 import '../../../data/ops/tracking_models.dart';
@@ -1286,7 +1287,12 @@ class SpDetaljerArk extends StatelessWidget {
     required this.onRingButikk,
     this.onSporAegil,
     this.statusNavn,
+    this.betalingMerke = BetalingMerke.ingen,
   });
+
+  /// Dispatch v1.1 (guide §6): the server's payment badge — «Reservert» / «Betalt» / «Ikke belastet»
+  /// ([SporingCopy.betaling]).
+  final BetalingMerke betalingMerke;
 
   /// Dispatch v1.1 (customer guide §6): «Ordrestatus» always reads the Tracking pill («Finner bud», «Avlyst», else the
   /// step's name). Null: the step's name, as before.
@@ -1486,9 +1492,13 @@ class SpDetaljerArk extends StatelessWidget {
         delay: 150,
         child: _Kort(
           tile: _betalingTile(o.betaling),
-          eyebrow: o.betaltMed,
+          // Dispatch v1.1 (guide §6): the heading and the badge follow the one payment rule.
+          eyebrow: SporingCopy.betaling(betalingMerke, navn: o.betaling == 0 ? null : o.betalingNavn, klokke: klokke).overskrift,
           tittel: total,
-          underWidget: Padding(padding: const EdgeInsets.only(top: 4), child: _BetaltPille(SporingCopy.a1_sporing_betalt_kl(klokke))),
+          underWidget: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _BetaltPille(SporingCopy.betaling(betalingMerke, navn: o.betaling == 0 ? null : o.betalingNavn, klokke: klokke).sammendrag, key: const Key('dsp_sporing_betalt_sammendrag')),
+          ),
           hale: _Chip(key: const Key('a1_sporing_ark_kvittering'), tekst: SporingCopy.a1_sporing_kvittering, ikon: _kIkonKvitteringKort, onTap: onKvittering),
         ),
       ),
@@ -1818,7 +1828,7 @@ class SpDetaljerArk extends StatelessWidget {
                       style: inter(14, weight: FontWeight.w800, height: spLinje(14)).copyWith(fontFeatures: _kTab),
                     ),
                     const SizedBox(height: 4),
-                    _BetaltPille(SporingCopy.a1_sporing_betalt_ord),
+                    _BetaltPille(SporingCopy.betaling(betalingMerke, navn: o.betaling == 0 ? null : o.betalingNavn, klokke: klokke).merke, key: const Key('dsp_sporing_betalt_merke')),
                   ],
                 ),
               ),
@@ -2175,7 +2185,7 @@ class _VippsTile extends StatelessWidget {
 
 /// «Betalt 18:04»: the mint pill with a tick.
 class _BetaltPille extends StatelessWidget {
-  const _BetaltPille(this.tekst);
+  const _BetaltPille(this.tekst, {super.key});
 
   final String tekst;
 

@@ -9563,4 +9563,22 @@ class AppLocalizationsNo extends AppLocalizations {
   @override
   String get ops_dispatch_none_aegil =>
       'Vi fant ikke bud. Du er ikke belastet.';
+
+  @override
+  String ops_dispatch_eta_min(String min) {
+    return '$min min';
+  }
+
+  @override
+  String ops_pay_reserved_with(String provider) {
+    return 'Reservert med $provider';
+  }
+
+  @override
+  String ops_pay_reserved_at(String time) {
+    return 'Reservert $time';
+  }
+
+  @override
+  String get ops_pay_not_charged => 'Ikke belastet';
 }

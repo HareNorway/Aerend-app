@@ -9575,4 +9575,22 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ops_dispatch_none_aegil =>
       'We found no courier. You have not been charged.';
+
+  @override
+  String ops_dispatch_eta_min(String min) {
+    return '$min min';
+  }
+
+  @override
+  String ops_pay_reserved_with(String provider) {
+    return 'Reserved with $provider';
+  }
+
+  @override
+  String ops_pay_reserved_at(String time) {
+    return 'Reserved $time';
+  }
+
+  @override
+  String get ops_pay_not_charged => 'Not charged';
 }

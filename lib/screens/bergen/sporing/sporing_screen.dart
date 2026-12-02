@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../onboarding/onb_status.dart';
 
+import '../../../data/ops/betaling_merke.dart';
 import '../../../data/ops/bud_for_kjokken.dart';
 import '../../../data/ops/dispatch_v1.dart';
 import '../../../data/ops/tracking_models.dart';
@@ -277,7 +278,10 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (s == null) return null;
     _rolig
       ..senereMin = s.config.laterLineMin
-      ..senereS = s.config.laterLineS;
+      ..senereS = s.config.laterLineS
+      // Dispatch v1.1 (guide §11): this order's floor — the window shown at checkout.
+      ..ordre = _id
+      ..hevGulv(s.dispatch?.promisedFrom);
     return SpLive(t: t, s: s, naa: _naa, rolig: _rolig);
   }
 
@@ -857,6 +861,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (eta['from_in_s'] is num) eta['from'] = now.add(Duration(seconds: (eta['from_in_s'] as num).toInt())).toIso8601String();
     if (eta['to_in_s'] is num) eta['to'] = now.add(Duration(seconds: (eta['to_in_s'] as num).toInt())).toIso8601String();
     j['eta'] = eta;
+    // Dispatch v1.1 (guide §11, the clamp): `dispatch.promised_from_in_s` / `promised_to_in_s` — the checkout's window.
+    if (j['dispatch'] case final Map d0) {
+      final d = Map<String, dynamic>.from(d0);
+      for (final k in const ['promised_from', 'promised_to', 'kitchen_start_at']) {
+        if (d['${k}_in_s'] is num) d[k] = now.add(Duration(seconds: (d['${k}_in_s'] as num).toInt())).toIso8601String();
+      }
+      j['dispatch'] = d;
+    }
     final pos = (j['position'] as Map?)?.cast<String, dynamic>();
     if (pos != null && pos['fix_age_s'] is num) j['position'] = {...pos, 'fix_ts': now.subtract(Duration(seconds: (pos['fix_age_s'] as num).toInt())).toIso8601String()};
     final times = Map<String, dynamic>.from((j['times'] as Map?) ?? const {});
@@ -866,7 +878,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   }
 
   void _harnessStart() {
-    if (!kDebugMode || _harness || HjemHarness.sporing == null) return;
+    // Dispatch v1.1: the scripted courier phases (`finnerBud`, `holdt`, `avlyst`) take the same extras (`sporingArk` …).
+    if (!kDebugMode || _harness || (HjemHarness.sporing == null && HjemHarness.sporingSnapshot == null)) return;
     _harness = true;
     if (HjemHarness.sporingFersk) _fersk = true;
     if (HjemHarness.sporingKode case final v?) prefSetString(LeveringskodeCard.prefVis('$_id'), v);
@@ -1022,7 +1035,13 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     }
     if (t.stage >= 3) return spKlokke(_levertKl ?? DateTime.now());
     if (t.stage == 2 && !t.isPartner && t.promisedEnd != null) return spKlokke(t.promisedEnd!);
-    return t.hasWindow ? t.windowText : '…';
+    if (!t.hasWindow) return '…';
+    // Dispatch v1.1 (guide §11): the old payload's window is clamped as the snapshot's is.
+    _rolig
+      ..ordre = _id
+      ..hevGulv(TrackingDispatch.fromJson(t.raw['dispatch'])?.promisedFrom);
+    final v = _rolig.vindu(t.promisedStart!, t.promisedEnd!);
+    return '${spKlokke(v.fra.toLocal())}–${spKlokke(v.til.toLocal())}';
   }
 
   SpSceneInfo _info(OpsTracking t) {
@@ -1660,8 +1679,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               },
               // Customer Step 5: «Spør Ægil» about this order.
               onSporAegil: _id > 0 ? _sporAegil : null,
-              // Dispatch v1.1 (guide §6): «Ordrestatus» = the pill.
+              // Dispatch v1.1 (guide §6): «Ordrestatus» = the pill; the payment badge from the server.
               statusNavn: stadieNavn,
+              betalingMerke: BetalingMerke.fra((_snap?.raw ?? t.raw)['payment_badge']),
             ),
           ),
         // The stage change.

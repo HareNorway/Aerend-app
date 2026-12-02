@@ -1,5 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
 
+import '../../../data/ops/betaling_merke.dart';
 import '../../../main.dart' show languages;
 import '../../../utils/utils.dart';
 import '../hjelp/support.dart' show SupportConfig;
@@ -86,6 +87,44 @@ abstract final class SporingCopy {
 
   /// Kassen's toast after «Avbryt bestillingen»: «Bestillingen er avbrutt. Du er ikke belastet.»
   static String get dsp_avbrutt_toast => languages.ops_dispatch_cancelled_toast;
+
+  /// Dispatch v1.1 (customer guide §6; plan Step 4.1): ONE rule for the three places — the badge in
+  /// «Bestillingsdetaljer» ([merke]), the heading ([overskrift]) and the badge ([sammendrag]) in «Ordresammendrag».
+  /// [navn] is the method («Vipps», «Kort», «Apple Pay»; null when unknown), [klokke] today's time (the order's), used
+  /// when the server's badge carries none. No badge from the server: today's «Betalt» texts.
+  ///
+  /// | state | badge | heading | summary badge |
+  /// |---|---|---|---|
+  /// | reserved | «Reservert» | «Reservert med Vipps» | «Reservert 18:04» |
+  /// | paid | «Betalt» | «Betalt med Vipps» | «Betalt 18:04» |
+  /// | not_charged | «Ikke belastet» | «Vipps» | «Ikke belastet» |
+  static ({String merke, String overskrift, String sammendrag}) betaling(BetalingMerke m, {String? navn, required String klokke}) {
+    final kl = m.at == null ? klokke : spKlokkeLokal(m.at!);
+    final medOrd = navn == null ? null : (navn == 'Vipps' || navn.contains('Pay') ? navn : navn.toLowerCase());
+    return switch (m.tilstand) {
+      BetalingTilstand.reservert => (
+        merke: languages.ops_kasse_reservert,
+        overskrift: medOrd == null ? languages.ops_kasse_reservert : languages.ops_pay_reserved_with(medOrd),
+        sammendrag: languages.ops_pay_reserved_at(kl),
+      ),
+      BetalingTilstand.ikkeBelastet => (
+        merke: languages.ops_pay_not_charged,
+        overskrift: navn ?? a1_sporing_betaling,
+        sammendrag: languages.ops_pay_not_charged,
+      ),
+      BetalingTilstand.betalt || null => (
+        merke: a1_sporing_betalt_ord,
+        overskrift: navn == null ? a1_sporing_betalt_ord : a1_sporing_betalt_med(navn),
+        sammendrag: a1_sporing_betalt_kl(m.tilstand == null ? klokke : kl),
+      ),
+    };
+  }
+
+  /// «18:04» in the phone's time (as the order sheet's other times).
+  static String spKlokkeLokal(DateTime t) {
+    final l = t.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  }
 
   // ── stages ──────────────────────────────────────────────────────────────
   static List<String> stages(bool pickup) => pickup
