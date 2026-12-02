@@ -87,8 +87,10 @@ class LiveCardRenderer(private val ctx: Context, private val assets: FlutterPlug
                 rv.setTextViewText(R.id.lc_time, str(v, "time_text"))
             }
         }
-        big.setImageViewBitmap(R.id.lc_track, track(stage, progress, labels, pickup, rider))
-        small.setImageViewBitmap(R.id.lc_bar, bar(stage, progress))
+        // Dispatch v1.1 (guide §7): while a courier is being found no point is current ("finding").
+        val finding = v["finding"] == true
+        big.setImageViewBitmap(R.id.lc_track, track(stage, progress, labels, pickup, rider, finding))
+        small.setImageViewBitmap(R.id.lc_bar, bar(stage, progress, finding))
 
         val link = str(v, "link")
         val tap = if (link.isEmpty()) ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
@@ -144,7 +146,7 @@ class LiveCardRenderer(private val ctx: Context, private val assets: FlutterPlug
      * 320 × 92 dp, as in the design's 88 px track: the bar at 61 (5 high), the nodes at 63.5 with their labels below,
      * the stage's figure standing on the bar (bottom at 59).
      */
-    private fun track(stage: Int, p: Float, labels: List<String>, pickup: Boolean, rider: String): Bitmap {
+    private fun track(stage: Int, p: Float, labels: List<String>, pickup: Boolean, rider: String, finding: Boolean = false): Bitmap {
         val w = 320 * d
         val h = 92 * d
         val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
@@ -201,7 +203,7 @@ class LiveCardRenderer(private val ctx: Context, private val assets: FlutterPlug
         for (i in 0..3) {
             val cx = at(i / 3f)
             val ok = i < stage || (i == 3 && stage >= 3)
-            val now = i == stage && stage < 3
+            val now = !finding && i == stage && stage < 3
             if (now) {
                 c.drawCircle(cx, cy, r + 6 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MINT; alpha = 40 })
                 c.drawCircle(cx, cy, r + 1.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MINT; alpha = 90; style = Paint.Style.STROKE; strokeWidth = 3 * d })
@@ -230,7 +232,7 @@ class LiveCardRenderer(private val ctx: Context, private val assets: FlutterPlug
     }
 
     /** The collapsed card's slim track: the bar and four dots. */
-    private fun bar(stage: Int, p: Float): Bitmap {
+    private fun bar(stage: Int, p: Float, finding: Boolean = false): Bitmap {
         val w = 320 * d
         val h = 12 * d
         val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
@@ -242,7 +244,7 @@ class LiveCardRenderer(private val ctx: Context, private val assets: FlutterPlug
         if (p > 0f) c.drawRoundRect(RectF(x0, y - 2 * d, x0 + (x1 - x0) * p, y + 2 * d), 2 * d, 2 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MINT })
         for (i in 0..3) {
             val ok = i < stage || (i == 3 && stage >= 3)
-            val now = i == stage && stage < 3
+            val now = !finding && i == stage && stage < 3
             c.drawCircle(x0 + (x1 - x0) * i / 3f, y, 4.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = when { ok -> MINT; now -> Color.WHITE; else -> Color.argb(66, 255, 255, 255) }
             })

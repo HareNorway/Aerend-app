@@ -77,7 +77,8 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
       // The server's own word on the money (`payment_badge`, v1.1) wins over Kassen's.
       final badge = json['payment_badge'];
       final state = badge is Map ? badge['state'] : null;
-      if (state is String && mounted && (state == 'reserved') != _reservert) setState(() => _reservert = state == 'reserved');
+      // Review R-K K3: only «reserved» or «paid» moves the word; a released order («not_charged») is never «Betalt».
+      if ((state == 'reserved' || state == 'paid') && mounted && (state == 'reserved') != _reservert) setState(() => _reservert = state == 'reserved');
     } catch (_) {
       // Offline or an older server: Kassen's word stands.
     }

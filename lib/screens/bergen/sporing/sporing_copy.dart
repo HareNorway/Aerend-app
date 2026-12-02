@@ -1,6 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 
 import '../../../data/ops/betaling_merke.dart';
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../main.dart' show languages;
 import '../../../utils/utils.dart';
 import '../hjelp/support.dart' show SupportConfig;
@@ -99,7 +100,9 @@ abstract final class SporingCopy {
   /// | paid | «Betalt» | «Betalt med Vipps» | «Betalt 18:04» |
   /// | not_charged | «Ikke belastet» | «Vipps» | «Ikke belastet» |
   static ({String merke, String overskrift, String sammendrag}) betaling(BetalingMerke m, {String? navn, required String klokke}) {
-    final kl = m.at == null ? klokke : spKlokkeLokal(m.at!);
+    // Review R-K K4/K8: the time is the payment time (guide §6: «Reservert 18:04» and later «Betalt 18:04» are the same
+    // moment), in Oslo time as every dispatch clock (CONTRACT-V1). The server's `at` for «paid» is the capture.
+    final kl = m.at == null || m.tilstand == BetalingTilstand.betalt ? klokke : DispatchTid.klokke(m.at!);
     final medOrd = navn == null ? null : (navn == 'Vipps' || navn.contains('Pay') ? navn : navn.toLowerCase());
     return switch (m.tilstand) {
       BetalingTilstand.reservert => (
@@ -115,7 +118,7 @@ abstract final class SporingCopy {
       BetalingTilstand.betalt || null => (
         merke: a1_sporing_betalt_ord,
         overskrift: navn == null ? a1_sporing_betalt_ord : a1_sporing_betalt_med(navn),
-        sammendrag: a1_sporing_betalt_kl(m.tilstand == null ? klokke : kl),
+        sammendrag: a1_sporing_betalt_kl(klokke),
       ),
     };
   }

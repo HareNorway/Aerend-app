@@ -28,6 +28,7 @@ import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../../common/auth/launch/lf_css.dart' show CssShadow;
 import '../kit/bergen_bilde.dart';
+import '../kit/delivery_line.dart';
 
 const _kGlass = [Color.fromRGBO(255, 255, 255, .14), Color.fromRGBO(255, 255, 255, .06)];
 
@@ -145,6 +146,7 @@ class _MoteButikkScreenState extends State<MoteButikkScreen> {
     _seg = _forsteSeg();
     _loadCart();
     _loadSide();
+    unawaited(LeveringsSone.les(widget.store.id, api: _kasse)); // review R-K K6: «Bare henting nå» on this page too
     if (kDebugMode && HjemHarness.butikkScroll != null) {
       Future.delayed(const Duration(milliseconds: 1500), () {
         if (mounted && _scroll.hasClients) _scroll.jumpTo(HjemHarness.butikkScroll! * context.bs);
@@ -828,7 +830,16 @@ class _Hero extends StatelessWidget {
                         style: bDisplay(context, 22, letterSpacingEm: -.025, height: 1.05, color: lys ? LysPalett.tittel : Colors.white),
                       ),
                       SizedBox(height: 5 * s),
-                      Row(
+                      // Review R-K K6 (guide §8): with delivery closed, «Bare henting nå» replaces the minutes and the fee.
+                      ValueListenableBuilder<bool>(
+                        valueListenable: LeveringsSone.bareHenting(store.id),
+                        builder: (context, bare, _) => bare
+                            ? Text(
+                                DeliveryLine.bareHentingTekst,
+                                key: const Key('dsp_mote_bare_henting'),
+                                style: bText(context, 11.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : rgba(255, 255, 255, .7)),
+                              )
+                            : Row(
                         children: [
                           if (store.deliveryMinutes != null) ...[
                             Text(
@@ -855,6 +866,7 @@ class _Hero extends StatelessWidget {
                               ),
                             ),
                         ],
+                      ),
                       ),
                     ],
                   ),

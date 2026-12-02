@@ -1186,8 +1186,11 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
           return false;
         }
         if (ny != null && ny.hasWindow) {
+          // Review R-K K5: the sheet «Tiden er oppdatert» only for «Så fort som mulig» (guide §4); any other time takes
+          // the new window and payment goes on.
+          final bool ark = _budForKjokken;
           setState(() => _gate = ny);
-          if (!await _bekreftNyTid(ny)) return false;
+          if (ark && !await _bekreftNyTid(ny)) return false;
           if (!mounted) return false;
           _dspRetry = 1;
           try {
@@ -1251,8 +1254,6 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       unawaited(A3Services.aegil().giftAttach(g.requestId, orderId));
       GiftPending.current = null;
     }
-    // D9: the Vipps return (its own screen) plays «Reservert · {kr} kr» for this order when the server holds the money.
-    if (orderId > 0 && _reserveres) KjopBekreftetScreen.merkReservert(orderId);
     if (apiPaymentType != 3) {
       return _payWithStripe(response, orderId, apiPaymentType, cart);
     }
@@ -1272,6 +1273,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       showBergenToast(context, KasseCopy.a1_kasse_vipps);
       return orderId > 0;
     }
+    // D9: the Vipps return (its own screen) plays «Reservert · {kr} kr» for this order when the server holds the money —
+    // marked only once Vipps has the payment (review R-K K9: not for a card payment or a Vipps start that failed).
+    if (orderId > 0 && _reserveres) KjopBekreftetScreen.merkReservert(orderId);
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);

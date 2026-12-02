@@ -202,6 +202,8 @@ abstract final class NtfLiveCard {
       'time_text': timeText,
       'time_sub': timeSub,
       'stage': stage,
+      // Review R-K K2 (guide §7): while a courier is found, none of the four points is the current one.
+      'finding': fase == BudFase.finner,
       'progress': progress,
       'pickup': hent,
       'rider': partner ? 'van' : 'bike',

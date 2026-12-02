@@ -100,7 +100,8 @@ void main() {
 
   // Step 4.1 (guide §6): one rule for the badge, the summary heading and the summary badge.
   group('the payment badge (guide §6)', () {
-    final at = DateTime(2026, 12, 2, 18, 4);
+    // As the server sends it: an Oslo timestamp (the badge reads it in Oslo time whatever the phone's zone, review R-K K8).
+    final at = DateTime.parse('2026-12-02T18:04:00+01:00');
 
     test('the server\'s payment_badge: reserved · paid · not_charged · null', () {
       expect(BetalingMerke.fra({'state': 'reserved', 'at': at.toIso8601String()}).tilstand, BetalingTilstand.reservert);
@@ -118,9 +119,10 @@ void main() {
       expect(SporingCopy.betaling(BetalingMerke(tilstand: BetalingTilstand.reservert, at: at), navn: 'Kort', klokke: '17:59').overskrift, 'Reservert med kort');
     });
 
-    test('paid: «Betalt» · «Betalt med Vipps» · «Betalt 18:04»', () {
+    test('paid: «Betalt» · «Betalt med Vipps» · «Betalt {the payment time}», never the capture time (review R-K K4)', () {
+      // `at` for «paid» is the capture (at pickup); guide §6: the time shown is the payment time — the order's.
       final b = SporingCopy.betaling(BetalingMerke(tilstand: BetalingTilstand.betalt, at: at), navn: 'Vipps', klokke: '17:59');
-      expect((b.merke, b.overskrift, b.sammendrag), ('Betalt', 'Betalt med Vipps', 'Betalt 18:04'));
+      expect((b.merke, b.overskrift, b.sammendrag), ('Betalt', 'Betalt med Vipps', 'Betalt 17:59'));
     });
 
     test('not charged: «Ikke belastet» · «Vipps» · «Ikke belastet»', () {
