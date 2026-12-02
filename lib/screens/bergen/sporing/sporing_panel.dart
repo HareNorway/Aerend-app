@@ -169,12 +169,26 @@ class SpOrdre {
     _ => SporingCopy.a1_sporing_betaling,
   };
 
-  /// «Betalt med Vipps» / «Betalt med kort» / «Betalt»; «Reservert med Vipps» while only authorised, «Ikke belastet»
-  /// when the order was stopped before pickup (Payments v2.1 §4).
+  /// Ordresammendrag's heading (customer guide p.5, §6): «Reservert med Vipps» while only authorised, «Betalt med
+  /// Vipps» once captured, just «Vipps» when the order was stopped before pickup (the badge says «Ikke belastet»).
   String get betaltMed => switch (betalingStatus) {
     'reserved' => betaling == 0 ? SporingCopy.a1_sporing_reservert_ord : SporingCopy.a1_sporing_reservert_med(betalingNavn),
-    'not_charged' => SporingCopy.a1_sporing_ikke_belastet,
+    'not_charged' => betalingNavn,
     _ => betaling == 0 ? SporingCopy.a1_sporing_betalt_ord : SporingCopy.a1_sporing_betalt_med(betalingNavn),
+  };
+
+  /// Ordresammendrag's badge: «Reservert 18:04» · «Betalt 18:04» · «Ikke belastet» ([klokke] is the payment time).
+  String betalingPilleKl(String klokke) => switch (betalingStatus) {
+    'reserved' => SporingCopy.a1_sporing_reservert_kl(klokke),
+    'not_charged' => SporingCopy.a1_sporing_ikke_belastet,
+    _ => SporingCopy.a1_sporing_betalt_kl(klokke),
+  };
+
+  /// Bestillingsdetaljer's payment badge: «Reservert» · «Betalt» · «Ikke belastet».
+  String get betalingPille => switch (betalingStatus) {
+    'reserved' => SporingCopy.a1_sporing_reservert_ord,
+    'not_charged' => SporingCopy.a1_sporing_ikke_belastet,
+    _ => SporingCopy.a1_sporing_betalt_ord,
   };
 }
 
@@ -1435,7 +1449,7 @@ class SpDetaljerArk extends StatelessWidget {
           tile: _betalingTile(o.betaling),
           eyebrow: o.betaltMed,
           tittel: total,
-          underWidget: Padding(padding: const EdgeInsets.only(top: 4), child: _BetaltPille(SporingCopy.a1_sporing_betalt_kl(klokke))),
+          underWidget: Padding(padding: const EdgeInsets.only(top: 4), child: _BetaltPille(o.betalingPilleKl(klokke))),
           hale: _Chip(key: const Key('a1_sporing_ark_kvittering'), tekst: SporingCopy.a1_sporing_kvittering, ikon: _kIkonKvitteringKort, onTap: onKvittering),
         ),
       ),
@@ -1765,7 +1779,7 @@ class SpDetaljerArk extends StatelessWidget {
                       style: inter(14, weight: FontWeight.w800, height: spLinje(14)).copyWith(fontFeatures: _kTab),
                     ),
                     const SizedBox(height: 4),
-                    _BetaltPille(SporingCopy.a1_sporing_betalt_ord),
+                    _BetaltPille(o.betalingPille),
                   ],
                 ),
               ),

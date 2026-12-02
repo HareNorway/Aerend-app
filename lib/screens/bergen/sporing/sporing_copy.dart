@@ -333,6 +333,7 @@ abstract final class SporingCopy {
   // Payments v2.1 §4 (customer guide p.5): reserved until the bag leaves the store; nothing taken when stopped before.
   static String a1_sporing_reservert_med(String hva) => _t('Reservert med ${hva == 'Vipps' || hva.contains('Pay') ? hva : hva.toLowerCase()}', 'Reserved with $hva');
   static String get a1_sporing_reservert_ord => _t('Reservert', 'Reserved');
+  static String a1_sporing_reservert_kl(String t) => _t('Reservert $t', 'Reserved $t');
   static String get a1_sporing_ikke_belastet => _t('Ikke belastet', 'Not charged');
   static String get a1_sporing_kvittering => _t('Kvittering', 'Receipt');
   static String get a1_sporing_klar_knapp => _t('Klar', 'Done');

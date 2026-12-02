@@ -19,10 +19,15 @@ void main() {
         if (state != null) 'payment_state': state,
       };
 
+  // The customer guide p.5 (§6) table, row by row: badge · summary heading · summary badge.
   test('reserved, paid, not charged and an older server', () {
-    expect(SpOrdre.fraJson(json('reserved')).betaltMed, 'Reservert med Vipps');
-    expect(SpOrdre.fraJson(json('paid')).betaltMed, 'Betalt med Vipps');
-    expect(SpOrdre.fraJson(json('not_charged')).betaltMed, 'Ikke belastet');
-    expect(SpOrdre.fraJson(json(null)).betaltMed, 'Betalt med Vipps');
+    final reserved = SpOrdre.fraJson(json('reserved'));
+    expect([reserved.betalingPille, reserved.betaltMed, reserved.betalingPilleKl('18:04')], ['Reservert', 'Reservert med Vipps', 'Reservert 18:04']);
+    final paid = SpOrdre.fraJson(json('paid'));
+    expect([paid.betalingPille, paid.betaltMed, paid.betalingPilleKl('18:04')], ['Betalt', 'Betalt med Vipps', 'Betalt 18:04']);
+    final none = SpOrdre.fraJson(json('not_charged'));
+    expect([none.betalingPille, none.betaltMed, none.betalingPilleKl('18:04')], ['Ikke belastet', 'Vipps', 'Ikke belastet']);
+    final older = SpOrdre.fraJson(json(null));
+    expect([older.betalingPille, older.betaltMed, older.betalingPilleKl('18:04')], ['Betalt', 'Betalt med Vipps', 'Betalt 18:04']);
   });
 }
