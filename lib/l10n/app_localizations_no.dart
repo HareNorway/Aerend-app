@@ -9552,4 +9552,15 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String get ops_kasse_reservert => 'Reservert';
+
+  @override
+  String get ops_dispatch_cancelled_toast =>
+      'Bestillingen er avbrutt. Du er ikke belastet.';
+
+  @override
+  String get ops_dispatch_status_called_off => 'Avlyst';
+
+  @override
+  String get ops_dispatch_none_aegil =>
+      'Vi fant ikke bud. Du er ikke belastet.';
 }

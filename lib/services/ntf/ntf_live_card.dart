@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../constant/constant.dart' show appUrlScheme;
+import '../../data/ops/bud_for_kjokken.dart';
 import '../../data/ops/dispatch_v1.dart' show DispatchTid;
 import '../../networking/ops/cus_api.dart';
 import '../../utils/shared_pref_utill.dart';
@@ -150,16 +151,21 @@ abstract final class NtfLiveCard {
     var sub = (hent
         ? ['$butikk har fått bestillingen', hos, kode.isEmpty ? 'Vis koden i disken' : 'Vis koden $kode i disken', appetitt]
         : ['$butikk har fått bestillingen', hos, fram, appetitt])[stage];
-    // Dispatch v1 (spec v2.2 §15.2, Annex A.1): in booking the store does not have the order yet; booked, it gets it
-    // at its kitchen start. Neither says the store has it, nor that a courier is on the way (D25). Norwegian here, as
-    // the card's other words (a push can draw it without the app's localisations).
+    // Dispatch v1.1 (customer guide §7, DP-6; the phase from [BudForKjokken], DP-3): finding — «Finner bud» / «Vi
+    // finner et bud til bestillingen», none of the four points reached (progress 0); holding — «Bestilling bekreftet»
+    // / «{butikk} begynner på maten {kl}». Neither says the store has it, nor that a courier is on the way (D25).
+    // Norwegian here, as the card's other words (a push can draw it without the app's localisations).
     var tittelNaa = tittel;
-    if (!hent && state == 'booking') {
+    final fase = hent ? null : BudForKjokken.faseKort(card, naa: naa);
+    if (fase == BudFase.finner) {
       tittelNaa = 'Finner bud';
-      sub = 'Vi finner et bud før $butikk begynner på maten. Det tar som regel noen sekunder.';
-    } else if (!hent && state == 'booked') {
-      final kl = DateTime.tryParse(s('kitchen_start_at'));
-      sub = kl == null ? 'Budet er booket.' : 'Budet er booket. $butikk begynner på maten ${DispatchTid.klokke(kl)}, så den er fersk når budet kommer.';
+      sub = 'Vi finner et bud til bestillingen';
+    } else if (fase == BudFase.holdes) {
+      tittelNaa = 'Bestilling bekreftet';
+      final kl = DateTime.tryParse(s('kitchen_start_at')) ?? DateTime.tryParse('${(card['dispatch'] is Map ? (card['dispatch'] as Map)['kitchen_start_at'] : null) ?? ''}');
+      // Without the kitchen start (the card does not carry it yet) v1's «Budet er booket.» — never «… har fått
+      // bestillingen».
+      sub = kl == null ? 'Budet er booket.' : '$butikk begynner på maten ${DispatchTid.klokke(kl)}';
     }
 
     // The track: each step's share of the bar, and how far into the step we are (design `lsP`).
@@ -171,7 +177,7 @@ abstract final class NtfLiveCard {
     } else {
       inn = stage == 0 ? .35 : .5;
     }
-    final progress = stage >= 3 ? 1.0 : ((stage + inn * .84) / 3).clamp(0.0, 1.0);
+    final progress = fase == BudFase.finner ? 0.0 : stage >= 3 ? 1.0 : ((stage + inn * .84) / 3).clamp(0.0, 1.0);
 
     final String timeText;
     final String timeSub;

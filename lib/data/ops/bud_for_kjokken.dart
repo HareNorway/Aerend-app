@@ -54,6 +54,21 @@ abstract final class BudForKjokken {
     return null;
   }
 
+  /// The Android lock-screen card's phase (`ops/customer/orders/{id}/live-card`): the card carries no `dispatch` block
+  /// today (see the step report), so its `state` stands in — `booking` and `booked` exist only for an order paid in
+  /// courier_first (CONTRACT-V1 §1.3). Held = booked with the kitchen start (when the card has it) still ahead. A card
+  /// that does carry `dispatch` is read as the tracking is.
+  static BudFase? faseKort(Map<dynamic, dynamic> card, {DateTime? naa}) {
+    if (card['dispatch'] is Map) return fase('${card['state'] ?? ''}', card);
+    final state = '${card['state'] ?? ''}';
+    if (state == DispatchBooking.booking) return BudFase.finner;
+    if (state == DispatchBooking.booked) {
+      final kl = DispatchTid.parse(card['kitchen_start_at']);
+      return kl == null || kl.isAfter(naa ?? DateTime.now()) ? BudFase.holdes : null;
+    }
+    return null;
+  }
+
   /// D9 (README «Design vs spec»): the money is reserved (authorised, captured when the food is picked up) exactly
   /// where the server puts the order on the hold flow — `CaptureService` / `StoreOrderVippsPayment::holdColumns` /
   /// `StripeApiController::postPaymentSheet`: any paid order (Vipps or card, delivery or pickup) to a store whose

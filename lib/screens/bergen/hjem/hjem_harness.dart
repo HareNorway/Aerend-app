@@ -198,6 +198,59 @@ abstract final class HjemHarness {
   static int? avlyst;
   static String? butikkSone;
 
+  /// Dispatch v1.1 (design pass, customer guide §5): «Finner bud», held and the call-off are states of Sporing. The
+  /// keys above now open Sporing on a scripted v2 snapshot ([dspSpor]); `finnerBud`'s `then` plays `booked` (a courier
+  /// said yes, the store has it: «Bekreftet» and «MOTTATT»), `held` or `avlyst` after `after_s`. `holdt` opens Sporing
+  /// held («Budet er booket. {butikk} begynner på maten {kl}, …»). With `sporing` too, the call-off card's and the
+  /// order sheet's states can be combined with `sporingArk`.
+  static int? holdt;
+
+  /// Dispatch v1.1 (guide §6): Sporing's `payment_badge` state — `reserved` · `paid` · `not_charged` (`at` = a minute
+  /// ago) — on the scripted phases and on any `sporingSnapshot`; open the sheets with `sporingArk`.
+  static String? sporingBadge;
+
+  /// Sporing's next scripted snapshot and when it lands (set by `finnerBud`'s `then`).
+  static Map<String, dynamic>? sporingNeste;
+  static Duration sporingNesteEtter = const Duration(seconds: 4);
+
+  /// Dispatch v1.1 (guide §7): the live pill on Hjem without an order — `{"order": 880, "fase": "finner" | "holdes" |
+  /// null, "stadie": 0, "min": 25}`. While set, Hjem's own track feed leaves the pill alone.
+  static Map<String, dynamic>? livePille;
+
+  /// A v2 snapshot for one courier phase ([fase]: `finner` · `holdes` · `ikke` · `booked`), times relative to now;
+  /// [badge] adds `payment_badge` (`reserved` · `paid` · `not_charged`).
+  static Map<String, dynamic> dspSpor(String fase, {String store = 'Bryggeloftet', String? badge, DateTime? naa}) {
+    final t = (naa ?? DateTime.now()).toUtc();
+    String iso(Duration d) => t.add(d).toIso8601String();
+    final ikke = fase == 'ikke';
+    return {
+      'state': switch (fase) {
+        'finner' => 'booking',
+        'ikke' => 'cancelled',
+        'holdes' => 'booked',
+        _ => 'placed',
+      },
+      'customer_status': ikke ? 'cancelled' : 'placed',
+      'stage': 0,
+      'mode': 'delivery',
+      'courier_progress': fase == 'finner' || ikke ? 'none' : 'assigned',
+      'cancel_reason': ikke ? 'no_courier_before_store' : null,
+      'store': {'name': store},
+      'eta': ikke ? <String, dynamic>{} : {'kind': 'window', 'from_in_s': 1500, 'to_in_s': 2100},
+      'dispatch': {
+        'commit_mode': 'courier_first',
+        'booking_started_at': iso(const Duration(seconds: -5)),
+        'booking_deadline_at': iso(const Duration(seconds: 85)),
+        'kitchen_start_at': fase == 'finner' || ikke ? null : iso(Duration(minutes: fase == 'holdes' ? 6 : -1)),
+        'held': fase == 'holdes',
+        'handed_back': false,
+        'promised_from': iso(const Duration(minutes: 25)),
+        'promised_to': iso(const Duration(minutes: 35)),
+      },
+      if (badge != null) 'payment_badge': {'state': badge, 'at': iso(const Duration(minutes: -1))},
+    };
+  }
+
   /// The `leveringGate` quote at [naa] (minutes rounded to the minute, as the server's window); [status] overrides it
   /// (the 409 sheet's later window).
   static DispatchQuote? gateQuote(DateTime naa, {String? status}) {
@@ -621,6 +674,10 @@ abstract final class HjemHarness {
         leveringGate = null;
         finnerBud = null;
         avlyst = null;
+        holdt = null;
+        sporingBadge = null;
+        sporingNeste = null;
+        livePille = null;
         butikkSone = null;
         betalt = null;
         katLive = false;
@@ -846,6 +903,9 @@ abstract final class HjemHarness {
       final fb = m['finnerBud'];
       finnerBud = fb is num ? {'order': fb.toInt()} : (fb as Map?)?.cast<String, dynamic>();
       avlyst = (m['avlyst'] as num?)?.toInt();
+      holdt = (m['holdt'] as num?)?.toInt();
+      sporingBadge = m['sporingBadge']?.toString();
+      livePille = (m['livePille'] as Map?)?.cast<String, dynamic>();
       butikkSone = m['butikkSone']?.toString();
       betalt = m['betalt'] as int?;
       // `treg`: slow every animation down this many times (frame checks).

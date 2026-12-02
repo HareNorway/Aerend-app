@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../data/ops/bud_for_kjokken.dart';
+import '../../../utils/utils.dart' show languages;
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../hjem/hjem_harness.dart';
@@ -22,7 +24,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 // home-track-order API reports.
 
 class HjemLiveData {
-  const HjemLiveData({required this.stadie, required this.restSek, this.henting = false, this.klar = false});
+  const HjemLiveData({required this.stadie, required this.restSek, this.henting = false, this.klar = false, this.fase});
 
   /// `spStadie` 0–3: Bekreftet, Tilberedes, På vei / Klar for henting, Levert.
   final int stadie;
@@ -31,6 +33,10 @@ class HjemLiveData {
 
   /// A delivery order the store has made ready: the stage stays 1, but the label reads «Klar», not «Tilberedes».
   final bool klar;
+
+  /// Dispatch v1.1 (customer guide §7, [BudForKjokken]): finding — «Finner bud» with «0/4» and no step reached;
+  /// holding — «Bekreftet» «1/4» (stage 0, as today). The call-off never gets here (the pill goes).
+  final BudFase? fase;
 }
 
 /// The order under way, as Hjem last heard it from `home-track-order`
@@ -105,15 +111,22 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
 
   Widget _essentialBuild(BuildContext context) {
     final d = widget.data;
+    final finner = d.fase == BudFase.finner && !d.henting;
     final s = math.min(3, d.stadie);
     final hent = d.henting;
     final start = hent ? const [960, 600, 0, 0] : const [1080, 780, 540, 0];
     final gaatt = DateTime.now().difference(_t0).inSeconds;
     final rest = d.restSek <= 0 ? 0 : math.max(45, d.restSek - gaatt);
     final ferdig = s >= 3, klar = hent && s == 2, snart = !ferdig && !klar && rest <= 120;
-    final navn = !hent && d.klar && s == 1 ? 'Klar' : (hent ? const ['Bekreftet', 'Tilberedes', 'Klar for henting', 'Hentet'] : const ['Bekreftet', 'Tilberedes', 'På vei', 'Levert'])[s];
+    final navn = finner
+        ? languages.ops_dispatch_finding_title
+        : !hent && d.klar && s == 1
+        ? 'Klar'
+        : (hent ? const ['Bekreftet', 'Tilberedes', 'Klar for henting', 'Hentet'] : const ['Bekreftet', 'Tilberedes', 'På vei', 'Levert'])[s];
     String mmss(int v) => '${(v ~/ 60).toString().padLeft(2, '0')}:${(v % 60).toString().padLeft(2, '0')}';
-    final ring = ferdig
+    final ring = finner
+        ? 0.0
+        : ferdig
         ? 1.0
         : klar
         ? .82
@@ -193,7 +206,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
                 );
               },
               child: _Bump(
-                nokkel: s,
+                nokkel: finner ? -1 : s,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -335,7 +348,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
                               padding: const EdgeInsets.fromLTRB(6, 0, 9, 0),
                               child: Row(
                                 children: [
-                                  RepaintBoundary(key: _kAv, child: _Avatar(ring: ring, aeg: aeg, merke: ferdig ? '✓' : '${s + 1}/4', gront: gront)),
+                                  RepaintBoundary(key: _kAv, child: _Avatar(ring: ring, aeg: aeg, merke: ferdig ? '✓' : (finner ? '0/4' : '${s + 1}/4'), gront: gront)),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
@@ -348,7 +361,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
                                             const SizedBox(width: 5),
                                             Flexible(
                                               child: _Flipp(
-                                                nokkel: d.klar ? 10 + s : s,
+                                                nokkel: finner ? -1 : (d.klar ? 10 + s : s),
                                                 child: RepaintBoundary(key: _kNavn, child: Text(
                                                   navn.toUpperCase(),
                                                   maxLines: 1,
@@ -400,7 +413,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              for (var k = 0; k < 4; k++) ...[if (k > 0) const SizedBox(width: 3), _Segment(ferdig: k < s || ferdig, naa: k == s && !ferdig, gront: gront)],
+                                              for (var k = 0; k < 4; k++) ...[if (k > 0) const SizedBox(width: 3), _Segment(ferdig: !finner && (k < s || ferdig), naa: !finner && k == s && !ferdig, gront: gront)],
                                             ],
                                           ),
                                         )),

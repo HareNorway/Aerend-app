@@ -3051,5 +3051,8 @@
   "ops_kasse_betalt_sum": "Betalt · {sum} kr",
   "ops_kasse_reservert_sum": "Reservert · {sum} kr",
   "ops_kasse_gjor_klar": "Ægil gjør seg klar",
-  "ops_kasse_reservert": "Reservert"
+  "ops_kasse_reservert": "Reservert",
+  "ops_dispatch_cancelled_toast": "Bestillingen er avbrutt. Du er ikke belastet.",
+  "ops_dispatch_status_called_off": "Avlyst",
+  "ops_dispatch_none_aegil": "Vi fant ikke bud. Du er ikke belastet."
 }

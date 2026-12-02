@@ -16735,6 +16735,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reserved'**
   String get ops_kasse_reservert;
+
+  /// No description provided for @ops_dispatch_cancelled_toast.
+  ///
+  /// In en, this message translates to:
+  /// **'The order was cancelled. You have not been charged.'**
+  String get ops_dispatch_cancelled_toast;
+
+  /// No description provided for @ops_dispatch_status_called_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Called off'**
+  String get ops_dispatch_status_called_off;
+
+  /// No description provided for @ops_dispatch_none_aegil.
+  ///
+  /// In en, this message translates to:
+  /// **'We found no courier. You have not been charged.'**
+  String get ops_dispatch_none_aegil;
 }
 
 class _AppLocalizationsDelegate

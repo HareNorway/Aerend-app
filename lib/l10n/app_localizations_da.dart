@@ -9547,4 +9547,15 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get ops_kasse_reservert => 'Reserved';
+
+  @override
+  String get ops_dispatch_cancelled_toast =>
+      'The order was cancelled. You have not been charged.';
+
+  @override
+  String get ops_dispatch_status_called_off => 'Called off';
+
+  @override
+  String get ops_dispatch_none_aegil =>
+      'We found no courier. You have not been charged.';
 }

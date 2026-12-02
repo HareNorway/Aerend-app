@@ -5744,5 +5744,11 @@
   "ops_kasse_gjor_klar": "Ægil is getting ready",
   "@ops_kasse_gjor_klar": {},
   "ops_kasse_reservert": "Reserved",
-  "@ops_kasse_reservert": {}
+  "@ops_kasse_reservert": {},
+  "ops_dispatch_cancelled_toast": "The order was cancelled. You have not been charged.",
+  "@ops_dispatch_cancelled_toast": {},
+  "ops_dispatch_status_called_off": "Called off",
+  "@ops_dispatch_status_called_off": {},
+  "ops_dispatch_none_aegil": "We found no courier. You have not been charged.",
+  "@ops_dispatch_none_aegil": {}
 }

@@ -77,6 +77,16 @@ abstract final class SporingCopy {
   /// The chip «Maten er klar».
   static String get dsp_chip_maten_klar => languages.ops_dispatch_chip_food_ready;
 
+  // ── Dispatch v1.1: the courier phase on this screen (customer guide §5; `ops_dispatch_*`) ──────────────────────
+  /// The pill and «Ordrestatus» after the call-off: «Avlyst».
+  static String get dsp_avlyst_pille => languages.ops_dispatch_status_called_off;
+
+  /// Ægil after the call-off: «Vi fant ikke bud. Du er ikke belastet.»
+  static String get dsp_avlyst_aegil => languages.ops_dispatch_none_aegil;
+
+  /// Kassen's toast after «Avbryt bestillingen»: «Bestillingen er avbrutt. Du er ikke belastet.»
+  static String get dsp_avbrutt_toast => languages.ops_dispatch_cancelled_toast;
+
   // ── stages ──────────────────────────────────────────────────────────────
   static List<String> stages(bool pickup) => pickup
       ? [_t('Bekreftet', 'Confirmed'), _t('Tilberedes', 'Preparing'), _t('Klar for henting', 'Ready for pickup'), _t('Hentet', 'Picked up')]

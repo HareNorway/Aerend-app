@@ -244,6 +244,10 @@ class KurvScreen extends StatefulWidget {
   /// Dispatch v1 (call-off «Hent selv»): the next Kassen opens in pickup. Read once.
   static bool apneHenting = false;
 
+  /// Dispatch v1.1 (customer guide §5): a toast the next Kassen shows when it opens — «Bestillingen er avbrutt. Du er
+  /// ikke belastet.» after «Avbryt bestillingen». Read once.
+  static String? apneToast;
+
   const KurvScreen({super.key, this.embedded = true, this.api, this.customerApi, this.butikkApi});
 
   final bool embedded;
@@ -393,6 +397,12 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     if (KurvScreen.apneHenting) {
       KurvScreen.apneHenting = false;
       _pickup = true;
+    }
+    if (KurvScreen.apneToast case final toast?) {
+      KurvScreen.apneToast = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showBergenToast(context, toast);
+      });
     }
     _load();
     if (kDebugMode) {

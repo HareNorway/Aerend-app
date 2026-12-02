@@ -1,6 +1,7 @@
 import '../../../bergen/lopet/lopet_data.dart';
 import '../../../../services/lopet_utboks.dart';
 import 'dart:async';
+import '../../../../data/ops/bud_for_kjokken.dart';
 import '../../../../data/ops/tracking_models.dart';
 
 import 'package:flutter/foundation.dart';
@@ -18,7 +19,6 @@ import '../../../../networking/ops/ops_customer_api.dart';
 import '../../../bergen/sporing/hjelp_sheet.dart';
 import '../../../bergen/utforsk/utforsk_screen.dart';
 import '../../../bergen/kasse/kjop_sekvens.dart' show KjopBekreftetScreen;
-import '../../../bergen/kasse/finner_bud.dart' show AvlystScreen, FinnerBudManus, FinnerBudScreen;
 import '../../../bergen/kit/bergen_perf.dart';
 import '../../../bergen/kit/drape_route.dart' show DrapePek;
 import '../../../bergen/aegil/aegil_entry.dart';
@@ -155,6 +155,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   final ScrollController _scroll = ScrollController();
   Timer? _trackTimer;
   StreamSubscription<ApiResponse<HomeTrackOrderPojo>>? _trackSub;
+
+  /// Dispatch v1.1: orders called off for want of a courier (`BudFase.ikke`) — the live pill does not come back.
+  static final Set<int> _avlysteOrdre = {};
 
   /// `arkScroll` — clamped scroll offset that drives the parallax. A
   /// notifier, not state: only the hero and the sheet reposition on it, so a
@@ -340,10 +343,17 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     // Live-ærend: the shell's pill follows the order under way.
     _trackSub = _bloc.subjectTrackOrder.stream.listen((r) {
       if (r.status != Status.completed) return;
+      // Dispatch v1.1 harness: a scripted live pill is not overwritten by the real feed.
+      if (kDebugMode && HjemHarness.livePille != null) return;
       final t = r.data;
       final id = t?.orderId ?? 0;
       if (id == 0) {
         hjemLiveOrdre.value = null;
+        return;
+      }
+      // Dispatch v1.1 (guide §7): an order called off for want of a courier has ended — no pill for it again.
+      if (_avlysteOrdre.contains(id)) {
+        if (hjemLiveOrdre.value?.orderId == id) hjemLiveOrdre.value = null;
         return;
       }
       final min = t!.remainingTime;
@@ -362,7 +372,15 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
         final tr = OpsTracking.fromJson(json);
         final end = tr.promisedEnd;
         final rest = end == null ? min * 60 : end.difference(DateTime.now()).inSeconds;
-        hjemLiveOrdre.value = (orderId: id, data: HjemLiveData(stadie: tr.stage, restSek: rest < 0 ? 0 : rest, henting: tr.isPickup, klar: !tr.isPickup && tr.state == 'ready'));
+        // Dispatch v1.1 (guide §7, the phase from [BudForKjokken], DP-3): «Finner bud» «0/4» while finding; the
+        // call-off ends the pill.
+        final fase = BudForKjokken.fase(tr.state, json);
+        if (fase == BudFase.ikke) {
+          _avlysteOrdre.add(id);
+          hjemLiveOrdre.value = null;
+          return;
+        }
+        hjemLiveOrdre.value = (orderId: id, data: HjemLiveData(stadie: tr.stage, restSek: rest < 0 ? 0 : rest, henting: tr.isPickup, klar: !tr.isPickup && tr.state == 'ready', fase: fase));
       }).catchError((_) {});
     });
     _trackTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -467,16 +485,33 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
           if (HjemHarness.betalt case final id?) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => KjopBekreftetScreen(orderId: id)));
           }
-          // Dispatch v1 (Step 8): «Finner bud» on a script (no network), and «Vi fant ikke bud».
-          if (HjemHarness.finnerBud case final fb?) {
-            Navigator.of(context).push(FinnerBudScreen.rute(
-              orderId: (fb['order'] as num?)?.toInt() ?? 0,
-              butikk: fb['store']?.toString(),
-              manus: FinnerBudManus(utfall: fb['then']?.toString(), etter: Duration(seconds: (fb['after_s'] as num?)?.toInt() ?? 4)),
-            ));
+          // Dispatch v1.1 (customer guide §5): «Finner bud», held and «Vi fant ikke bud» are Sporing's states — Sporing
+          // on a scripted snapshot (no network), and `finnerBud`'s outcome after `after_s`.
+          void dspSporing(int id, String fase, {String? store, String? then, int etter = 4}) {
+            final butikk = store ?? 'Bryggeloftet';
+            HjemHarness.sporingSnapshot = HjemHarness.dspSpor(fase, store: butikk, badge: HjemHarness.sporingBadge);
+            if (then != null) {
+              HjemHarness.sporingNeste = HjemHarness.dspSpor(then == 'avlyst' ? 'ikke' : (then == 'held' ? 'holdes' : 'booked'), store: butikk, badge: HjemHarness.sporingBadge);
+              HjemHarness.sporingNesteEtter = Duration(seconds: etter);
+            }
+            BergenRoutes.push<dynamic>(context, '/bergen/sporing/$id');
           }
-          if (HjemHarness.avlyst case final id?) {
-            Navigator.of(context).push(AvlystScreen.rute(orderId: id));
+          if (HjemHarness.finnerBud case final fb?) {
+            dspSporing((fb['order'] as num?)?.toInt() ?? 0, 'finner', store: fb['store']?.toString(), then: fb['then']?.toString(), etter: (fb['after_s'] as num?)?.toInt() ?? 4);
+          }
+          if (HjemHarness.holdt case final id?) dspSporing(id, 'holdes');
+          if (HjemHarness.avlyst case final id?) dspSporing(id, 'ikke');
+          // Dispatch v1.1 (guide §7): the live pill in a courier phase, without an order.
+          if (HjemHarness.livePille case final lp?) {
+            final f = '${lp['fase'] ?? ''}';
+            hjemLiveOrdre.value = (
+              orderId: (lp['order'] as num?)?.toInt() ?? 880,
+              data: HjemLiveData(
+                stadie: (lp['stadie'] as num?)?.toInt() ?? 0,
+                restSek: ((lp['min'] as num?)?.toInt() ?? 25) * 60,
+                fase: f == 'finner' ? BudFase.finner : (f == 'holdes' ? BudFase.holdes : null),
+              ),
+            );
           }
           if (HjemHarness.hurtig) {
             BergenRoutes.push<dynamic>(context, '/bergen/hurtig');

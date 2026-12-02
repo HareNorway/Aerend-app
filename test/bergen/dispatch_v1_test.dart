@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aerend_customer/data/ops/bud_for_kjokken.dart';
 import 'package:aerend_customer/data/ops/dispatch_v1.dart';
 import 'package:aerend_customer/data/ops/kasse_models.dart';
 import 'package:aerend_customer/data/ops/tracking_models.dart';
 import 'package:aerend_customer/data/ops/tracking_snapshot.dart';
 import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
 import 'package:aerend_customer/networking/ops/ops_kasse_api.dart';
-import 'package:aerend_customer/screens/bergen/kasse/finner_bud.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kasse_copy.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kjop_sekvens.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kurv_screen.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_copy.dart';
+import 'package:aerend_customer/screens/bergen/hjem/hjem_harness.dart';
+import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_live.dart';
+import 'package:aerend_customer/screens/bergen/sporing/sporing_screen.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_tid.dart';
 import 'package:aerend_customer/screens/common/manageAddress/manage_address_dl.dart';
 import 'package:aerend_customer/screens/deliveryService/checkout/checkout_dl.dart';
@@ -104,6 +107,7 @@ class _Customer extends OpsCustomerApi {
   final List<Map<String, dynamic>> answers;
   int reads = 0;
   int cancels = 0;
+  int cancelStatus = 200;
 
   @override
   Future<Map<String, dynamic>> tracking(int orderId) async {
@@ -114,7 +118,7 @@ class _Customer extends OpsCustomerApi {
   @override
   Future<({int status, String? error})> cancelBooking(int orderId) async {
     cancels++;
-    return (status: 200, error: null);
+    return (status: cancelStatus, error: cancelStatus == 409 ? 'TOO_LATE' : null);
   }
 
   @override
@@ -211,8 +215,6 @@ void main() {
       final b = DispatchBooking.fromTracking(_booking());
       expect(b.isBooking, isTrue);
       expect(b.storeName, 'Bryggeloftet');
-      expect(FinnerBudScreen.vises(b), isTrue);
-      expect(FinnerBudScreen.vises(DispatchBooking.fromTracking(_booking(frist: DateTime.now().subtract(const Duration(minutes: 1))))), isFalse);
       final av = DispatchBooking.fromTracking({'state': 'cancelled', 'cancel_reason': 'no_courier_before_store'});
       expect(av.isCalledOff, isTrue);
       expect(DispatchBooking.fromTracking({'state': 'booked'}).toSporing, isTrue);
@@ -446,72 +448,117 @@ void main() {
     });
   });
 
-  group('Finner bud and the call-off', () {
-    tearDown(() => FinnerBudScreen.sporingRute = null);
+  // Dispatch v1.1 (design pass, Step 3; customer guide §5): «Finner bud», held and the call-off are Sporing's states.
+  group('v1.1 Sporing: the courier phase', () {
+    Map<String, dynamic> snap(String fase, {String? badge}) => {
+      'v': 2,
+      'seq': 1,
+      'order_id': 42,
+      'server_ms': DateTime.now().millisecondsSinceEpoch,
+      ...HjemHarness.dspSpor(fase, badge: badge),
+    };
 
-    Route<void> sporing(int id) => MaterialPageRoute<void>(builder: (_) => Scaffold(body: Text('SPORING $id')));
-
-    testWidgets('the texts word for word; booking then booked → Sporing', (tester) async {
+    Future<void> sporing(WidgetTester tester, Map<String, dynamic> p, {_Customer? api}) async {
       _frame(tester);
-      FinnerBudScreen.sporingRute = sporing;
-      final api = _Customer([_booking(), _booking(), {'order_id': 42, 'state': 'booked', 'dispatch': {'held': true}}]);
-      await _last(tester, FinnerBudScreen(orderId: 42, customerApi: api));
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 42, api: api ?? _Customer([p]), preloaded: OpsTracking.fromJson(p), poll: false, showMap: false)));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    tearDown(() {
+      KurvScreen.apneHenting = false;
+      KurvScreen.apneToast = null;
+    });
+
+    testWidgets('finding: «Finner bud», Ægil\'s line, no «Neste: …» (D10), no MOTTATT, «Avbryt bestillingen»', (tester) async {
+      await sporing(tester, snap('finner'));
       expect(find.text('Finner bud'), findsOneWidget);
       expect(find.text('Vi finner et bud før Bryggeloftet begynner på maten. Det tar som regel noen sekunder.'), findsOneWidget);
-      expect(find.text('Avbryt bestillingen'), findsOneWidget);
-      await tester.pump(FinnerBudScreen.pollEvery);
-      await tester.pump();
-      await tester.pump(FinnerBudScreen.pollEvery);
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('SPORING 42'), findsOneWidget);
+      expect(find.byKey(const Key('a1_sporing_neste_hint')), findsNothing);
+      expect(find.byKey(const Key('sp-kai-mottatt')), findsNothing);
+      expect(find.byKey(const Key('dsp_sporing_avbryt')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('cancelled no_courier_before_store → «Vi fant ikke bud», not charged, Prøv igjen / Hent selv', (tester) async {
-      _frame(tester);
-      FinnerBudScreen.sporingRute = sporing;
-      final api = _Customer([_booking(), {'order_id': 42, 'state': 'cancelled', 'cancel_reason': 'no_courier_before_store'}]);
-      await _last(tester, FinnerBudScreen(orderId: 42, customerApi: api));
-      await tester.pump(FinnerBudScreen.pollEvery);
-      await tester.pump();
-      await tester.pump();
-      expect(find.byKey(const Key('dsp_avlyst')), findsOneWidget);
+    testWidgets('held: «Bekreftet», the kitchen start, no MOTTATT yet, «Avbryt bestillingen»', (tester) async {
+      await sporing(tester, snap('holdes'));
+      expect(find.text('Bekreftet'), findsWidgets);
+      expect(find.textContaining('Budet er booket. Bryggeloftet begynner på maten '), findsOneWidget);
+      expect(find.byKey(const Key('sp-kai-mottatt')), findsNothing);
+      expect(find.byKey(const Key('dsp_sporing_avbryt')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a courier said yes and the store has it: MOTTATT, no «Avbryt bestillingen»', (tester) async {
+      await sporing(tester, snap('booked'));
+      expect(find.byKey(const Key('sp-kai-mottatt')), findsOneWidget);
+      expect(find.byKey(const Key('dsp_sporing_avbryt')), findsNothing);
+      expect(find.text('Finner bud'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('called off: «Avlyst», no time block, Ægil\'s line, the card; «Hent selv» opens Kassen in pickup', (tester) async {
+      await sporing(tester, snap('ikke'));
+      expect(find.text('Avlyst'), findsOneWidget);
+      expect(find.text(SporingCopy.a1_sporing_kommer), findsNothing);
+      expect(find.text('Vi fant ikke bud. Du er ikke belastet.'), findsOneWidget);
+      expect(find.byKey(const Key('dsp_sporing_avlyst_kort')), findsOneWidget);
       expect(find.text('Vi fant ikke bud'), findsOneWidget);
       expect(find.text('Bestillingen er avlyst, og du er ikke belastet.'), findsOneWidget);
-      expect(find.text('Prøv igjen'), findsOneWidget);
-      expect(find.text('Hent selv'), findsOneWidget);
+      expect(find.byKey(const Key('a1_sporing_neste_hint')), findsNothing);
+      await tester.tap(find.byKey(const Key('dsp_sporing_hent_selv')));
+      expect(KurvScreen.apneHenting, isTrue);
+      expect(KurvScreen.apneToast, isNull, reason: 'the toast is for «Avbryt bestillingen» only');
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('never longer than the deadline: past it (and the grace) it reads once more and goes to Sporing', (tester) async {
-      _frame(tester);
-      FinnerBudScreen.sporingRute = sporing;
-      final api = _Customer([_booking(frist: DateTime.now().add(const Duration(seconds: 5)))]);
-      await _last(tester, FinnerBudScreen(orderId: 42, customerApi: api));
-      expect(find.byKey(const Key('dsp_finner_bud')), findsOneWidget);
-      for (var i = 0; i < 8; i++) {
-        await tester.pump(const Duration(seconds: 2));
-      }
-      await tester.pump();
-      expect(find.text('SPORING 42'), findsOneWidget);
+    testWidgets('«Avbryt bestillingen» posts cancel_booking and goes back to Kassen with the toast', (tester) async {
+      final api = _Customer([snap('finner')]);
+      await sporing(tester, snap('finner'), api: api);
+      String? toast;
+      KurvScreen.apneToast = null;
+      await tester.tap(find.byKey(const Key('dsp_sporing_avbryt')));
+      // The cancel answers in a microtask; Kassen is pushed then (and reads the toast on its first build).
+      await tester.runAsync(() async {
+        for (var i = 0; i < 20 && toast == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          toast = KurvScreen.apneToast;
+        }
+      });
+      expect(api.cancels, 1);
+      expect(toast, 'Bestillingen er avbrutt. Du er ikke belastet.');
+      expect(KurvScreen.apneHenting, isFalse);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('«Avbryt bestillingen» posts cancel_booking and hands over to Sporing', (tester) async {
-      _frame(tester);
-      FinnerBudScreen.sporingRute = sporing;
-      final api = _Customer([_booking()]);
-      await _last(tester, FinnerBudScreen(orderId: 42, customerApi: api));
-      await tester.tap(find.byKey(const Key('dsp_finner_avbryt')));
+    testWidgets('409 TOO_LATE: stays on Sporing', (tester) async {
+      final api = _Customer([snap('booked')])..cancelStatus = 409;
+      await sporing(tester, snap('holdes'), api: api);
+      await tester.tap(find.byKey(const Key('dsp_sporing_avbryt')));
       await tester.pump();
       await tester.pump();
       expect(api.cancels, 1);
-      expect(find.text('SPORING 42'), findsOneWidget);
+      expect(KurvScreen.apneToast, isNull);
+      expect(find.byType(SporingScreen), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('Betalt hands a booking order to «Finner bud» instead of Sporing', (tester) async {
+    testWidgets('the live button: «Finner bud» «0/4» while finding, «Bekreftet» «1/4» held', (tester) async {
+      _frame(tester);
+      // The test font's glyphs are 1 em wide: half-size text keeps the pill's rows inside it.
+      Widget pille(HjemLiveData d) => _app(MediaQuery(data: const MediaQueryData(textScaler: TextScaler.linear(.5)), child: Scaffold(body: Center(child: HjemLiveAerend(key: UniqueKey(), data: d, onTap: (_) {})))));
+      await tester.pumpWidget(pille(const HjemLiveData(stadie: 0, restSek: 1500, fase: BudFase.finner)));
+      await tester.pump();
+      expect(find.text('FINNER BUD'), findsOneWidget);
+      expect(find.text('0/4'), findsOneWidget);
+      await tester.pumpWidget(pille(const HjemLiveData(stadie: 0, restSek: 1500, fase: BudFase.holdes)));
+      await tester.pump();
+      expect(find.text('BEKREFTET'), findsOneWidget);
+      expect(find.text('1/4'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Betalt hands every order to Sporing (no screen of its own for «Finner bud»)', (tester) async {
       _frame(tester);
       final api = _Customer([_booking()]);
       await tester.pumpWidget(_app(KjopBekreftetScreen(orderId: 42, sum: 200, customerApi: api)));
@@ -519,8 +566,7 @@ void main() {
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }
-      expect(find.byKey(const Key('dsp_finner_bud')), findsOneWidget);
-      expect(find.text(KasseCopy.dsp_finner_tittel), findsOneWidget);
+      expect(find.byKey(const Key('dsp_finner_bud')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
   });
@@ -563,12 +609,22 @@ void main() {
       expect(live({'state': 'seen', 'customer_status': 'preparing', 'courier_progress': 'assigned'}).linje(fallback), fallback);
     });
 
-    test('the live card: booking and booked never say the store has it', () {
+    // Dispatch v1.1 (guide §7, DP-6): finding — «Finner bud» / «Vi finner et bud til bestillingen», progress 0; held —
+    // «Bestilling bekreftet» / «{butikk} begynner på maten {kl}». Neither says the store has it.
+    test('the live card: finding and held never say the store has it', () {
       final booking = NtfLiveCard.view(42, {'state': 'booking', 'stage': 0, 'store': 'Bryggeloftet', 'live': true});
       expect(booking['title'], 'Finner bud');
-      expect(booking['sub'], 'Vi finner et bud før Bryggeloftet begynner på maten. Det tar som regel noen sekunder.');
-      final booked = NtfLiveCard.view(42, {'state': 'booked', 'stage': 0, 'store': 'Bryggeloftet', 'kitchen_start_at': '2026-12-02T17:05:00Z', 'live': true});
-      expect(booked['sub'], 'Budet er booket. Bryggeloftet begynner på maten 18:05, så den er fersk når budet kommer.');
+      expect(booking['sub'], 'Vi finner et bud til bestillingen');
+      expect(booking['progress'], 0.0);
+      final kl = DateTime.now().add(const Duration(minutes: 10));
+      final booked = NtfLiveCard.view(42, {'state': 'booked', 'stage': 0, 'store': 'Bryggeloftet', 'kitchen_start_at': kl.toUtc().toIso8601String(), 'live': true});
+      expect(booked['title'], 'Bestilling bekreftet');
+      expect(booked['sub'], 'Bryggeloftet begynner på maten ${DispatchTid.klokke(kl)}');
+      final utenKl = NtfLiveCard.view(42, {'state': 'booked', 'stage': 0, 'store': 'Bryggeloftet', 'live': true});
+      expect(utenKl['sub'], 'Budet er booket.');
+      for (final v in [booking, booked, utenKl]) {
+        expect('${v['sub']}', isNot(contains('har fått bestillingen')));
+      }
     });
   });
 }
