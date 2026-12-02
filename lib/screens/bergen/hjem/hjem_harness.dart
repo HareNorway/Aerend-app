@@ -179,7 +179,8 @@ abstract final class HjemHarness {
   /// With `kurvHenting`: open «Se fullt kart» once the shop has loaded (parity Step 13).
   static bool kurvKart = false;
 
-  /// Open the Kurv's `levering` or `betaling` sheet once loaded.
+  /// Open the Kurv's `levering` or `betaling` sheet once loaded. Dispatch v1.1 (with `leveringGate`): `opptatt` and
+  /// `nyTid` open the pay-time sheets «Ingen ledige bud akkurat nå» (422) and «Tiden er oppdatert» (409).
   static String? kurvArk;
 
   /// Kassen's back key once loaded, then 4 s later the store's back key
@@ -197,9 +198,10 @@ abstract final class HjemHarness {
   static int? avlyst;
   static String? butikkSone;
 
-  /// The `leveringGate` quote at [naa] (minutes rounded to the minute, as the server's window).
-  static DispatchQuote? gateQuote(DateTime naa) {
-    final g = leveringGate;
+  /// The `leveringGate` quote at [naa] (minutes rounded to the minute, as the server's window); [status] overrides it
+  /// (the 409 sheet's later window).
+  static DispatchQuote? gateQuote(DateTime naa, {String? status}) {
+    final g = status ?? leveringGate;
     if (g == null) return null;
     final t0 = DateTime.utc(naa.toUtc().year, naa.toUtc().month, naa.toUtc().day, naa.toUtc().hour, naa.toUtc().minute);
     final senere = g == DispatchQuote.later;

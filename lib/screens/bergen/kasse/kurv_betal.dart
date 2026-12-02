@@ -18,12 +18,25 @@ import 'kurv_parts.dart';
 /// idle, with the `spPuls` ring and three `betBoble` bubbles while dragged.
 /// Release past 62 % snaps to the end and calls [onPay]; otherwise it
 /// springs back (`.5s cubic-bezier(.32,1.35,.45,1)`).
+///
+/// Dispatch v1.1 (customer guide §3, the prototype's `betalTekst` / `betSporFilter` / `betPilDisp`): with [laastTekst]
+/// («Ingen ledige bud akkurat nå») the trough reads that text at 13 px without the arrows, is dimmed
+/// (`saturate(.3) brightness(.78)`) and cannot be dragged.
 class KurvBetal extends StatefulWidget {
-  const KurvBetal({super.key, required this.total, required this.onPay, this.busy = false});
+  const KurvBetal({super.key, required this.total, required this.onPay, this.busy = false, this.laastTekst});
 
   final double total;
   final Future<bool> Function() onPay;
   final bool busy;
+  final String? laastTekst;
+
+  /// CSS `saturate(.3) brightness(.78)` as one colour matrix.
+  static const ColorFilter dempet = ColorFilter.matrix(<double>[
+    .78 * (.213 + .787 * .3), .78 * (.715 - .715 * .3), .78 * (.072 - .072 * .3), 0, 0,
+    .78 * (.213 - .213 * .3), .78 * (.715 + .285 * .3), .78 * (.072 - .072 * .3), 0, 0,
+    .78 * (.213 - .213 * .3), .78 * (.715 - .715 * .3), .78 * (.072 + .928 * .3), 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
 
   @override
   State<KurvBetal> createState() => _KurvBetalState();
@@ -81,20 +94,23 @@ class _KurvBetalState extends State<KurvBetal> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final s = context.bs;
-    final klar = _x >= _max * .62;
+    final laast = widget.laastTekst;
+    final stopp = widget.busy || laast != null;
+    final klar = laast == null && _x >= _max * .62;
     final tekstOp = klar ? 1.0 : (1 - _x / (_max * .5)).clamp(0.0, 1.0);
     final prisOp = _x > _max * .35 ? 0.0 : 1.0;
     final priceText = KasseCopy.tall(widget.total);
     return Semantics(
       button: true,
-      label: KasseCopy.a1_kasse_dra_betal_label(priceText),
+      label: laast ?? KasseCopy.a1_kasse_dra_betal_label(priceText),
+      enabled: laast == null,
       child: LayoutBuilder(
         builder: (context, box) {
           _max = box.maxWidth - 60 * s;
-          return GestureDetector(
+          final trau = GestureDetector(
             key: const Key('a1_kasse_betal'),
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: widget.busy
+            onHorizontalDragStart: stopp
                 ? null
                 : (_) {
                     _snap.stop();
@@ -104,7 +120,7 @@ class _KurvBetalState extends State<KurvBetal> with SingleTickerProviderStateMix
                       _x = 0;
                     });
                   },
-            onHorizontalDragUpdate: widget.busy ? null : (d) => setState(() => _x = (_x + d.delta.dx).clamp(0, _max)),
+            onHorizontalDragUpdate: stopp ? null : (d) => setState(() => _x = (_x + d.delta.dx).clamp(0, _max)),
             onHorizontalDragEnd: (_) => _release(),
             onHorizontalDragCancel: _release,
             child: Container(
@@ -207,13 +223,15 @@ class _KurvBetalState extends State<KurvBetal> with SingleTickerProviderStateMix
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      klar ? KasseCopy.a1_kasse_slipp_betal : KasseCopy.a1_kasse_dra_betal,
+                                      laast ?? (klar ? KasseCopy.a1_kasse_slipp_betal : KasseCopy.a1_kasse_dra_betal),
+                                      key: laast == null ? null : const Key('dsp_kasse_betal_laast'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: bText(context, 14, weight: FontWeight.w800),
+                                      style: bText(context, laast == null ? 14 : 13, weight: FontWeight.w800),
                                     ),
                                   ),
-                                  SizedBox(width: 8 * s),
+                                  if (laast == null) SizedBox(width: 8 * s),
+                                  if (laast == null)
                                   for (final (a, d) in [(.55, 0.0), (.4, 180.0), (.26, 360.0)])
                                     BergenLoop(
                                       durationMs: 1600,
@@ -453,6 +471,7 @@ class _KurvBetalState extends State<KurvBetal> with SingleTickerProviderStateMix
               ),
             ),
           );
+          return laast == null ? trau : ColorFiltered(colorFilter: KurvBetal.dempet, child: trau);
         },
       ),
     );

@@ -16586,12 +16586,6 @@ abstract class AppLocalizations {
   /// **'The last free courier was taken. You have not been charged.'**
   String get ops_dispatch_unavailable;
 
-  /// No description provided for @ops_dispatch_quote_changed.
-  ///
-  /// In en, this message translates to:
-  /// **'The time has changed: At your door {window}'**
-  String ops_dispatch_quote_changed(String window);
-
   /// No description provided for @ops_dispatch_confirm.
   ///
   /// In en, this message translates to:
@@ -16681,6 +16675,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The food is ready'**
   String get ops_dispatch_chip_food_ready;
+
+  /// No description provided for @ops_dispatch_closed_sheet_line.
+  ///
+  /// In en, this message translates to:
+  /// **'No couriers free right now.'**
+  String get ops_dispatch_closed_sheet_line;
+
+  /// No description provided for @ops_dispatch_pay_reserved_line.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved now · charged when the food is picked up'**
+  String get ops_dispatch_pay_reserved_line;
+
+  /// No description provided for @ops_dispatch_time_updated.
+  ///
+  /// In en, this message translates to:
+  /// **'The time has been updated'**
+  String get ops_dispatch_time_updated;
+
+  /// No description provided for @ops_dispatch_close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get ops_dispatch_close;
+
+  /// No description provided for @ops_dispatch_confirm_delivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delivery'**
+  String get ops_dispatch_confirm_delivery;
+
+  /// No description provided for @ops_kasse_betalt.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get ops_kasse_betalt;
+
+  /// No description provided for @ops_kasse_betalt_sum.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid · {sum} kr'**
+  String ops_kasse_betalt_sum(String sum);
+
+  /// No description provided for @ops_kasse_reservert_sum.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved · {sum} kr'**
+  String ops_kasse_reservert_sum(String sum);
+
+  /// No description provided for @ops_kasse_gjor_klar.
+  ///
+  /// In en, this message translates to:
+  /// **'Ægil is getting ready'**
+  String get ops_kasse_gjor_klar;
+
+  /// No description provided for @ops_kasse_reservert.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get ops_kasse_reservert;
 }
 
 class _AppLocalizationsDelegate

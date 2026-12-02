@@ -1444,6 +1444,7 @@ class KurvEndreRad extends StatelessWidget {
     this.actionIcon,
     this.orange = false,
     this.first = false,
+    this.lineMaxLines = 1,
   });
 
   final String keyName;
@@ -1454,6 +1455,8 @@ class KurvEndreRad extends StatelessWidget {
   final VoidCallback onTap;
   final KurvDraw? actionIcon;
   final bool orange;
+  /// Dispatch v1.1: the payment row's «Reserveres nå · trekkes når maten hentes» wraps (the design's line is not cut).
+  final int lineMaxLines;
   final bool first;
 
   @override
@@ -1482,7 +1485,7 @@ class KurvEndreRad extends StatelessWidget {
                 if (line.isNotEmpty)
                   Text(
                     line,
-                    maxLines: 1,
+                    maxLines: lineMaxLines,
                     overflow: TextOverflow.ellipsis,
                     style: bText(context, 11, weight: FontWeight.w600, color: context.aeM(rgba(255, 255, 255, .62), LysPalett.sekundar)),
                   ),

@@ -265,32 +265,38 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('closed: delivery greyed with the line, «Hent selv» switches to pickup, paying delivery places nothing', (tester) async {
+    // Dispatch v1.1 (design, guide §3): closed keeps Levering selectable; the time row says why, the slider reads «Ingen
+    // ledige bud akkurat nå», dimmed and locked; the sheet has no «Så fort som mulig» card.
+    testWidgets('closed: the row and the locked slider say «Ingen ledige bud akkurat nå»; paying places nothing; pickup unlocks', (tester) async {
       _frame(tester);
       final api = _Kasse(gate: DispatchQuote.fromJson(_quoteJson('closed')));
       await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
-      expect(find.text('Ingen ledige bud akkurat nå'), findsOneWidget);
+      expect(find.text('Ingen ledige bud akkurat nå'), findsNWidgets(2));
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsOneWidget);
       expect(find.text('Prøv igjen om litt, eller hent selv.'), findsOneWidget);
-      expect(find.byKey(const Key('dsp_kasse_hent_selv')), findsOneWidget);
+      expect(find.byKey(const Key('dsp_kasse_hent_selv')), findsNothing);
       await _dragToPay(tester);
       await tester.pump(const Duration(milliseconds: 600));
       expect(api.places, isEmpty, reason: 'never a choice that fails when the customer pays');
-      await tester.tapAt(const Offset(10, 10));
+      await _openTid(tester);
+      expect(find.byKey(const Key('a1_kasse_slot_asap')), findsNothing);
+      expect(find.text('Ingen ledige bud akkurat nå.'), findsOneWidget);
+      expect(find.text('Bekreft levering'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('a1_kasse_ark_henting')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_kasse_bruk_dette')));
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.ensureVisible(find.byKey(const Key('dsp_kasse_hent_selv')));
-      await tester.tap(find.byKey(const Key('dsp_kasse_hent_selv')));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text(KasseCopy.a1_kasse_hent_selv), findsOneWidget);
-      // Back to Levering is not possible while closed.
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsNothing, reason: 'pickup pays as usual');
+      // Back on Levering the slider locks again (the toggle is never greyed).
       await tester.drag(find.byType(ListView).first, const Offset(0, 400));
       await tester.pump();
       await tester.tap(find.byKey(const Key('a1_kasse_levering')));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text(KasseCopy.a1_kasse_hent_selv), findsOneWidget);
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('pay with the gate open sends the dispatch quote; 422 DELIVERY_UNAVAILABLE: the line and the closed state', (tester) async {
+    testWidgets('pay with the gate open sends the dispatch quote; 422 DELIVERY_UNAVAILABLE: the sheet, «Lukk» stays closed', (tester) async {
       _frame(tester);
       final api = _Kasse(
         gate: DispatchQuote.fromJson(_quoteJson('open')),
@@ -300,12 +306,35 @@ void main() {
       );
       await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
       await _dragToPay(tester);
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 600));
       expect(api.places.single['dispatchQuoteId'], 77);
       expect(find.text('Det siste ledige budet ble opptatt. Du er ikke belastet.'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 4));
-      expect(find.text('Ingen ledige bud akkurat nå'), findsOneWidget);
-      expect(find.byKey(const Key('dsp_kasse_hent_selv')), findsOneWidget);
+      expect(find.text('Lukk'), findsOneWidget);
+      expect(find.text('Hent selv'), findsOneWidget);
+      await tester.tap(find.text('Lukk'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Det siste ledige budet ble opptatt. Du er ikke belastet.'), findsNothing);
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsOneWidget, reason: 'delivery becomes Closed; the customer stays');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('422 DELIVERY_UNAVAILABLE and «Hent selv»: Kassen switches to pickup', (tester) async {
+      _frame(tester);
+      final api = _Kasse(
+        gate: DispatchQuote.fromJson(_quoteJson('open')),
+        placeResponses: [
+          {'status': 0, 'error': 'DELIVERY_UNAVAILABLE', 'http_status': 422, 'quote': _quoteJson('closed')},
+        ],
+      );
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      await _dragToPay(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('Hent selv'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text(KasseCopy.a1_kasse_hent_selv), findsOneWidget);
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -321,7 +350,8 @@ void main() {
       await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
       await _dragToPay(tester);
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('Tiden er oppdatert: Hos deg 18:22–18:32'), findsOneWidget);
+      expect(find.text('Tiden er oppdatert'), findsOneWidget);
+      expect(find.text('Hos deg 18:22–18:32'), findsWidgets);
       expect(find.text(KasseCopy.dsp_avbryt), findsOneWidget);
       await tester.tap(find.text(KasseCopy.dsp_bekreft));
       await tester.pump();
@@ -360,9 +390,58 @@ void main() {
       await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
       await _dragToPay(tester);
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text(KasseCopy.dsp_unavailable), findsOneWidget);
-      await tester.pump(const Duration(seconds: 4));
-      expect(find.text('Ingen ledige bud akkurat nå'), findsOneWidget);
+      await tester.tap(find.text('Lukk'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  // Dispatch v1.1 (design pass, Step 2, D9): the payment row and the transition say «Reserver…» only where the
+  // server authorises the payment — a courier_first store (the quote's commit_mode), any mode, a total above zero.
+  group('v1.1 Kassen: reserved, not charged (D9)', () {
+    testWidgets('courier_first store: «Reserveres nå · trekkes når maten hentes», in pickup too', (tester) async {
+      _frame(tester);
+      final api = _Kasse(gate: DispatchQuote.fromJson(_quoteJson('open')));
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+      await tester.pump();
+      expect(find.text('Reserveres nå · trekkes når maten hentes'), findsOneWidget);
+      expect(find.text(KasseCopy.a1_kasse_betaling_ved), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('not courier_first: today\'s «Betales ved bestilling»', (tester) async {
+      _frame(tester);
+      final api = _Kasse(gate: const DispatchQuote());
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+      await tester.pump();
+      expect(find.text(KasseCopy.a1_kasse_betaling_ved), findsOneWidget);
+      expect(find.text('Reserveres nå · trekkes når maten hentes'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the transition: «Reservert · 112 kr» from Kassen\'s word; the server\'s badge wins', (tester) async {
+      _frame(tester);
+      await tester.pumpWidget(_app(KjopBekreftetScreen(orderId: 42, sum: 112, reservert: true, customerApi: _Customer([{..._booking(), 'payment_badge': null}]))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(find.text('Reservert · 112 kr'), findsOneWidget);
+      expect(find.text(KasseCopy.a1_kasse_gjor_klar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(KjopBekreftetScreen(orderId: 43, sum: 112, reservert: true, customerApi: _Customer([{..._booking(), 'payment_badge': {'state': 'paid', 'at': null}}]))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(find.text('Betalt · 112 kr'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      KjopBekreftetScreen.merkReservert(44);
+      await tester.pumpWidget(_app(KjopBekreftetScreen(orderId: 44, sum: 99, customerApi: _Customer([{..._booking(), 'payment_badge': null}]))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(find.text('Reservert · 99 kr'), findsOneWidget, reason: 'the Vipps return: Kassen marked the order');
       await tester.pumpWidget(const SizedBox());
     });
   });

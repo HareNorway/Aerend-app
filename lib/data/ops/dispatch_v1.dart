@@ -45,6 +45,7 @@ class DispatchQuote {
     this.busy = false,
     this.reason,
     this.validUntil,
+    this.courierDelivered = true,
   });
 
   static const String courierFirst = 'courier_first';
@@ -66,6 +67,10 @@ class DispatchQuote {
   /// closed: `min_couriers` · `no_plan` · `store_not_live`.
   final String? reason;
   final DateTime? validUntil;
+
+  /// v1.1: false for a courier_first store that delivers every order itself — it is never booked and has no courier
+  /// window, but its payment is still held (so [commitMode] stays for the money row).
+  final bool courierDelivered;
 
   /// The gate is on for this store and address.
   bool get isCourierFirst => commitMode == courierFirst;
@@ -94,6 +99,7 @@ class DispatchQuote {
       busy: j['busy'] == true,
       reason: j['reason']?.toString(),
       validUntil: DispatchTid.parse(j['valid_until']),
+      courierDelivered: j['courier_delivered'] != false,
     );
   }
 }
