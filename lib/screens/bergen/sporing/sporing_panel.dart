@@ -62,6 +62,7 @@ class SpOrdre {
     this.kode = '',
     this.dorNotat = '',
     this.betaling = 0,
+    this.betalingStatus,
     this.levering = 0,
     this.tips = 0,
     this.avgift,
@@ -81,6 +82,11 @@ class SpOrdre {
 
   /// The API's `payment_type` the order was paid with: 1 kort, 2 Apple / Google Pay, 3 Vipps; 0 unknown.
   final int betaling;
+
+  /// Payments v2.1 §4 (customer guide p.5): the server's `payment_state` — `reserved` while the payment is only
+  /// authorised (captured when the bag leaves the store), `paid`, or `not_charged` (released before pickup). Null on an
+  /// older server: «Betalt med …» as before.
+  final String? betalingStatus;
 
   /// `delivery_cost` and `tip` of the order row (kr).
   final double levering;
@@ -125,6 +131,7 @@ class SpOrdre {
       ordreNr: '${j['order_no'] ?? j['order_id'] ?? ''}',
       kode: '${j['code'] ?? ''}',
       betaling: _betaling(j),
+      betalingStatus: j['payment_state'] is String ? j['payment_state'] as String : null,
       levering: ((j['delivery_cost'] ?? 0) as num).toDouble(),
       tips: ((j['tip'] ?? 0) as num).toDouble(),
       avgift: (j['service_fee'] as num?)?.toDouble(),
@@ -162,8 +169,13 @@ class SpOrdre {
     _ => SporingCopy.a1_sporing_betaling,
   };
 
-  /// «Betalt med Vipps» / «Betalt med kort» / «Betalt».
-  String get betaltMed => betaling == 0 ? SporingCopy.a1_sporing_betalt_ord : SporingCopy.a1_sporing_betalt_med(betalingNavn);
+  /// «Betalt med Vipps» / «Betalt med kort» / «Betalt»; «Reservert med Vipps» while only authorised, «Ikke belastet»
+  /// when the order was stopped before pickup (Payments v2.1 §4).
+  String get betaltMed => switch (betalingStatus) {
+    'reserved' => betaling == 0 ? SporingCopy.a1_sporing_reservert_ord : SporingCopy.a1_sporing_reservert_med(betalingNavn),
+    'not_charged' => SporingCopy.a1_sporing_ikke_belastet,
+    _ => betaling == 0 ? SporingCopy.a1_sporing_betalt_ord : SporingCopy.a1_sporing_betalt_med(betalingNavn),
+  };
 }
 
 /// The dark bottom panel: the slot (vervebillett / Leveringskode /

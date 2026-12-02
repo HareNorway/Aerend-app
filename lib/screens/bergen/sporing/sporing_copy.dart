@@ -330,6 +330,10 @@ abstract final class SporingCopy {
   static String get a1_sporing_betalt_med_vipps => _t('Betalt med Vipps', 'Paid with Vipps');
   static String a1_sporing_betalt_med(String hva) => _t('Betalt med ${hva == 'Vipps' || hva.contains('Pay') ? hva : hva.toLowerCase()}', 'Paid with $hva');
   static String a1_sporing_betalt_kl(String t) => _t('Betalt $t', 'Paid $t');
+  // Payments v2.1 §4 (customer guide p.5): reserved until the bag leaves the store; nothing taken when stopped before.
+  static String a1_sporing_reservert_med(String hva) => _t('Reservert med ${hva == 'Vipps' || hva.contains('Pay') ? hva : hva.toLowerCase()}', 'Reserved with $hva');
+  static String get a1_sporing_reservert_ord => _t('Reservert', 'Reserved');
+  static String get a1_sporing_ikke_belastet => _t('Ikke belastet', 'Not charged');
   static String get a1_sporing_kvittering => _t('Kvittering', 'Receipt');
   static String get a1_sporing_klar_knapp => _t('Klar', 'Done');
   static String get a1_sporing_ordrestatus => _t('Ordrestatus', 'Order status');
