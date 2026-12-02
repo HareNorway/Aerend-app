@@ -1,5 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 
+import '../../../data/ops/betaling_merke.dart';
+import '../../../data/ops/dispatch_v1.dart';
 import '../../../main.dart' show languages;
 import '../../../utils/utils.dart';
 import '../hjelp/support.dart' show SupportConfig;
@@ -76,6 +78,56 @@ abstract final class SporingCopy {
 
   /// The chip «Maten er klar».
   static String get dsp_chip_maten_klar => languages.ops_dispatch_chip_food_ready;
+
+  // ── Dispatch v1.1: the courier phase on this screen (customer guide §5; `ops_dispatch_*`) ──────────────────────
+  /// The pill and «Ordrestatus» after the call-off: «Avlyst».
+  static String get dsp_avlyst_pille => languages.ops_dispatch_status_called_off;
+
+  /// Ægil after the call-off: «Vi fant ikke bud. Du er ikke belastet.»
+  static String get dsp_avlyst_aegil => languages.ops_dispatch_none_aegil;
+
+  /// Kassen's toast after «Avbryt bestillingen»: «Bestillingen er avbrutt. Du er ikke belastet.»
+  static String get dsp_avbrutt_toast => languages.ops_dispatch_cancelled_toast;
+
+  /// Dispatch v1.1 (customer guide §6; plan Step 4.1): ONE rule for the three places — the badge in
+  /// «Bestillingsdetaljer» ([merke]), the heading ([overskrift]) and the badge ([sammendrag]) in «Ordresammendrag».
+  /// [navn] is the method («Vipps», «Kort», «Apple Pay»; null when unknown), [klokke] today's time (the order's), used
+  /// when the server's badge carries none. No badge from the server: today's «Betalt» texts.
+  ///
+  /// | state | badge | heading | summary badge |
+  /// |---|---|---|---|
+  /// | reserved | «Reservert» | «Reservert med Vipps» | «Reservert 18:04» |
+  /// | paid | «Betalt» | «Betalt med Vipps» | «Betalt 18:04» |
+  /// | not_charged | «Ikke belastet» | «Vipps» | «Ikke belastet» |
+  static ({String merke, String overskrift, String sammendrag}) betaling(BetalingMerke m, {String? navn, required String klokke}) {
+    // Review R-K K4/K8: the time is the payment time (guide §6: «Reservert 18:04» and later «Betalt 18:04» are the same
+    // moment), in Oslo time as every dispatch clock (CONTRACT-V1). The server's `at` for «paid» is the capture.
+    final kl = m.at == null || m.tilstand == BetalingTilstand.betalt ? klokke : DispatchTid.klokke(m.at!);
+    final medOrd = navn == null ? null : (navn == 'Vipps' || navn.contains('Pay') ? navn : navn.toLowerCase());
+    return switch (m.tilstand) {
+      BetalingTilstand.reservert => (
+        merke: languages.ops_kasse_reservert,
+        overskrift: medOrd == null ? languages.ops_kasse_reservert : languages.ops_pay_reserved_with(medOrd),
+        sammendrag: languages.ops_pay_reserved_at(kl),
+      ),
+      BetalingTilstand.ikkeBelastet => (
+        merke: languages.ops_pay_not_charged,
+        overskrift: navn ?? a1_sporing_betaling,
+        sammendrag: languages.ops_pay_not_charged,
+      ),
+      BetalingTilstand.betalt || null => (
+        merke: a1_sporing_betalt_ord,
+        overskrift: navn == null ? a1_sporing_betalt_ord : a1_sporing_betalt_med(navn),
+        sammendrag: a1_sporing_betalt_kl(klokke),
+      ),
+    };
+  }
+
+  /// «18:04» in the phone's time (as the order sheet's other times).
+  static String spKlokkeLokal(DateTime t) {
+    final l = t.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  }
 
   // ── stages ──────────────────────────────────────────────────────────────
   static List<String> stages(bool pickup) => pickup
@@ -330,11 +382,6 @@ abstract final class SporingCopy {
   static String get a1_sporing_betalt_med_vipps => _t('Betalt med Vipps', 'Paid with Vipps');
   static String a1_sporing_betalt_med(String hva) => _t('Betalt med ${hva == 'Vipps' || hva.contains('Pay') ? hva : hva.toLowerCase()}', 'Paid with $hva');
   static String a1_sporing_betalt_kl(String t) => _t('Betalt $t', 'Paid $t');
-  // Payments v2.1 §4 (customer guide p.5): reserved until the bag leaves the store; nothing taken when stopped before.
-  static String a1_sporing_reservert_med(String hva) => _t('Reservert med ${hva == 'Vipps' || hva.contains('Pay') ? hva : hva.toLowerCase()}', 'Reserved with $hva');
-  static String get a1_sporing_reservert_ord => _t('Reservert', 'Reserved');
-  static String a1_sporing_reservert_kl(String t) => _t('Reservert $t', 'Reserved $t');
-  static String get a1_sporing_ikke_belastet => _t('Ikke belastet', 'Not charged');
   static String get a1_sporing_kvittering => _t('Kvittering', 'Receipt');
   static String get a1_sporing_klar_knapp => _t('Klar', 'Done');
   static String get a1_sporing_ordrestatus => _t('Ordrestatus', 'Order status');

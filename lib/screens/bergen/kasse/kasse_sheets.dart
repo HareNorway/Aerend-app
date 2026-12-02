@@ -240,8 +240,11 @@ String kasseTidNavn(KasseSlot slot) => slot.at == null ? slot.label : KasseCopy.
 ///
 /// Dispatch v1 (courier before kitchen): [slots] are the delivery times and [hentSlots] the pickup times (the
 /// scheduled slots are hidden for courier delivery, so the lists differ); [leveringMerknad] stands at the top of the
-/// sheet in delivery mode — «Mange bestiller nå …» (later) or «Ingen ledige bud akkurat nå · …» (closed); with
-/// [leveringAv] the Levering tab is greyed.
+/// sheet in delivery mode — «Mange bestiller nå …» (later).
+///
+/// Dispatch v1.1 (customer guide §3, the prototype's `tid0Vis` / `levSubTx` / `levCtaOp`): with [leveringStengt] the
+/// delivery tab drops the «Så fort som mulig» card and its sub-line reads «Ingen ledige bud akkurat nå.»; while that
+/// removed time is still the choice the pill reads «Bekreft levering», dimmed. Levering itself stays selectable.
 Future<KasseSlot?> showLeveringSheet(
   BuildContext context, {
   required List<KasseSlot> slots,
@@ -250,10 +253,11 @@ Future<KasseSlot?> showLeveringSheet(
   required bool pickup,
   required ValueChanged<bool> onModeChanged,
   String? leveringMerknad,
-  bool leveringAv = false,
+  bool leveringStengt = false,
 }) {
   var mode = pickup;
-  List<KasseSlot> liste() => mode ? (hentSlots ?? slots) : slots;
+  final snarest = slots.where((x) => x.id == 'asap').firstOrNull;
+  List<KasseSlot> liste() => mode ? (hentSlots ?? slots) : (leveringStengt ? slots.where((x) => x.id != 'asap').toList() : slots);
   KasseSlot? chosen = selected ?? liste().firstOrNull;
   return visKasseArk<KasseSlot>(
     context,
@@ -263,8 +267,10 @@ Future<KasseSlot?> showLeveringSheet(
       builder: (ctx, setState) {
         final s = ctx.bs;
         final slots = liste();
-        // A time from the other mode's list (a scheduled slot after switching to delivery) falls back to the first.
-        final valgt = slots.where((x) => x.id == chosen?.id).firstOrNull ?? slots.firstOrNull;
+        // A time from the other mode's list (a scheduled slot after switching to delivery) falls back to the first —
+        // except the closed «Så fort som mulig»: it stays the choice, with no card to show it (Dispatch v1.1).
+        final stengtValg = !mode && leveringStengt && (chosen == null || chosen?.id == 'asap');
+        final valgt = stengtValg ? null : slots.where((x) => x.id == chosen?.id).firstOrNull ?? slots.firstOrNull;
         // «snarest», «18:30», «innen 2 timer» — the time named in the pill.
         final tidTx = valgt == null || valgt.id == 'asap'
             ? KasseCopy.a1_kasse_snarest
@@ -277,7 +283,14 @@ Future<KasseSlot?> showLeveringSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: 14 * s),
-            KasseArkHode(tittel: KasseCopy.a1_kasse_lev_sheet_title, linje: mode ? KasseCopy.a1_kasse_lev_sub_hent : KasseCopy.a1_kasse_lev_sub_lev),
+            KasseArkHode(
+              tittel: KasseCopy.a1_kasse_lev_sheet_title,
+              linje: mode
+                  ? KasseCopy.a1_kasse_lev_sub_hent
+                  : leveringStengt
+                  ? KasseCopy.dsp_closed_sheet_line
+                  : KasseCopy.a1_kasse_lev_sub_lev,
+            ),
             if (!mode && leveringMerknad != null) ...[
               SizedBox(height: 10 * s),
               Text(
@@ -289,7 +302,7 @@ Future<KasseSlot?> showLeveringSheet(
             SizedBox(height: 14 * s),
             AeFanePille(
               faner: [
-                AeFane(label: KasseCopy.a1_kasse_levering, icon: Icons.home_outlined, key: const Key('a1_kasse_ark_levering'), av: leveringAv),
+                AeFane(label: KasseCopy.a1_kasse_levering, icon: Icons.home_outlined, key: const Key('a1_kasse_ark_levering')),
                 AeFane(label: KasseCopy.a1_kasse_henting, icon: Icons.shopping_bag_outlined, key: const Key('a1_kasse_ark_henting')),
               ],
               valgt: mode ? 1 : 0,
@@ -315,15 +328,27 @@ Future<KasseSlot?> showLeveringSheet(
               ),
             ],
             SizedBox(height: 16 * s),
-            AeKnappPille(
-              key: const Key('a1_kasse_bruk_dette'),
-              label: mode ? KasseCopy.a1_kasse_bekreft_hent(tidTx) : KasseCopy.a1_kasse_bekreft_lev(tidTx),
-              onPressed: () {
-                onModeChanged(mode);
-                // Read at the tap (not from this build): a time picked a moment ago counts.
-                final l = liste();
-                Navigator.of(ctx).pop(l.where((x) => x.id == chosen?.id).firstOrNull ?? l.firstOrNull);
-              },
+            Opacity(
+              opacity: stengtValg ? .45 : 1,
+              child: AeKnappPille(
+                key: const Key('a1_kasse_bruk_dette'),
+                label: mode
+                    ? KasseCopy.a1_kasse_bekreft_hent(tidTx)
+                    : stengtValg
+                    ? KasseCopy.dsp_bekreft_levering
+                    : KasseCopy.a1_kasse_bekreft_lev(tidTx),
+                onPressed: () {
+                  onModeChanged(mode);
+                  // Read at the tap (not from this build): a time picked a moment ago counts. The closed «Så fort som
+                  // mulig» keeps its place (the slider stays locked on it).
+                  if (!mode && leveringStengt && (chosen == null || chosen?.id == 'asap')) {
+                    Navigator.of(ctx).pop(snarest);
+                    return;
+                  }
+                  final l = liste();
+                  Navigator.of(ctx).pop(l.where((x) => x.id == chosen?.id).firstOrNull ?? l.firstOrNull);
+                },
+              ),
             ),
           ],
         );

@@ -48,6 +48,7 @@ import '../../../theme/lys/lys_palett.dart';
 import '../kit/kurv_fly.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import '../kit/delivery_line.dart';
 
 /// The restaurant page (`erButikk` ≈L3035–3520 in `Ærend Kunde Bergen.dc.html`).
 ///
@@ -284,19 +285,10 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
   }
 
   /// Dispatch v1 (CONTRACT §1.4): the quote for (this store, the chosen address); the debug key `butikkSone` pins it.
+  /// Dispatch v1.1: read through [LeveringsSone], which the product page's [DeliveryLine] listens to as well.
   Future<void> _lesSone() async {
-    if (kDebugMode && HjemHarness.butikkSone != null) {
-      if (mounted) setState(() => _bareHenting = HjemHarness.butikkSone == 'closed');
-      return;
-    }
-    try {
-      final adr = prefGetInt(prefNewDeliveryAddressId);
-      final pos = adr > 0 ? null : prefGetLatLng();
-      final q = await _kasse.dispatchQuote(storeId: store.id, addressId: adr > 0 ? adr : null, lat: pos?.latitude, lng: pos?.longitude);
-      if (mounted) setState(() => _bareHenting = q?.isClosed == true);
-    } catch (_) {
-      // No answer: no chip (today's page).
-    }
+    final bare = await LeveringsSone.les(store.id, api: _kasse);
+    if (mounted) setState(() => _bareHenting = bare);
   }
 
   // ── the basket ──────────────────────────────────────────────────────────
@@ -381,6 +373,9 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
       api: widget.api,
       customerApi: widget.customerApi,
       readyMinutes: _detail?.readyMinutes ?? store.deliveryMinutes,
+      // Dispatch v1.1 (guide §8): «{butikk} · {min} min» / «{butikk} · Bare henting nå» on the product page.
+      storeName: store.name,
+      leveringMin: store.deliveryMinutes,
       mostOrdered: mostOrdered,
       med: produktOfteMed(item, store.allItems),
     ).then((_) {
@@ -506,6 +501,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                         onAegil: _askAegil,
                         onShare: _share,
                         onInfo: (tab) => showInfoSheet(context, store: store, initial: tab),
+                        bareHenting: _bareHenting,
                       ),
                     ),
                     Transform.translate(
@@ -867,7 +863,7 @@ class _Hero extends StatefulWidget {
   final BergenStoreInfo store;
   final String kitchen;
 
-  /// Dispatch v1: the chip «Bare henting nå» beside the kitchen pill.
+  /// Dispatch v1: «Bare henting nå» — v1.1: a segment of the hero's line, no chip.
   final bool bareHenting;
   final VoidCallback onBack;
 
@@ -938,6 +934,9 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
         ButikkCopy.a1_butikk_apner_igjen(store.reopensAt)
       else if (store.closeTime != null)
         ButikkCopy.a1_butikk_open_til(store.closeTime!),
+      // Dispatch v1.1 (guide §8): «Åpent til 22:30 · Bare henting nå» — the hero's line carries no ETA or fee today,
+      // so only the closed state adds to it ([DeliveryLine.deler]; v1's chip beside the kitchen pill is gone).
+      ...DeliveryLine.deler(bareHenting: widget.bareHenting),
     ];
     final shadowText = [Shadow(color: rgba(10, 5, 2, .9), blurRadius: 10 * s)];
     const d = math.pi / 180;
@@ -1185,18 +1184,6 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
                     ),
                   ),
                   const Spacer(),
-                  if (widget.bareHenting) ...[
-                    Container(
-                      key: const Key('dsp_butikk_bare_henting'),
-                      padding: EdgeInsets.fromLTRB(11 * s, 7 * s, 11 * s, 7 * s),
-                      decoration: _heroGlass(s),
-                      child: Text(
-                        ButikkCopy.dsp_bare_henting,
-                        style: bText(context, 10.5, weight: FontWeight.w800, letterSpacingEm: .01, color: BergenColors.ink),
-                      ),
-                    ),
-                    SizedBox(width: 6 * s),
-                  ],
                   Container(
                     padding: EdgeInsets.fromLTRB(11 * s, 7 * s, 13 * s, 7 * s),
                     decoration: _heroGlass(s),
@@ -1373,7 +1360,11 @@ class _CreamCard extends StatelessWidget {
     required this.onAegil,
     required this.onShare,
     required this.onInfo,
+    this.bareHenting = false,
   });
+
+  /// Dispatch v1.1: delivery is closed — «Seilasen din» reads «Bare henting nå».
+  final bool bareHenting;
 
   final BergenStoreInfo store;
   final double subtotal;
@@ -1421,7 +1412,7 @@ class _CreamCard extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(16 * s, 14 * s, 16 * s, 0),
-            child: OnbMaal(id: 'seilas', radius: 26, child: _Seilas(store: store, subtotal: subtotal, onAegil: onAegil)),
+            child: OnbMaal(id: 'seilas', radius: 26, child: _Seilas(store: store, subtotal: subtotal, onAegil: onAegil, bareHenting: bareHenting)),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(16 * s, 16 * s, 16 * s, 0),
@@ -1616,11 +1607,14 @@ class _Tile extends StatelessWidget {
 /// are the store's real minimum order and free-delivery threshold; the
 /// design's Dessert / 10 % / 800 kr tiers have no backend and are not shown.
 class _Seilas extends StatelessWidget {
-  const _Seilas({required this.store, required this.subtotal, required this.onAegil});
+  const _Seilas({required this.store, required this.subtotal, required this.onAegil, this.bareHenting = false});
 
   final BergenStoreInfo store;
   final double subtotal;
   final VoidCallback onAegil;
+
+  /// Dispatch v1.1 (guide §8): «Bare henting nå» in place of «Levering {min} min» ([DeliveryLine.deler]).
+  final bool bareHenting;
 
   /// The free-delivery threshold, when delivery costs anything.
   double? get _free {
@@ -1757,13 +1751,14 @@ class _Seilas extends StatelessWidget {
                             ),
                           ),
                           SizedBox(height: 2 * s),
-                          if (mins != null)
+                          if (mins != null || bareHenting)
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Flexible(
                                   child: Text(
-                                    ButikkCopy.a1_butikk_lev_min(mins),
+                                    DeliveryLine.deler(bareHenting: bareHenting, eta: mins == null ? null : ButikkCopy.a1_butikk_lev_min(mins)).join(' · '),
+                                    key: const Key('dsp_butikk_seilas_linje'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: bDisplay(

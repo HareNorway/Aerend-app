@@ -34,7 +34,17 @@ class SpSceneInfo {
     this.poeng,
     this.vindu,
     this.posAt,
+    this.mottatt = true,
+    this.mottattMs = 5500,
   });
+
+  /// Dispatch v1.1 (customer guide §5): «MOTTATT» only once the store has the order — not while a courier is found,
+  /// held or after the call-off.
+  final bool mottatt;
+
+  /// The sticker's `klistre` delay: 5.5 s on a fresh screen; when it comes after the courier phase, at once (.4 s, the
+  /// prototype's `bfkMotAnim`).
+  final double mottattMs;
 
   final String butikk;
   final String? logo;
@@ -263,12 +273,14 @@ class _Butikkfront extends StatelessWidget {
             ),
           ),
         ),
-        // MOTTATT (left 8, top 150), `klistre .6s 5.5s`.
+        // MOTTATT (left 8, top 150), `klistre .6s 5.5s` — Dispatch v1.1: only once the store has the order.
+        if (info.mottatt)
         Positioned(
+          key: const Key('sp-kai-mottatt'),
           left: 8,
           top: 150,
           child: SpKlistre(
-            delay: 5500,
+            delay: info.mottattMs,
             child: CssBox(
               radius: BorderRadius.circular(6),
               padding: const EdgeInsets.fromLTRB(9, 4, 9, 4),

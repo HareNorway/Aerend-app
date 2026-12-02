@@ -9461,11 +9461,6 @@ class AppLocalizationsNo extends AppLocalizations {
       'Det siste ledige budet ble opptatt. Du er ikke belastet.';
 
   @override
-  String ops_dispatch_quote_changed(String window) {
-    return 'Tiden er oppdatert: Hos deg $window';
-  }
-
-  @override
   String get ops_dispatch_confirm => 'Bekreft';
 
   @override
@@ -9522,4 +9517,68 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String get ops_dispatch_chip_food_ready => 'Maten er klar';
+
+  @override
+  String get ops_dispatch_closed_sheet_line => 'Ingen ledige bud akkurat nå.';
+
+  @override
+  String get ops_dispatch_pay_reserved_line =>
+      'Reserveres nå · trekkes når maten hentes';
+
+  @override
+  String get ops_dispatch_time_updated => 'Tiden er oppdatert';
+
+  @override
+  String get ops_dispatch_close => 'Lukk';
+
+  @override
+  String get ops_dispatch_confirm_delivery => 'Bekreft levering';
+
+  @override
+  String get ops_kasse_betalt => 'Betalt';
+
+  @override
+  String ops_kasse_betalt_sum(String sum) {
+    return 'Betalt · $sum kr';
+  }
+
+  @override
+  String ops_kasse_reservert_sum(String sum) {
+    return 'Reservert · $sum kr';
+  }
+
+  @override
+  String get ops_kasse_gjor_klar => 'Ægil gjør seg klar';
+
+  @override
+  String get ops_kasse_reservert => 'Reservert';
+
+  @override
+  String get ops_dispatch_cancelled_toast =>
+      'Bestillingen er avbrutt. Du er ikke belastet.';
+
+  @override
+  String get ops_dispatch_status_called_off => 'Avlyst';
+
+  @override
+  String get ops_dispatch_none_aegil =>
+      'Vi fant ikke bud. Du er ikke belastet.';
+
+  @override
+  String ops_dispatch_eta_min(String min) {
+    return '$min min';
+  }
+
+  @override
+  String ops_pay_reserved_with(String provider) {
+    return 'Reservert med $provider';
+  }
+
+  @override
+  String ops_pay_reserved_at(String time) {
+    return 'Reservert $time';
+  }
+
+  @override
+  String get ops_pay_not_charged => 'Ikke belastet';
 }

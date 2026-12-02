@@ -51,9 +51,14 @@ abstract final class KasseCopy {
       ? _t('$navn er stengt nå · åpner igjen snart', '$navn is closed now · opening again soon')
       : _t('$navn er stengt nå · åpner igjen $kl', '$navn is closed now · opens again $kl');
   static String a1_kasse_betaler_med(String m) => _t('Betaler med $m', 'Paying with $m');
-  static String get a1_kasse_betalt => _t('Betalt', 'Paid');
-  static String a1_kasse_betalt_sum(String kr) => _t('Betalt · $kr kr', 'Paid · $kr kr');
-  static String get a1_kasse_gjor_klar => _t('Ægil gjør seg klar', 'Ægil is getting ready');
+  // Dispatch v1.1 (design pass, Step 2): the «Betalt» transition's lines in the ARB (`ops_kasse_*`).
+  static String get a1_kasse_betalt => languages.ops_kasse_betalt;
+  static String a1_kasse_betalt_sum(String kr) => languages.ops_kasse_betalt_sum(kr);
+
+  /// D9: «Reservert · 112 kr» where the order is authorised, not charged (customer guide §4).
+  static String a1_kasse_reservert_sum(String kr) => languages.ops_kasse_reservert_sum(kr);
+  static String get a1_kasse_reservert => languages.ops_kasse_reservert;
+  static String get a1_kasse_gjor_klar => languages.ops_kasse_gjor_klar;
   static String get a1_kasse_tom_status => _t('Kurven er tom', 'Your basket is empty');
   static String get a1_kasse_kvittering => _t('KVITTERING', 'RECEIPT');
   // Points spec P1 / T3 PTS-A01: the order earns Ærend-poeng (1 per 10 kr of goods), not kroner.
@@ -300,7 +305,19 @@ abstract final class KasseCopy {
   static String get dsp_closed_line => languages.ops_dispatch_closed_line;
   static String get dsp_hent_selv => languages.ops_dispatch_collect_myself;
   static String get dsp_unavailable => languages.ops_dispatch_unavailable;
-  static String dsp_quote_changed(String vindu) => languages.ops_dispatch_quote_changed(vindu);
+  // Dispatch v1.1 (design pass, Step 2; customer guide §3, §4).
+  /// The sheet's sub-line in delivery when the gate is closed: «Ingen ledige bud akkurat nå.»
+  static String get dsp_closed_sheet_line => languages.ops_dispatch_closed_sheet_line;
+
+  /// D9: the payment row where the order will be authorised: «Reserveres nå · trekkes når maten hentes».
+  static String get dsp_pay_reserved_line => languages.ops_dispatch_pay_reserved_line;
+
+  /// 409 `QUOTE_CHANGED`: the sheet «Tiden er oppdatert» with «Hos deg {vindu}» on its own line.
+  static String get dsp_tid_oppdatert => languages.ops_dispatch_time_updated;
+  static String get dsp_lukk => languages.ops_dispatch_close;
+
+  /// The time sheet's pill while the removed «Så fort som mulig» is still the choice (closed): «Bekreft levering».
+  static String get dsp_bekreft_levering => languages.ops_dispatch_confirm_delivery;
   static String get dsp_bekreft => languages.ops_dispatch_confirm;
   static String get dsp_avbryt => languages.ops_dispatch_cancel;
   static String get dsp_finner_tittel => languages.ops_dispatch_finding_title;

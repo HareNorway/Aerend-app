@@ -26,6 +26,8 @@ import '../../common/auth/launch/lf_css.dart' show CssShadow;
 import '../../../theme/lys/lys_palett.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPillCta;
 import '../kit/kurv_fly.dart';
+import '../kit/delivery_line.dart';
+import '../../../utils/utils.dart' show languages;
 import '../kit/kn_trykk.dart';
 import '../../../theme/lys/modus_scope.dart';
 
@@ -64,6 +66,8 @@ Future<void> showProduktSheet(
   bool mostOrdered = false,
   List<String> allergens = const [],
   List<BergenMenuItem> med = const [],
+  String? storeName,
+  int? leveringMin,
 }) {
   return Navigator.of(context).push<void>(
     PageRouteBuilder<void>(
@@ -86,6 +90,8 @@ Future<void> showProduktSheet(
           mostOrdered: mostOrdered,
           allergens: allergens,
           med: med,
+          storeName: storeName,
+          leveringMin: leveringMin,
         )),
       ),
     ),
@@ -144,7 +150,14 @@ class ProduktSheet extends StatefulWidget {
     this.options,
     this.detail,
     this.med = const [],
+    this.storeName,
+    this.leveringMin,
   });
+
+  /// Dispatch v1.1 (customer guide §8): the store's delivery line under the name — «{butikk} · {min} min», or
+  /// «{butikk} · Bare henting nå» while delivery is closed ([DeliveryLine]). No name: no line.
+  final String? storeName;
+  final int? leveringMin;
 
   /// «Ofte kjøpt med»: other dishes from the store.
   final List<BergenMenuItem> med;
@@ -422,6 +435,15 @@ class _ProduktSheetState extends State<ProduktSheet> {
           name: item.name,
           description: item.description ?? d?.description,
           price: _base,
+          linje: (widget.storeName ?? '').trim().isEmpty
+              ? null
+              : DeliveryLine(
+                  storeId: item.storeId,
+                  foran: [widget.storeName!.trim()],
+                  eta: widget.leveringMin == null ? null : languages.ops_dispatch_eta_min('${widget.leveringMin}'),
+                  textKey: const Key('dsp_produkt_leveringslinje'),
+                  style: bText(context, 11.5, weight: FontWeight.w700, color: context.aeM(rgba(255, 255, 255, .72), LysPalett.sekundar)),
+                ),
         ),
       ),
       if (_failed && o == null)
@@ -683,11 +705,15 @@ class _Head extends StatelessWidget {
     required this.name,
     required this.description,
     required this.price,
+    this.linje,
   });
 
   final String name;
   final String? description;
   final double price;
+
+  /// Dispatch v1.1: the store's [DeliveryLine] under the name.
+  final Widget? linje;
 
   @override
   Widget build(BuildContext context) {
@@ -711,6 +737,10 @@ class _Head extends StatelessWidget {
                   color: context.aeM(Colors.white, LysPalett.tittel),
                 ),
               ),
+              if (linje case final l?) ...[
+                SizedBox(height: 4 * s),
+                l,
+              ],
               if (description != null) ...[
                 SizedBox(height: 5 * s),
                 Text(

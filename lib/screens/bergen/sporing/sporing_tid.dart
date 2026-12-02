@@ -89,6 +89,11 @@ class SpAvstand {
 /// one shown — the server reissues at ≥ 30 s, and a minute's flicker back and forth never reaches the screen (T15).
 /// And when it moves `tracking.later_line_min` (3) minutes or more later, «Ny tid {kl}» shows for
 /// `tracking.later_line_s` (10 s).
+///
+/// Dispatch v1.1 (customer guide §11, «time never goes backwards»): every time shown is clamped — never earlier than
+/// the start of the latest window the customer saw ([hevGulv]: the checkout's `dispatch.promised_from`, and every
+/// window [vindu] shows), and never earlier than the last time shown. Both are kept per order ([ordre], [SpTidMinne]),
+/// so reopening Sporing does not start over.
 class SpRoligKlokke {
   SpRoligKlokke({this.senereMin = 3, this.senereS = 10});
 
@@ -98,27 +103,72 @@ class SpRoligKlokke {
   DateTime? _vist;
   DateTime? _nyTidTil;
   DateTime? _nyTid;
+  DateTime? _gulv;
+
+  /// The order this clock shows; its floor and last time live on in [SpTidMinne].
+  int? _ordre;
+  int? get ordre => _ordre;
+  set ordre(int? id) {
+    if (id == _ordre) return;
+    _ordre = id;
+    if (id != null) {
+      _gulv = SpTidMinne.gulv(id) ?? _gulv;
+      _vist = SpTidMinne.vist(id) ?? _vist;
+    }
+  }
 
   DateTime? get vist => _vist;
 
+  /// The start of the latest window the customer saw.
+  DateTime? get gulv => _gulv;
+
+  /// A window the customer saw (checkout's promise): later times never go before its start.
+  void hevGulv(DateTime? fra) {
+    if (fra == null) return;
+    final g = _gulv;
+    if (g == null || fra.isAfter(g)) {
+      _gulv = fra;
+      if (_ordre != null) SpTidMinne._gulv[_ordre!] = fra;
+    }
+  }
+
+  /// A window to show: moved (both ends, by the same amount) so it never starts before the floor; it raises the floor.
+  ({DateTime fra, DateTime til}) vindu(DateTime fra, DateTime til) {
+    final g = _gulv;
+    final skift = g != null && fra.isBefore(g) ? g.difference(fra) : Duration.zero;
+    final v = (fra: fra.add(skift), til: til.add(skift));
+    hevGulv(v.fra);
+    return v;
+  }
+
+  void _settVist(DateTime t) {
+    _vist = t;
+    if (_ordre != null) SpTidMinne._vist[_ordre!] = t;
+  }
+
   /// Feed the server's `eta.at`; returns the time to show.
-  DateTime? oppdater(DateTime? at, DateTime naa) {
-    if (at == null) {
+  DateTime? oppdater(DateTime? at0, DateTime naa) {
+    if (at0 == null) {
       _vist = null;
       return null;
     }
-    final vist = _vist;
+    // Never before the latest window's start.
+    final g = _gulv;
+    final at = g != null && at0.isBefore(g) ? g : at0;
+    final vist = _vist ?? (_ordre == null ? null : SpTidMinne.vist(_ordre!));
     if (vist == null) {
-      _vist = at;
+      _settVist(at);
       return at;
     }
+    // Never earlier than the last time shown.
+    if (at.isBefore(vist)) return vist;
     final diff = at.difference(vist);
     if (diff.inSeconds.abs() < 60) return vist;
     if (diff.inMinutes >= senereMin) {
       _nyTid = at;
       _nyTidTil = naa.add(Duration(seconds: senereS));
     }
-    _vist = at;
+    _settVist(at);
     return at;
   }
 
@@ -132,6 +182,22 @@ class SpRoligKlokke {
     _vist = null;
     _nyTid = null;
     _nyTidTil = null;
+  }
+}
+
+/// Dispatch v1.1 (customer guide §11): per order, the start of the latest window the customer saw and the last time
+/// shown — kept for the app's run, so a Sporing opened again (from Hjem's pill, a push, the list) clamps the same way.
+abstract final class SpTidMinne {
+  static final Map<int, DateTime> _gulv = {};
+  static final Map<int, DateTime> _vist = {};
+
+  static DateTime? gulv(int ordre) => _gulv[ordre];
+  static DateTime? vist(int ordre) => _vist[ordre];
+
+  /// Tests.
+  static void glem() {
+    _gulv.clear();
+    _vist.clear();
   }
 }
 

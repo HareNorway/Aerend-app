@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../data/ops/betaling_merke.dart';
+import '../../../data/ops/bud_for_kjokken.dart';
 import '../../../data/ops/fee_quote.dart';
 import '../../../data/ops/tracking_models.dart';
 import '../../../main.dart' show languages;
@@ -62,7 +64,6 @@ class SpOrdre {
     this.kode = '',
     this.dorNotat = '',
     this.betaling = 0,
-    this.betalingStatus,
     this.levering = 0,
     this.tips = 0,
     this.avgift,
@@ -82,11 +83,6 @@ class SpOrdre {
 
   /// The API's `payment_type` the order was paid with: 1 kort, 2 Apple / Google Pay, 3 Vipps; 0 unknown.
   final int betaling;
-
-  /// Payments v2.1 §4 (customer guide p.5): the server's `payment_state` — `reserved` while the payment is only
-  /// authorised (captured when the bag leaves the store), `paid`, or `not_charged` (released before pickup). Null on an
-  /// older server: «Betalt med …» as before.
-  final String? betalingStatus;
 
   /// `delivery_cost` and `tip` of the order row (kr).
   final double levering;
@@ -131,7 +127,6 @@ class SpOrdre {
       ordreNr: '${j['order_no'] ?? j['order_id'] ?? ''}',
       kode: '${j['code'] ?? ''}',
       betaling: _betaling(j),
-      betalingStatus: j['payment_state'] is String ? j['payment_state'] as String : null,
       levering: ((j['delivery_cost'] ?? 0) as num).toDouble(),
       tips: ((j['tip'] ?? 0) as num).toDouble(),
       avgift: (j['service_fee'] as num?)?.toDouble(),
@@ -169,27 +164,8 @@ class SpOrdre {
     _ => SporingCopy.a1_sporing_betaling,
   };
 
-  /// Ordresammendrag's heading (customer guide p.5, §6): «Reservert med Vipps» while only authorised, «Betalt med
-  /// Vipps» once captured, just «Vipps» when the order was stopped before pickup (the badge says «Ikke belastet»).
-  String get betaltMed => switch (betalingStatus) {
-    'reserved' => betaling == 0 ? SporingCopy.a1_sporing_reservert_ord : SporingCopy.a1_sporing_reservert_med(betalingNavn),
-    'not_charged' => betalingNavn,
-    _ => betaling == 0 ? SporingCopy.a1_sporing_betalt_ord : SporingCopy.a1_sporing_betalt_med(betalingNavn),
-  };
-
-  /// Ordresammendrag's badge: «Reservert 18:04» · «Betalt 18:04» · «Ikke belastet» ([klokke] is the payment time).
-  String betalingPilleKl(String klokke) => switch (betalingStatus) {
-    'reserved' => SporingCopy.a1_sporing_reservert_kl(klokke),
-    'not_charged' => SporingCopy.a1_sporing_ikke_belastet,
-    _ => SporingCopy.a1_sporing_betalt_kl(klokke),
-  };
-
-  /// Bestillingsdetaljer's payment badge: «Reservert» · «Betalt» · «Ikke belastet».
-  String get betalingPille => switch (betalingStatus) {
-    'reserved' => SporingCopy.a1_sporing_reservert_ord,
-    'not_charged' => SporingCopy.a1_sporing_ikke_belastet,
-    _ => SporingCopy.a1_sporing_betalt_ord,
-  };
+  /// «Betalt med Vipps» / «Betalt med kort» / «Betalt».
+  String get betaltMed => betaling == 0 ? SporingCopy.a1_sporing_betalt_ord : SporingCopy.a1_sporing_betalt_med(betalingNavn);
 }
 
 /// The dark bottom panel: the slot (vervebillett / Leveringskode /
@@ -231,7 +207,16 @@ class SpPanel extends StatelessWidget {
     this.onApne,
     this.stegNavn,
     this.kartUnder = false,
+    this.budFase,
+    this.onAvbrytBestilling,
   });
+
+  /// Dispatch v1.1 (customer guide §5, [BudForKjokken]): the courier phase before «Bekreftet». Finding and the call-off
+  /// reach no step and have no «Neste: …» (D10: the points rules give no points for «Bekreftet»).
+  final BudFase? budFase;
+
+  /// «Avbryt bestillingen» under the stepper while finding or holding (back to Kassen with the basket).
+  final VoidCallback? onAvbrytBestilling;
 
   /// Heat review 2026-12-01 (fix D): the live map lies under the panel. Its backdrop blur is then switched off — a
   /// full-width Gaussian pass over a map texture that changes many times a second, behind a background that is
@@ -339,11 +324,26 @@ class SpPanel extends StatelessWidget {
                 OnbMaal(id: 'leveringskode', radius: 22, child: LeveringskodeCard(code: kode, offline: offline, tracking: t)),
                 const SizedBox(height: 14),
               ] else ...[
-                _Veileder(tracking: t, linje: linje, navn: navn, poeng: poengNeste),
+                _Veileder(
+                  tracking: t,
+                  linje: linje,
+                  navn: navn,
+                  poeng: poengNeste,
+                  visHint: budFase != BudFase.finner && budFase != BudFase.ikke,
+                ),
                 const SizedBox(height: 14),
               ],
-              // Cancelled (the API answers stage 0): no stage is under way.
-              _Stadier(key: const Key('a1_sporing_stepper'), steg: t.isCancelled ? -1 : s, navn: navn, henting: hent),
+              // Cancelled (the API answers stage 0): no stage is under way. Dispatch v1.1: nor while a courier is found.
+              _Stadier(
+                key: const Key('a1_sporing_stepper'),
+                steg: t.isCancelled || budFase == BudFase.finner || budFase == BudFase.ikke ? -1 : s,
+                navn: navn,
+                henting: hent,
+              ),
+              if (onAvbrytBestilling != null) ...[
+                const SizedBox(height: 14),
+                Center(child: SpAvbrytLenke(onTap: onAvbrytBestilling!)),
+              ],
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -569,12 +569,15 @@ class _PanelKroppState extends State<_PanelKropp> {
 /// **Ægil-veileder**: the avatar with the gold ring glowing, «Ægil · følger
 /// ærendet ditt», the line and the «Neste: …» chip.
 class _Veileder extends StatelessWidget {
-  const _Veileder({required this.tracking, required this.linje, required this.navn, required this.poeng});
+  const _Veileder({required this.tracking, required this.linje, required this.navn, required this.poeng, this.visHint = true});
 
   final OpsTracking tracking;
   final String linje;
   final List<String> navn;
   final List<int>? poeng;
+
+  /// Dispatch v1.1: no «Neste: …» while a courier is found or after the call-off.
+  final bool visHint;
 
   @override
   Widget build(BuildContext context) {
@@ -672,7 +675,7 @@ class _Veileder extends StatelessWidget {
                   ),
                 ),
                 // Cancelled: no «Neste: …» — nothing comes next.
-                if (!t.isCancelled) ...[
+                if (!t.isCancelled && visHint) ...[
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.fromLTRB(6, 3, 9, 3),
@@ -849,6 +852,38 @@ class _Node extends StatelessWidget {
       child: ferdig ? Center(child: spIkon(kSpIkonHake, size: 12, color: const Color(0xFF0F3A32), width: 3.2)) : null,
     );
   }
+}
+
+/// Dispatch v1.1 (customer guide §5, the prototype's `spAvbrytVis`): «Avbryt bestillingen» — the 44-tall glass pill
+/// under the stepper (`0 22px`, white 14/800 on `180deg white .2 → .07`, a .26 white rim).
+class SpAvbrytLenke extends StatelessWidget {
+  const SpAvbrytLenke({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: LfPress(
+      key: const Key('dsp_sporing_avbryt'),
+      onTap: onTap,
+      dy: 2,
+      child: CssBox(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        radius: BorderRadius.circular(999),
+        border: Border.all(color: rgba(255, 255, 255, .26)),
+        bg: [
+          CssLinear(180, [rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)]),
+        ],
+        shadows: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .28)), CssShadow(0, 12, 18, -12, rgba(4, 18, 26, .8))],
+        child: Center(
+          widthFactor: 1,
+          child: Text(KasseCopy.dsp_avbryt_bestillingen, style: inter(14, weight: FontWeight.w800)),
+        ),
+      ),
+    ),
+  );
 }
 
 /// A Sammendrag / Detaljer key (46 tall, radius 16).
@@ -1251,7 +1286,17 @@ class SpDetaljerArk extends StatelessWidget {
     required this.onKundeservice,
     required this.onRingButikk,
     this.onSporAegil,
+    this.statusNavn,
+    this.betalingMerke = BetalingMerke.ingen,
   });
+
+  /// Dispatch v1.1 (guide §6): the server's payment badge — «Reservert» / «Betalt» / «Ikke belastet»
+  /// ([SporingCopy.betaling]).
+  final BetalingMerke betalingMerke;
+
+  /// Dispatch v1.1 (customer guide §6): «Ordrestatus» always reads the Tracking pill («Finner bud», «Avlyst», else the
+  /// step's name). Null: the step's name, as before.
+  final String? statusNavn;
 
   final SpArk ark;
   final OpsTracking tracking;
@@ -1447,9 +1492,13 @@ class SpDetaljerArk extends StatelessWidget {
         delay: 150,
         child: _Kort(
           tile: _betalingTile(o.betaling),
-          eyebrow: o.betaltMed,
+          // Dispatch v1.1 (guide §6): the heading and the badge follow the one payment rule.
+          eyebrow: SporingCopy.betaling(betalingMerke, navn: o.betaling == 0 ? null : o.betalingNavn, klokke: klokke).overskrift,
           tittel: total,
-          underWidget: Padding(padding: const EdgeInsets.only(top: 4), child: _BetaltPille(o.betalingPilleKl(klokke))),
+          underWidget: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _BetaltPille(SporingCopy.betaling(betalingMerke, navn: o.betaling == 0 ? null : o.betalingNavn, klokke: klokke).sammendrag, key: const Key('dsp_sporing_betalt_sammendrag')),
+          ),
           hale: _Chip(key: const Key('a1_sporing_ark_kvittering'), tekst: SporingCopy.a1_sporing_kvittering, ikon: _kIkonKvitteringKort, onTap: onKvittering),
         ),
       ),
@@ -1532,7 +1581,7 @@ class SpDetaljerArk extends StatelessWidget {
                                   const _PulsPrikk(),
                                   const SizedBox(width: 8),
                                   Flexible(
-                                    child: Text(t.isCancelled ? SporingCopy.a1_sporing_avbestilt : navn[s], maxLines: 1, overflow: TextOverflow.ellipsis, style: jakarta(17, em: -.02, height: spLinje(17, jakarta: true))),
+                                    child: Text(statusNavn ?? (t.isCancelled ? SporingCopy.a1_sporing_avbestilt : navn[s]), key: const Key('dsp_sporing_ordrestatus'), maxLines: 1, overflow: TextOverflow.ellipsis, style: jakarta(17, em: -.02, height: spLinje(17, jakarta: true))),
                                   ),
                                 ],
                               ),
@@ -1779,7 +1828,7 @@ class SpDetaljerArk extends StatelessWidget {
                       style: inter(14, weight: FontWeight.w800, height: spLinje(14)).copyWith(fontFeatures: _kTab),
                     ),
                     const SizedBox(height: 4),
-                    _BetaltPille(o.betalingPille),
+                    _BetaltPille(SporingCopy.betaling(betalingMerke, navn: o.betaling == 0 ? null : o.betalingNavn, klokke: klokke).merke, key: const Key('dsp_sporing_betalt_merke')),
                   ],
                 ),
               ),
@@ -2136,7 +2185,7 @@ class _VippsTile extends StatelessWidget {
 
 /// «Betalt 18:04»: the mint pill with a tick.
 class _BetaltPille extends StatelessWidget {
-  const _BetaltPille(this.tekst);
+  const _BetaltPille(this.tekst, {super.key});
 
   final String tekst;
 

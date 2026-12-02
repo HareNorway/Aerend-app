@@ -16,10 +16,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../onboarding/onb_status.dart';
 
+import '../../../data/ops/betaling_merke.dart';
+import '../../../data/ops/bud_for_kjokken.dart';
 import '../../../data/ops/dispatch_v1.dart';
 import '../../../data/ops/tracking_models.dart';
 import '../../../data/ops/tracking_snapshot.dart';
-import '../kasse/finner_bud.dart' show FinnerBudScreen;
+import '../kasse/kasse_copy.dart' show KasseCopy;
+import '../kasse/kurv_screen.dart' show KurvScreen;
 import '../../../services/tracking/tracking_sync.dart';
 import 'sporing_live.dart';
 import 'live/sp_live_kart.dart';
@@ -33,6 +36,7 @@ import '../../../networking/ops/ops_customer_api.dart';
 import '../../../utils/utils.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../../common/auth/launch/lf_css.dart';
+import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import '../../common/auth/launch/lf_motion.dart';
 import '../hjelp/demo_panel.dart';
 import '../hjelp/noe_galt_sheet.dart';
@@ -171,8 +175,20 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   bool _krSjekket = false;
   bool _harness = false;
 
-  /// Dispatch v1: handed over to «Finner bud» once.
-  bool _finnerBud = false;
+  /// Dispatch v1.1 (customer guide §5): «Finner bud», held and the call-off are states of this screen (no screen of
+  /// their own). While a courier is found the tracking is read every 2 s (CONTRACT-V1 §1.3).
+  Timer? _finnerPoll;
+  static const Duration finnerPollEvery = Duration(seconds: 2);
+
+  /// Debug harness: the scripted next snapshot (`finnerBud`'s `then`).
+  Timer? _harnessFase;
+
+  /// A courier phase was on screen: «MOTTATT» sticks on at once when the store gets the order (not after 5.5 s).
+  bool _harFase = false;
+  bool _avbryter = false;
+
+  /// The courier phase now ([BudForKjokken], DP-3): from the snapshot when there is one, else the old payload.
+  BudFase? _fase(OpsTracking t) => BudForKjokken.fase(_snap?.state ?? t.state, _snap?.raw ?? t.raw);
 
   OpsCustomerApi get _api => widget.api ?? OpsCustomerApi();
 
@@ -262,7 +278,10 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (s == null) return null;
     _rolig
       ..senereMin = s.config.laterLineMin
-      ..senereS = s.config.laterLineS;
+      ..senereS = s.config.laterLineS
+      // Dispatch v1.1 (guide §11): this order's floor — the window shown at checkout.
+      ..ordre = _id
+      ..hevGulv(s.dispatch?.promisedFrom);
     return SpLive(t: t, s: s, naa: _naa, rolig: _rolig);
   }
 
@@ -344,9 +363,20 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       _forsteStatus = _snap!.customerStatus;
       _forskyvning = Duration.zero;
       _lastStage = _t!.stage;
+      if (_fase(_t!) != null) _harFase = true;
       _startSekund();
       _registerDemo();
       _harnessStart();
+      // Dispatch v1.1: `finnerBud`'s scripted outcome lands as the next snapshot.
+      if (HjemHarness.sporingNeste case final neste?) {
+        HjemHarness.sporingNeste = null;
+        _harnessFase = Timer(HjemHarness.sporingNesteEtter, () {
+          if (!mounted) return;
+          final j = _harnessPayload(neste);
+          HjemHarness.sporingSnapshot = neste;
+          _anvend(j, snap: TrackingSnapshot.fromJson(j));
+        });
+      }
       return;
     }
     if (widget.preloaded != null) {
@@ -385,6 +415,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     _fsCtl?.dispose();
     _sekund?.cancel();
     _timer?.cancel();
+    _finnerPoll?.cancel();
+    _harnessFase?.cancel();
     _conn?.cancel();
     _panelRull.dispose();
     super.dispose();
@@ -450,16 +482,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     {
       // Design 21 Nov plan Steps 5–6 (debug harness `sporingSpill`): a played session on the snapshot for the gate.
       if (kDebugMode && HjemHarness.sporingSpill != null) json = {...json, 'game': HjemHarness.sporingSpill};
-      // Dispatch v1 (CONTRACT §1.3): an order still being booked belongs on «Finner bud» (opened from the list, a push
-      // or the Vipps return) — until its deadline; past it Sporing shows what the server says.
-      if (widget.poll && !_finnerBud && (snap?.isBooking ?? json['state'] == DispatchBooking.booking)) {
-        final b = DispatchBooking.fromTracking(snap?.raw ?? json);
-        if (FinnerBudScreen.vises(b)) {
-          _finnerBud = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) Navigator.of(context).pushReplacement(FinnerBudScreen.rute(orderId: _id, butikk: b.storeName, frist: b.dispatch?.bookingDeadlineAt));
-          });
-        }
+      // Dispatch v1.1 (customer guide §5): an order still being booked is shown here, as the state «Finner bud» — read
+      // every 2 s until a courier said yes (or the call-off).
+      final booking = BudForKjokken.fase(snap?.state ?? '${json['state'] ?? ''}', snap?.raw ?? json) == BudFase.finner;
+      if (booking && widget.poll && _finnerPoll == null) {
+        _finnerPoll = Timer.periodic(finnerPollEvery, (_) => _refresh());
+      } else if (!booking && _finnerPoll != null) {
+        _finnerPoll?.cancel();
+        _finnerPoll = null;
       }
       if (snap != null && '${json['mode'] ?? 'delivery'}' != OpsTracking.modePickup) {
         json = {...json, 'state': snap.state, 'stage': SpLive.steg(snap, fallback: (json['stage'] as num?)?.toInt() ?? 0)};
@@ -484,6 +514,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         _issueWindow = iw is Map && iw['open'] == true;
         if (iw is Map && iw['sla_minutes'] is num) _issueSla = (iw['sla_minutes'] as num).toInt();
         _issue = next.raw['issue'] is Map ? CusIssue.fromJson(Map<String, dynamic>.from(next.raw['issue'] as Map)) : null;
+        if (_fase(next) != null) _harFase = true;
       });
       if (changed) _onStageChange(next);
       unawaited(_hentKart(next));
@@ -697,6 +728,54 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     showBergenToast(context, r == null ? BergenRoutes.provIgjen : CusIssueCopy.cus_sak_gjenaapnet);
   }
 
+  // ── Dispatch v1.1: back to Kassen (customer guide §5) ───────────────────
+
+  /// «Avbryt bestillingen» while finding or holding: `cancel_booking` (CONTRACT-V1 §1.3). 200 — called off, nothing
+  /// charged, the basket is back (the server's BasketRestore): Kassen with the toast «Bestillingen er avbrutt. Du er
+  /// ikke belastet.»; 409 `TOO_LATE` — the store has it: this screen shows the order as it now is.
+  Future<void> _avbrytBestilling() async {
+    if (_avbryter) return;
+    setState(() => _avbryter = true);
+    // The harness's scripted states have no order on the server.
+    if (kDebugMode && HjemHarness.sporingSnapshot != null) {
+      _tilKassen(henting: false, toast: SporingCopy.dsp_avbrutt_toast);
+      return;
+    }
+    try {
+      final r = await _api.cancelBooking(_id);
+      if (!mounted) return;
+      if (r.status == 200) {
+        _tilKassen(henting: false, toast: SporingCopy.dsp_avbrutt_toast);
+        return;
+      }
+      if (r.status == 409) {
+        setState(() => _avbryter = false);
+        await _refresh();
+        return;
+      }
+    } catch (_) {
+      // Offline: the toast below.
+    }
+    if (!mounted) return;
+    setState(() => _avbryter = false);
+    showBergenToast(context, BergenRoutes.provIgjen);
+  }
+
+  /// «Hent selv» / «Prøv igjen» on the call-off card, and a done «Avbryt bestillingen»: Kassen with the basket as it
+  /// was (the server put it back), in pickup for «Hent selv».
+  void _tilKassen({required bool henting, String? toast}) {
+    _finnerPoll?.cancel();
+    _finnerPoll = null;
+    KurvScreen.apneHenting = henting;
+    KurvScreen.apneToast = toast;
+    final kurv = BergenRoutes.generate(const RouteSettings(name: '/bergen/kurv'));
+    if (kurv == null) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    Navigator.of(context).pushReplacement(kurv);
+  }
+
   Future<void> _wait() async {
     final res = await _api.problem(_id, kind: 'wait');
     if (!mounted) return;
@@ -772,6 +851,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   static Map<String, dynamic> _harnessPayload(Map<String, dynamic> m) {
     final now = DateTime.now().toUtc();
     final j = Map<String, dynamic>.from(m);
+    // Dispatch v1.1 (guide §6): `sporingBadge` puts the payment badge on any scripted snapshot.
+    if (HjemHarness.sporingBadge case final b?) j['payment_badge'] = {'state': b, 'at': now.subtract(const Duration(minutes: 1)).toIso8601String()};
     j['v'] ??= 2;
     j['seq'] ??= 1;
     j['server_ms'] = now.millisecondsSinceEpoch;
@@ -780,6 +861,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (eta['from_in_s'] is num) eta['from'] = now.add(Duration(seconds: (eta['from_in_s'] as num).toInt())).toIso8601String();
     if (eta['to_in_s'] is num) eta['to'] = now.add(Duration(seconds: (eta['to_in_s'] as num).toInt())).toIso8601String();
     j['eta'] = eta;
+    // Dispatch v1.1 (guide §11, the clamp): `dispatch.promised_from_in_s` / `promised_to_in_s` — the checkout's window.
+    if (j['dispatch'] case final Map d0) {
+      final d = Map<String, dynamic>.from(d0);
+      for (final k in const ['promised_from', 'promised_to', 'kitchen_start_at']) {
+        if (d['${k}_in_s'] is num) d[k] = now.add(Duration(seconds: (d['${k}_in_s'] as num).toInt())).toIso8601String();
+      }
+      j['dispatch'] = d;
+    }
     final pos = (j['position'] as Map?)?.cast<String, dynamic>();
     if (pos != null && pos['fix_age_s'] is num) j['position'] = {...pos, 'fix_ts': now.subtract(Duration(seconds: (pos['fix_age_s'] as num).toInt())).toIso8601String()};
     final times = Map<String, dynamic>.from((j['times'] as Map?) ?? const {});
@@ -789,7 +878,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   }
 
   void _harnessStart() {
-    if (!kDebugMode || _harness || HjemHarness.sporing == null) return;
+    // Dispatch v1.1: the scripted courier phases (`finnerBud`, `holdt`, `avlyst`) take the same extras (`sporingArk` …).
+    if (!kDebugMode || _harness || (HjemHarness.sporing == null && HjemHarness.sporingSnapshot == null)) return;
     _harness = true;
     if (HjemHarness.sporingFersk) _fersk = true;
     if (HjemHarness.sporingKode case final v?) prefSetString(LeveringskodeCard.prefVis('$_id'), v);
@@ -945,7 +1035,13 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     }
     if (t.stage >= 3) return spKlokke(_levertKl ?? DateTime.now());
     if (t.stage == 2 && !t.isPartner && t.promisedEnd != null) return spKlokke(t.promisedEnd!);
-    return t.hasWindow ? t.windowText : '…';
+    if (!t.hasWindow) return '…';
+    // Dispatch v1.1 (guide §11): the old payload's window is clamped as the snapshot's is.
+    _rolig
+      ..ordre = _id
+      ..hevGulv(TrackingDispatch.fromJson(t.raw['dispatch'])?.promisedFrom);
+    final v = _rolig.vindu(t.promisedStart!, t.promisedEnd!);
+    return '${spKlokke(v.fra.toLocal())}–${spKlokke(v.til.toLocal())}';
   }
 
   SpSceneInfo _info(OpsTracking t) {
@@ -979,6 +1075,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       poeng: _poeng,
       vindu: t.hasWindow ? t.windowText : null,
       posAt: t.livePosition?.recordedAt,
+      // Dispatch v1.1 (guide §5): no «MOTTATT» before the store has the order; after a courier phase it sticks on at once.
+      mottatt: _fase(t) == null,
+      mottattMs: _harFase ? 400 : 5500,
     );
   }
 
@@ -1115,6 +1214,16 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final hent = t.isPickup;
     final navn = SporingCopy.stages(hent);
     final info = _info(t);
+    // Dispatch v1.1 (customer guide §5, [BudForKjokken]): the courier phase before «Bekreftet».
+    final fase = _fase(t);
+    final faseButikk = (t.store?.name ?? _ordre?.butikk ?? '').trim();
+    final kjokkenStart = TrackingDispatch.fromJson((_snap?.raw ?? t.raw)['dispatch'])?.kitchenStartAt;
+    final String? faseLinje = switch (fase) {
+      BudFase.finner => KasseCopy.dsp_finner_linje(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk),
+      BudFase.holdes when kjokkenStart != null => SporingCopy.dsp_held(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk, DispatchTid.klokke(kjokkenStart)),
+      BudFase.ikke => SporingCopy.dsp_avlyst_aegil,
+      _ => null,
+    };
     final lines = SporingCopy.lines(
       hent,
       kode: hent && t.deliveryCode != null,
@@ -1139,7 +1248,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final klarLev = !hent && t.state == 'ready' && !t.isCancelled;
     // Live Tracking Step 6: with the snapshot every time, name and line on the screen is the snapshot's.
     final live = _live(t);
-    final liveLinje = (live != null ? _kartLinje : null) ?? live?.linje(linje) ?? linje;
+    final liveLinje = faseLinje ?? (live != null ? _kartLinje : null) ?? live?.linje(linje) ?? linje;
     final liveMin = live?.minutter();
     final liveChips = <Widget>[
       if (live?.stoppChip() case final c?) SpLiveChip(key: const Key('sp-live-stopp'), tekst: c, prikk: kSpGull),
@@ -1215,7 +1324,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final double? panelMaks = sceneLinje == null
         ? null
         : (_panelApen ? maksApen : math.max(rammeH - ((s == 0 ? sceneTop - 20 : sceneTop) + sceneLinje), slotKode ? SporingScreen.kodeGulv : SporingScreen.panelGulv)).clamp(0.0, maksApen);
-    final stadieNavn = t.isCancelled
+    // Dispatch v1.1: «Finner bud» / «Avlyst»; held reads «Bekreftet» (never before a courier said yes).
+    final stadieNavn = fase == BudFase.finner
+        ? KasseCopy.dsp_finner_tittel
+        : fase == BudFase.ikke
+        ? SporingCopy.dsp_avlyst_pille
+        : fase == BudFase.holdes
+        ? SporingCopy.stages(false)[0]
+        : t.isCancelled
         ? SporingCopy.a1_sporing_avbestilt
         : t.findingCourier
         ? SporingCopy.order_status_finding_courier
@@ -1332,7 +1448,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
           )),
         ),
         if (t.isPartner) Positioned(left: 0, right: 0, top: 0, child: SizedBox(key: const Key('a1_sporing_leveres_av'), width: 0, height: 0)),
-        // The ETA block (top 58) and «om N min».
+        // The ETA block (top 58) and «om N min». Dispatch v1.1: none after the call-off (no time, no minutes).
+        if (fase != BudFase.ikke)
         Positioned(
           left: 0,
           right: 0,
@@ -1461,6 +1578,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 child: SpPanel(
                 // Fix D (heat review 2026-12-01): no backdrop blur while the live map is under the panel.
                 kartUnder: liveKart != null,
+                budFase: fase,
+                onAvbrytBestilling: fase == BudFase.finner || fase == BudFase.holdes ? _avbrytBestilling : null,
                 pilleOppe: visBud && s >= 3,
                 tracking: t,
                 linje: liveLinje,
@@ -1503,6 +1622,18 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             ],
           ),
         ),
+        // Dispatch v1.1 (customer guide §5, the prototype's `bfkKort`): the call-off card 12 above the panel — «Vi fant
+        // ikke bud» / «Bestillingen er avlyst, og du er ikke belastet.» · «Hent selv» · «Prøv igjen» (back to Kassen).
+        if (fase == BudFase.ikke)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: (_panelH ?? 250) + 12,
+            child: SpAvlystKort(
+              onHentSelv: () => _tilKassen(henting: true),
+              onProvIgjen: () => _tilKassen(henting: false),
+            ),
+          ),
         // Valg som venter — and, first, a proactive notice with its options (Customer Step 10, agent.comms).
         if (t.notice case final n? when !_noticeAnswered.contains(n.key) && !t.isCancelled && !t.isDelivered)
           Positioned(
@@ -1520,7 +1651,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               onCancel: () => _noticeCancel(n),
             ),
           )
-        else if (t.unseenByStore && !_waited && !t.isCancelled)
+        else if (t.unseenByStore && !_waited && !t.isCancelled && fase == null)
           Positioned(
             left: 16,
             right: 16,
@@ -1548,6 +1679,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               },
               // Customer Step 5: «Spør Ægil» about this order.
               onSporAegil: _id > 0 ? _sporAegil : null,
+              // Dispatch v1.1 (guide §6): «Ordrestatus» = the pill; the payment badge from the server.
+              statusNavn: stadieNavn,
+              betalingMerke: BetalingMerke.fra((_snap?.raw ?? t.raw)['payment_badge']),
             ),
           ),
         // The stage change.
@@ -1591,6 +1725,103 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
 
 /// The minute pill (step plan §3.2): white gradient, padding 4/11, 11 dp w800 #1B4A57, a 5 dp #3F8F5F pulsing dot;
 /// pops in with `etaPopp` when its text changes.
+/// Dispatch v1.1 (customer guide §5, the prototype's `bfkKort` card): «Vi fant ikke bud» over the panel — the mint
+/// clock tile (46, radius 15), the title (Jakarta 18/800), the line (12.5/600 `#DCE9EC`), and two 46-tall keys: white
+/// «Hent selv» and mint «Prøv igjen». It pops in (`lkDoerKort .6s .15s`; transform and opacity only).
+class SpAvlystKort extends StatelessWidget {
+  const SpAvlystKort({super.key, required this.onHentSelv, required this.onProvIgjen});
+
+  final VoidCallback onHentSelv, onProvIgjen;
+
+  Widget _knapp({required Key key, required String tekst, required List<Color> bg, required Color farge, required List<CssShadow> skygge, required VoidCallback onTap}) => Expanded(
+    child: Semantics(
+      button: true,
+      child: LfPress(
+        key: key,
+        onTap: onTap,
+        dy: 2,
+        child: CssBox(
+          height: 46,
+          radius: BorderRadius.circular(14),
+          bg: [CssLinear(180, bg)],
+          shadows: skygge,
+          child: Center(child: Text(tekst, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(15, weight: FontWeight.w800, color: farge))),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SpBobleInn(
+    delay: 150,
+    dur: 600,
+    child: Semantics(
+      liveRegion: true,
+      child: CssBox(
+        key: const Key('dsp_sporing_avlyst_kort'),
+        radius: BorderRadius.circular(22),
+        padding: const EdgeInsets.fromLTRB(13, 13, 13, 12),
+        bg: [
+          CssLinear(180, [rgba(10, 32, 42, .9), rgba(6, 22, 30, .95)]),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CssBox(
+                  width: 46,
+                  height: 46,
+                  radius: BorderRadius.circular(15),
+                  bg: const [
+                    CssLinear(180, [Color(0xFFA6F7DD), Color(0xFF5CE0B8)]),
+                  ],
+                  shadows: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .6)), const CssShadow(0, 3, 0, 0, Color(0xFF2FA886)), CssShadow(0, 10, 16, -8, rgba(92, 224, 184, .8))],
+                  child: Center(child: spIkon('M12 7.5V12l2.8 1.8', extra: '<circle cx="12" cy="12" r="8.5"/>', size: 24, width: 2.3, color: const Color(0xFF0F2A33))),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(KasseCopy.dsp_avlyst_tittel, style: jakarta(18, em: -.02, height: 1.2)),
+                      const SizedBox(height: 2),
+                      Text(KasseCopy.dsp_avlyst_linje, style: inter(12.5, weight: FontWeight.w600, height: 1.35, color: const Color(0xFFDCE9EC))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _knapp(
+                  key: const Key('dsp_sporing_hent_selv'),
+                  tekst: KasseCopy.dsp_hent_selv,
+                  bg: const [Color(0xFFFFFFFF), Color(0xFFE9EEED)],
+                  farge: const Color(0xFF1B4A57),
+                  skygge: [CssShadow.inset(0, -3, 6, 0, rgba(30, 79, 92, .14)), const CssShadow(0, 3, 0, 0, Color(0xFFB4C6CB))],
+                  onTap: onHentSelv,
+                ),
+                const SizedBox(width: 10),
+                _knapp(
+                  key: const Key('dsp_sporing_prov_igjen'),
+                  tekst: KasseCopy.dsp_prov_igjen,
+                  bg: const [Color(0xFFA6F7DD), Color(0xFF5CE0B8)],
+                  farge: const Color(0xFF0F2A33),
+                  skygge: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .55)), const CssShadow(0, 3, 0, 0, Color(0xFF2FA886))],
+                  onTap: onProvIgjen,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _MinuttPille extends StatelessWidget {
   const _MinuttPille({super.key, required this.tekst});
 

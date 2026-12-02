@@ -8,7 +8,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../services/ntf/ntf_live_card.dart';
 
-import '../../../data/ops/dispatch_v1.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../utils/utils.dart';
 import '../../common/auth/onboarding_kit.dart' show onbBlur;
@@ -17,7 +16,6 @@ import '../kit/bergen_css.dart';
 import '../kit/bergen_motion.dart';
 import '../kit/bergen_kit.dart';
 import 'package:aerend_customer/utils/route_names.dart';
-import 'finner_bud.dart';
 import 'kasse_copy.dart';
 
 /// Betalt (`betOvergang`, L17590): the moment the payment is through. The
@@ -30,8 +28,19 @@ import 'kasse_copy.dart';
 /// The Vipps return opens this screen once the backend has confirmed the
 /// payment, so it starts from the full overlay (the prototype grows it out of
 /// the slider, which is gone after Vipps).
+///
+/// Dispatch v1.1 (D9, customer guide §4): «Reservert · N kr» instead of «Betalt · N kr» where the order is authorised,
+/// not charged — the tracking's `payment_badge` when it has come, else Kassen's word ([reservert], or
+/// [merkReservert] for the Vipps return), else today's «Betalt».
 class KjopBekreftetScreen extends StatefulWidget {
-  const KjopBekreftetScreen({super.key, required this.orderId, this.sum, this.customerApi, this.fra, this.fjernUnder = false});
+  const KjopBekreftetScreen({super.key, required this.orderId, this.sum, this.customerApi, this.fra, this.fjernUnder = false, this.reservert});
+
+  /// Kassen's D9 rule for this order (`BudForKjokken.reserveres`); null: not known here.
+  final bool? reservert;
+
+  /// Orders Kassen placed on the hold flow before handing over to Vipps (its return opens this screen without Kassen).
+  static final Set<int> _reserverte = {};
+  static void merkReservert(int orderId) => _reserverte.add(orderId);
 
   final int orderId;
 
@@ -57,16 +66,21 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
   double? _sum;
   bool _videre = false;
 
-  /// Dispatch v1 (CONTRACT §1.3): the order's tracking, read while Betalt plays — `booking` goes to «Finner bud»
-  /// instead of Sporing. No answer (offline, an older server) is Sporing, as today.
-  late final Future<DispatchBooking?> _booking = _lesBooking();
+  /// D9: «Reservert» rather than «Betalt».
+  late bool _reservert = widget.reservert ?? KjopBekreftetScreen._reserverte.contains(widget.orderId);
 
-  Future<DispatchBooking?> _lesBooking() async {
+  /// Dispatch v1.1 (D9): the order's tracking, read while Betalt plays — its `payment_badge` says «Reservert» or
+  /// «Betalt». (v1 read it to send a booking order to «Finner bud»; that is now a state of Sporing, guide §5.)
+  Future<void> _lesBadge() async {
     try {
       final json = await (widget.customerApi ?? OpsCustomerApi()).tracking(widget.orderId);
-      return DispatchBooking.fromTracking(json);
+      // The server's own word on the money (`payment_badge`, v1.1) wins over Kassen's.
+      final badge = json['payment_badge'];
+      final state = badge is Map ? badge['state'] : null;
+      // Review R-K K3: only «reserved» or «paid» moves the word; a released order («not_charged») is never «Betalt».
+      if ((state == 'reserved' || state == 'paid') && mounted && (state == 'reserved') != _reservert) setState(() => _reservert = state == 'reserved');
     } catch (_) {
-      return null;
+      // Offline or an older server: Kassen's word stands.
     }
   }
 
@@ -91,13 +105,13 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
             // Over Kassen it stays see-through: the overlay grows out of the slider.
             opaque: widget.fra == null,
             transitionDuration: Duration.zero,
-            pageBuilder: (_, __, ___) => KjopBekreftetScreen(orderId: widget.orderId, sum: _sum, customerApi: widget.customerApi, fra: widget.fra, fjernUnder: widget.fjernUnder),
+            pageBuilder: (_, __, ___) => KjopBekreftetScreen(orderId: widget.orderId, sum: _sum, customerApi: widget.customerApi, fra: widget.fra, fjernUnder: widget.fjernUnder, reservert: widget.reservert),
           ),
         );
         return;
       }
       AeHaptikk.tung();
-      unawaited(_booking);
+      unawaited(_lesBadge());
       if (_sum == null) _hentSum();
       if (MediaQuery.disableAnimationsOf(context)) {
         _t.value = 1;
@@ -121,13 +135,11 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
     super.dispose();
   }
 
-  /// Sporing underneath, the water sliding off it — or «Finner bud» while a courier is being found (Dispatch v1).
+  /// Sporing underneath, the water sliding off it — Sporing shows «Finner bud» itself while a courier is being found
+  /// (Dispatch v1.1, customer guide §5).
   Future<void> _follow() async {
     if (_videre || !mounted) return;
     _videre = true;
-    // The read started with the sequence; it gets a little more time if it is not in yet.
-    final booking = await _booking.timeout(const Duration(milliseconds: 1500), onTimeout: () => null);
-    if (!mounted) return;
     final navn = '/bergen/sporing/${widget.orderId}';
     final key = BergenRoutes.resolve(navn);
     if (key == null) {
@@ -135,11 +147,10 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
       return;
     }
     // Fresh from the purchase: the panel's slot shows the vervebillett.
-    final PageRoute side = booking != null && FinnerBudScreen.vises(booking)
-        ? FinnerBudScreen.rute(orderId: widget.orderId, butikk: booking.storeName, frist: booking.dispatch?.bookingDeadlineAt) as PageRoute
-        : BergenRoutes.generate(RouteSettings(name: navn, arguments: const {'fersk': '1'})) as PageRoute;
+    final side = BergenRoutes.generate(RouteSettings(name: navn, arguments: const {'fersk': '1'})) as PageRoute;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final frame = _Ramme(t: 1, sum: _sum);
+    final frame = _Ramme(t: 1, sum: _sum, reservert: _reservert);
+    KjopBekreftetScreen._reserverte.remove(widget.orderId);
     final nav = Navigator.of(context);
     // From Kassen: Kassen (and the store under it) go; Hjem stays first.
     if (widget.fjernUnder) {
@@ -182,7 +193,7 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
       backgroundColor: widget.fra == null ? const Color(0xFF1E4F5C) : Colors.transparent,
       body: AnimatedBuilder(
         animation: _t,
-        builder: (context, _) => _Ramme(t: _t.value, sum: _sum, fra: widget.fra),
+        builder: (context, _) => _Ramme(t: _t.value, sum: _sum, fra: widget.fra, reservert: _reservert),
       ),
     );
   }
@@ -190,10 +201,13 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
 
 /// One frame of the Betalt overlay at [t] (0–1 over 1150 ms).
 class _Ramme extends StatelessWidget {
-  const _Ramme({required this.t, required this.sum, this.fra});
+  const _Ramme({required this.t, required this.sum, this.fra, this.reservert = false});
 
   final double t;
   final double? sum;
+
+  /// D9: «Reservert · N kr».
+  final bool reservert;
 
   /// The slider's rect: the overlay grows out of it, the knob starts in it.
   final Rect? fra;
@@ -299,7 +313,12 @@ class _Ramme extends StatelessWidget {
               child: Column(
                 key: const Key('a1_kasse_bekreftet'),
                 children: [
-                  Text(sum == null ? KasseCopy.a1_kasse_betalt : KasseCopy.a1_kasse_betalt_sum(KasseCopy.tall(sum!)), style: bDisplay(context, 20, letterSpacingEm: -.01)),
+                  Text(
+                    reservert
+                        ? (sum == null ? KasseCopy.a1_kasse_reservert : KasseCopy.a1_kasse_reservert_sum(KasseCopy.tall(sum!)))
+                        : (sum == null ? KasseCopy.a1_kasse_betalt : KasseCopy.a1_kasse_betalt_sum(KasseCopy.tall(sum!))),
+                    style: bDisplay(context, 20, letterSpacingEm: -.01),
+                  ),
                   SizedBox(height: 6 * s),
                   Text(
                     KasseCopy.a1_kasse_gjor_klar,

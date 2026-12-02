@@ -45,6 +45,7 @@ class DispatchQuote {
     this.busy = false,
     this.reason,
     this.validUntil,
+    this.courierDelivered = true,
   });
 
   static const String courierFirst = 'courier_first';
@@ -66,6 +67,10 @@ class DispatchQuote {
   /// closed: `min_couriers` · `no_plan` · `store_not_live`.
   final String? reason;
   final DateTime? validUntil;
+
+  /// v1.1: false for a courier_first store that delivers every order itself — it is never booked and has no courier
+  /// window, but its payment is still held (so [commitMode] stays for the money row).
+  final bool courierDelivered;
 
   /// The gate is on for this store and address.
   bool get isCourierFirst => commitMode == courierFirst;
@@ -94,6 +99,7 @@ class DispatchQuote {
       busy: j['busy'] == true,
       reason: j['reason']?.toString(),
       validUntil: DispatchTid.parse(j['valid_until']),
+      courierDelivered: j['courier_delivered'] != false,
     );
   }
 }
@@ -107,6 +113,8 @@ class TrackingDispatch {
     this.kitchenStartAt,
     this.held = false,
     this.handedBack = false,
+    this.promisedFrom,
+    this.promisedTo,
   });
 
   final String? commitMode;
@@ -124,6 +132,9 @@ class TrackingDispatch {
   /// The booked courier handed the trip back; a new one is being found.
   final bool handedBack;
 
+  /// Dispatch v1.1 (CONTRACT «v1.1», customer guide §11): the window shown at checkout — no ETA is shown earlier.
+  final DateTime? promisedFrom, promisedTo;
+
   static TrackingDispatch? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final j = Map<String, dynamic>.from(raw);
@@ -134,6 +145,8 @@ class TrackingDispatch {
       kitchenStartAt: DispatchTid.parse(j['kitchen_start_at']),
       held: j['held'] == true,
       handedBack: j['handed_back'] == true,
+      promisedFrom: DispatchTid.parse(j['promised_from']),
+      promisedTo: DispatchTid.parse(j['promised_to']),
     );
   }
 }

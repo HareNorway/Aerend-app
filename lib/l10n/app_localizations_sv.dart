@@ -9458,11 +9458,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'The last free courier was taken. You have not been charged.';
 
   @override
-  String ops_dispatch_quote_changed(String window) {
-    return 'The time has changed: At your door $window';
-  }
-
-  @override
   String get ops_dispatch_confirm => 'Confirm';
 
   @override
@@ -9519,4 +9514,68 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get ops_dispatch_chip_food_ready => 'The food is ready';
+
+  @override
+  String get ops_dispatch_closed_sheet_line => 'No couriers free right now.';
+
+  @override
+  String get ops_dispatch_pay_reserved_line =>
+      'Reserved now · charged when the food is picked up';
+
+  @override
+  String get ops_dispatch_time_updated => 'The time has been updated';
+
+  @override
+  String get ops_dispatch_close => 'Close';
+
+  @override
+  String get ops_dispatch_confirm_delivery => 'Confirm delivery';
+
+  @override
+  String get ops_kasse_betalt => 'Paid';
+
+  @override
+  String ops_kasse_betalt_sum(String sum) {
+    return 'Paid · $sum kr';
+  }
+
+  @override
+  String ops_kasse_reservert_sum(String sum) {
+    return 'Reserved · $sum kr';
+  }
+
+  @override
+  String get ops_kasse_gjor_klar => 'Ægil is getting ready';
+
+  @override
+  String get ops_kasse_reservert => 'Reserved';
+
+  @override
+  String get ops_dispatch_cancelled_toast =>
+      'The order was cancelled. You have not been charged.';
+
+  @override
+  String get ops_dispatch_status_called_off => 'Called off';
+
+  @override
+  String get ops_dispatch_none_aegil =>
+      'We found no courier. You have not been charged.';
+
+  @override
+  String ops_dispatch_eta_min(String min) {
+    return '$min min';
+  }
+
+  @override
+  String ops_pay_reserved_with(String provider) {
+    return 'Reserved with $provider';
+  }
+
+  @override
+  String ops_pay_reserved_at(String time) {
+    return 'Reserved $time';
+  }
+
+  @override
+  String get ops_pay_not_charged => 'Not charged';
 }
