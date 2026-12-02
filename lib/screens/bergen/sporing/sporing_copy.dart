@@ -89,6 +89,29 @@ abstract final class SporingCopy {
   /// Kassen's toast after «Avbryt bestillingen»: «Bestillingen er avbrutt. Du er ikke belastet.»
   static String get dsp_avbrutt_toast => languages.ops_dispatch_cancelled_toast;
 
+  // ── Dispatch v3 Step 7: no courier yet, «Jeg henter selv» (customer guide §5, §10; `ops_dispatch_*`) ──────────
+  /// The card: «Vi har ikke funnet et bud ennå» / «Ny tid: {vindu}. Beklager at det tar tid.»
+  static String get dsp_ingen_bud_tittel => languages.ops_dispatch_no_courier_title;
+  static String dsp_ingen_bud_linje(String vindu) => languages.ops_dispatch_no_courier_line(vindu);
+
+  /// The card's keys and link: «Jeg henter selv», «Greit», «Kontakt kundeservice».
+  static String get dsp_jeg_henter_selv => languages.ops_dispatch_collect_instead;
+  static String get dsp_greit => languages.ops_dispatch_ok;
+  static String get dsp_kundeservice => languages.ops_dispatch_contact_support;
+
+  /// The chip beside the time block: «Ny tid».
+  static String get dsp_chip_ny_tid => languages.ops_dispatch_chip_new_time;
+
+  /// Ægil: «Vi har ikke funnet et bud ennå. Jeg sier fra med en gang et bud har tatt turen.»
+  static String get dsp_ingen_bud_aegil => languages.ops_dispatch_no_courier_aegil;
+
+  /// The kitchen bubble: «Maten lages. Vi leter fortsatt etter et bud.» / «Maten er klar. Nå venter vi bare på et bud.»
+  static String get dsp_kjokken_leter => languages.ops_dispatch_kitchen_still_looking;
+  static String get dsp_kjokken_venter => languages.ops_dispatch_kitchen_waiting;
+
+  /// Ægil after «Jeg henter selv» before «Klar»: «Du henter selv hos {butikk}. Du betaler ikke for levering.»
+  static String dsp_henter_selv(String butikk) => languages.ops_dispatch_collect_aegil(butikk);
+
   /// Dispatch v1.1 (customer guide §6; plan Step 4.1): ONE rule for the three places — the badge in
   /// «Bestillingsdetaljer» ([merke]), the heading ([overskrift]) and the badge ([sammendrag]) in «Ordresammendrag».
   /// [navn] is the method («Vipps», «Kort», «Apple Pay»; null when unknown), [klokke] today's time (the order's), used

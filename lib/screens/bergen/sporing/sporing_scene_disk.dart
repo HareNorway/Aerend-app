@@ -18,7 +18,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 /// bubble (`bobleFraAegil`). 390 × 450; the box is left 14 → right 14, top
 /// 10, 330 tall, radius 28.
 class SpSceneDisk extends StatelessWidget {
-  const SpSceneDisk({super.key, required this.info, this.hentet = false, this.boble});
+  const SpSceneDisk({super.key, required this.info, this.hentet = false, this.boble, this.bobleTopp = 14});
 
   final SpSceneInfo info;
 
@@ -27,6 +27,10 @@ class SpSceneDisk extends StatelessWidget {
 
   /// Ægil's line instead of the pickup ones: a delivery order that waits in the counter for its courier or the store.
   final String? boble;
+
+  /// Dispatch v3 Step 7: the bubble's top — lower when the minutes row over the scene carries a second chip (it ran
+  /// into the bubble on the iPhone 17 sim).
+  final double bobleTopp;
 
   /// Ægil's sprite as the prototype samples it (160 design px at the canvas's
   /// 300 000-pixel size ≈ 254 px), the small copy its soft reads use (mip
@@ -86,7 +90,7 @@ class SpSceneDisk extends StatelessWidget {
           // Ægil's bubble (left 12, top 14), `bobleFraAegil .55s 1s`.
           Positioned(
             left: 12,
-            top: 14,
+            top: bobleTopp,
             child: SpBobleFraAegil(
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 124),

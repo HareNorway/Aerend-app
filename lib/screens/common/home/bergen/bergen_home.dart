@@ -488,9 +488,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
           }
           // Dispatch v1.1 (customer guide §5): «Finner bud», held and «Vi fant ikke bud» are Sporing's states — Sporing
           // on a scripted snapshot (no network), and `finnerBud`'s outcome after `after_s`.
-          void dspSporing(int id, String fase, {String? store, String? then, int etter = 4}) {
+          void dspSporing(int id, String fase, {String? store, String? then, int etter = 4, bool kanHente = true, String? bud}) {
             final butikk = store ?? 'Bryggeloftet';
-            HjemHarness.sporingSnapshot = HjemHarness.dspSpor(fase, store: butikk, badge: HjemHarness.sporingBadge);
+            HjemHarness.sporingSnapshot = HjemHarness.dspSpor(fase, store: butikk, badge: HjemHarness.sporingBadge, kanHente: kanHente, bud: bud);
             if (then != null) {
               HjemHarness.sporingNeste = HjemHarness.dspSpor(then == 'avlyst' ? 'ikke' : (then == 'held' ? 'holdes' : 'booked'), store: butikk, badge: HjemHarness.sporingBadge);
               HjemHarness.sporingNesteEtter = Duration(seconds: etter);
@@ -501,7 +501,24 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
             dspSporing((fb['order'] as num?)?.toInt() ?? 0, 'finner', store: fb['store']?.toString(), then: fb['then']?.toString(), etter: (fb['after_s'] as num?)?.toInt() ?? 4);
           }
           if (HjemHarness.holdt case final id?) dspSporing(id, 'holdes');
+          // Dispatch v3 Step 9 (guide §9): a scheduled order starts in «Bekreftet».
+          if (HjemHarness.planlagt case final id?) dspSporing(id, 'planlagt');
           if (HjemHarness.avlyst case final id?) dspSporing(id, 'ikke');
+          // Dispatch v3 Step 7 (customer guide §5, §10): no courier yet at step 12, and after «Jeg henter selv».
+          if (HjemHarness.ingenBud case final ib?) {
+            final id = (ib['order'] as num?)?.toInt() ?? 0;
+            final bud = ib['bud']?.toString();
+            final butikk = ib['store']?.toString();
+            if (bud != null) {
+              // A courier took the trip after the new time: the card first (the window is remembered), then the courier.
+              dspSporing(id, ib['klar'] == true ? 'ingenBudKlar' : 'ingenBud', store: butikk, kanHente: ib['kanHente'] != false);
+              HjemHarness.sporingNeste = HjemHarness.dspSpor(ib['klar'] == true ? 'ingenBudKlar' : 'ingenBud', store: butikk ?? 'Bryggeloftet', badge: HjemHarness.sporingBadge, bud: bud);
+              HjemHarness.sporingNesteEtter = Duration(seconds: (ib['after_s'] as num?)?.toInt() ?? 4);
+            } else {
+              dspSporing(id, ib['klar'] == true ? 'ingenBudKlar' : 'ingenBud', store: butikk, kanHente: ib['kanHente'] != false);
+            }
+          }
+          if (HjemHarness.hentSelv case final hs?) dspSporing((hs['order'] as num?)?.toInt() ?? 0, hs['klar'] == true ? 'hentSelvKlar' : 'hentSelv', store: hs['store']?.toString());
           // Dispatch v1.1 (guide §7): the live pill in a courier phase, without an order.
           if (HjemHarness.livePille case final lp?) {
             final f = '${lp['fase'] ?? ''}';

@@ -13,10 +13,13 @@ import 'sporing_tid.dart';
 /// snapshot, the server's clock ([naa]) and the calm clock; nothing here keeps a timer or a state of its own beyond
 /// [SpRoligKlokke].
 class SpLive {
-  SpLive({required this.t, required this.s, required this.naa, required this.rolig});
+  SpLive({required this.t, required this.s, required this.naa, required this.rolig, this.ingen});
 
   final OpsTracking t;
   final TrackingSnapshot s;
+
+  /// Dispatch v3 Step 7: no courier by step 12 (the new window, the card, «Ny tid»); null = as v1.1.
+  final SpIngenBud? ingen;
 
   /// The server's clock now.
   final DateTime naa;
@@ -92,6 +95,12 @@ class SpLive {
     final k = klokke;
     if (paaVei && k != null) return gammel ? SporingCopy.live_time_ca(SpTid.klokke(k)) : SpTid.klokke(k);
     final e = s.eta;
+    // Dispatch v3 Step 7 (guide §5, §11): the new window the customer was given — it stays when a courier takes the trip.
+    final nv = ingen?.vindu;
+    if (!_hent && nv != null && (s.customerStatus == TrackingSnapshot.preparing || s.customerStatus == TrackingSnapshot.placed)) {
+      final v = rolig.vindu(nv.fra, nv.til);
+      return SpTid.vindu(v.fra, v.til);
+    }
     if (!_hent && e.isWindow && (s.customerStatus == TrackingSnapshot.preparing || s.customerStatus == TrackingSnapshot.placed)) {
       // Dispatch v1.1 (guide §11): never before the latest window the customer saw.
       final v = rolig.vindu(e.from!, e.to!);
@@ -114,8 +123,12 @@ class SpLive {
     if (_hent || vedDora || s.isDelivered || s.isCancelled) return null;
     final k = klokke;
     final SpMinutter m;
+    final nv = ingen?.vindu;
     if (paaVei && k != null) {
       m = SpTid.punktMinutter(k, naa, gammel: gammel);
+    } else if (nv != null && !paaVei) {
+      final v = rolig.vindu(nv.fra, nv.til);
+      m = SpTid.vinduMinutter(v.fra, v.til, naa);
     } else if (s.eta.isWindow) {
       final v = rolig.vindu(s.eta.from!, s.eta.to!);
       m = SpTid.vinduMinutter(v.fra, v.til, naa);
@@ -189,7 +202,10 @@ class SpLive {
     final fremdrift = s.courierProgress ?? 'none';
     final klar = s.state == 'ready';
     if (d.held && d.kitchenStartAt != null) return SporingCopy.dsp_held(butikk, DispatchTid.klokke(d.kitchenStartAt!));
-    if (d.handedBack && fremdrift == 'none') return klar ? SporingCopy.dsp_nytt_bud_klar : SporingCopy.dsp_nytt_bud(butikk);
+    // Dispatch v3 Step 7 (guide §5): no courier yet at step 12.
+    if (ingen?.aktiv == true) return SporingCopy.dsp_ingen_bud_aegil;
+    // v3 Step 9 (guide §9): a scheduled order has no missing-courier line.
+    if (d.handedBack && !d.scheduled && fremdrift == 'none') return klar ? SporingCopy.dsp_nytt_bud_klar : SporingCopy.dsp_nytt_bud(butikk);
     if (fremdrift == 'assigned') {
       if (klar) return SporingCopy.dsp_klar_bud_klart;
       return s.customerStatus == TrackingSnapshot.preparing ? SporingCopy.dsp_bud_klart(butikk) : SporingCopy.dsp_har_bestillingen(butikk);
@@ -197,12 +213,18 @@ class SpLive {
     return null;
   }
 
-  /// «Maten er klar» (Annex A.1): the courier fell away and the food is ready.
+  /// «Maten er klar» (Annex A.1): the courier fell away and the food is ready. Dispatch v3 Step 7 (guide §5, §11): also
+  /// with the new time, and it stays when a courier takes the trip («Maten er klar» never goes back).
   String? matenKlarChip() {
     final d = s.dispatch;
-    if (d == null || _hent || !d.handedBack || (s.courierProgress ?? 'none') != 'none' || s.state != 'ready') return null;
+    if (d == null || _hent || s.state != 'ready' || paaVei || d.scheduled) return null;
+    final falt = d.handedBack && (s.courierProgress ?? 'none') == 'none';
+    if (!falt && ingen?.nyTid != true) return null;
     return SporingCopy.dsp_chip_maten_klar;
   }
+
+  /// Dispatch v3 Step 7 (guide §5): the chip «Ny tid» beside the time block while the new window is shown.
+  String? nyTidChip() => !_hent && !paaVei && !vedDora && !s.isDelivered && !s.isCancelled && ingen?.nyTid == true ? SporingCopy.dsp_chip_ny_tid : null;
 
   /// Changes when a text on the screen that the clock drives changes — the 1 Hz ticker redraws only then.
   String get tikkNokkel => '${minutter()}|${alderChip()}|${nyTid()}|$tapt|$gammel|${klokke?.millisecondsSinceEpoch}';
@@ -243,6 +265,77 @@ class SpLiveChip extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Dispatch v3 Step 7 (CONTRACT-V3 §3.2; customer guide §5 «No courier yet», §10, §11): what Sporing reads from
+/// `dispatch.no_courier` and `dispatch.collected` — from the v2 snapshot or the old payload alike. Absent fields: nothing
+/// here is on, and the screen is v1.1's.
+class SpIngenBud {
+  SpIngenBud._(this.ordre, this.d, this.state, this.fremdrift, this.hent);
+
+  /// [raw] is the tracking answer (snapshot or old payload); [hent] the order is a pickup (also after «Jeg henter selv»).
+  /// The new window is remembered for the order ([SpIngenBudMinne]): it stays when a courier takes the trip.
+  factory SpIngenBud.fra(int ordre, Map<String, dynamic> raw, {required bool hent}) {
+    final d = TrackingDispatch.fromJson(raw['dispatch']);
+    final s = SpIngenBud._(ordre, d, '${raw['state'] ?? ''}', raw['courier_progress']?.toString(), hent);
+    final n = d?.noCourier;
+    if (n != null && !hent && s._iButikken) SpIngenBudMinne._vindu[ordre] = (fra: n.windowFrom, til: n.windowTo);
+    return s;
+  }
+
+  static const Set<String> _butikkStates = {'placed', 'accepted', 'seen', 'ready'};
+
+  final int ordre;
+  final TrackingDispatch? d;
+  final String state;
+  final String? fremdrift;
+  final bool hent;
+
+  bool get _iButikken => _butikkStates.contains(state);
+  bool get klar => state == 'ready';
+
+  /// No courier holds the trip at step 12: Ægil's line, the kitchen bubble and the card.
+  bool get aktiv => !hent && _iButikken && d?.noCourier != null && (fremdrift ?? 'none') == 'none';
+
+  /// The card «Vi har ikke funnet et bud ennå» — until «Greit» on this device.
+  bool get kort => aktiv && !SpIngenBudMinne.lukket.contains(ordre);
+
+  /// «Jeg henter selv» on the card (`can_collect`); never a cancel (D28).
+  bool get kanHente => kort && d!.noCourier!.canCollect;
+
+  /// The new window while the food is in the store: the server's, else the one this order showed before.
+  ({DateTime fra, DateTime til})? get vindu {
+    if (hent || !_iButikken) return null;
+    final n = d?.noCourier;
+    return n != null ? (fra: n.windowFrom, til: n.windowTo) : SpIngenBudMinne._vindu[ordre];
+  }
+
+  /// «Ny tid» stays beside the time block, also after a courier took the trip (guide §11).
+  bool get nyTid => vindu != null;
+
+  /// The kitchen bubble: «Maten lages. Vi leter fortsatt etter et bud.» / «Maten er klar. Nå venter vi bare på et bud.»
+  /// — and the second once a courier on its way to the store took the trip after the new time. Null = today's bubble.
+  String? get boble {
+    if (aktiv) return klar ? SporingCopy.dsp_kjokken_venter : SporingCopy.dsp_kjokken_leter;
+    if (nyTid && klar && fremdrift == 'en_route_pickup') return SporingCopy.dsp_kjokken_venter;
+    return null;
+  }
+
+  /// The customer chose «Jeg henter selv».
+  bool get hentetSelv => d?.collected == true;
+}
+
+/// Dispatch v3 Step 7: per order, for the app's run — the new window the customer saw (it stays, guide §11) and the
+/// card closed with «Greit» (on this device).
+abstract final class SpIngenBudMinne {
+  static final Map<int, ({DateTime fra, DateTime til})> _vindu = {};
+  static final Set<int> lukket = {};
+
+  /// Tests.
+  static void glem() {
+    _vindu.clear();
+    lukket.clear();
+  }
 }
 
 /// The gull dot of «Ett stopp før deg».

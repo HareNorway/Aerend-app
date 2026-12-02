@@ -22,6 +22,7 @@ import 'meg_ark.dart';
 import 'meg_nav.dart';
 import '../kit/laster_skjerm.dart';
 import '../kit/laster_dra.dart';
+import '../../../data/ops/bud_for_kjokken.dart';
 import '../kasse/kasse_copy.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
@@ -290,8 +291,10 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
     if (o.avbestilt) return const _Status(OhCopy.avbestilt, oransje: true, ikon: _ikKryss);
     // Dispatch v1 (CONTRACT §1.3): «Finner bud» while a courier is being found; booked is confirmed. Neither says a
     // courier is on the way (D25).
-    if (o.state == 'booking') return _Status(KasseCopy.dsp_finner_tittel);
-    if (o.state == 'booked') return _Status(OhCopy.tid[1]);
+    // v3 Step 9 (D37, guide §9): a scheduled order is «Bekreftet» from the start, never «Finner bud».
+    final planlagt = BudForKjokken.planlagt(o.raw);
+    if (o.state == 'booking' && !planlagt) return _Status(KasseCopy.dsp_finner_tittel);
+    if (o.state == 'booked' || (o.state == 'booking' && planlagt)) return _Status(OhCopy.tid[1]);
     return _Status(o.stageLabel.isEmpty ? OhCopy.paaVei : o.stageLabel);
   }
 

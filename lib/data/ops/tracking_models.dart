@@ -91,12 +91,16 @@ class OpsTracking {
 
   factory OpsTracking.fromJson(Map<String, dynamic> j) {
     final contact = j['contact'] is Map ? j['contact'] as Map : const {};
+    // Dispatch v3 Step 7 (CONTRACT-V3 §3.2, customer guide §10): after «Jeg henter selv» (`dispatch.collected`) the order
+    // is a pickup order, and food that is ready starts in «Klar» — even from a payload that still says delivery.
+    final hentetSelv = j['dispatch'] is Map && (j['dispatch'] as Map)['collected'] == true;
+    final stage0 = (j['stage'] as num?)?.toInt() ?? 0;
     return OpsTracking(
       orderId: '${j['order_id'] ?? ''}',
       code: j['code']?.toString(),
-      mode: '${j['mode'] ?? modeDelivery}',
+      mode: hentetSelv ? modePickup : '${j['mode'] ?? modeDelivery}',
       state: '${j['state'] ?? 'placed'}',
-      stage: (j['stage'] as num?)?.toInt() ?? 0,
+      stage: hentetSelv && '${j['state'] ?? ''}' == 'ready' && stage0 < 2 ? 2 : stage0,
       stageLabel: '${j['stage_label'] ?? ''}',
       promisedStart: _t(j['promised_start']),
       promisedEnd: _t(j['promised_end']),

@@ -212,6 +212,14 @@ abstract final class HjemHarness {
   /// order sheet's states can be combined with `sporingArk`.
   static int? holdt;
 
+  /// Dispatch v3 Step 9 (D37, customer guide §9), without a server: `planlagteTider: true` (with `leveringGate`) puts
+  /// two scheduled slots on the quote — the first half hour at least 45 min ahead and the one an hour later — so the
+  /// Levering sheet lists «18:30» / «19:30» («Hos deg 18:30–19:00») after «Så fort som mulig» (also when the gate is
+  /// `closed`). `planlagt: <order id>` opens Sporing on a scheduled order still in booking: «Bekreftet» from the start —
+  /// no «Finner bud», no «Avbryt bestillingen», no missing-courier card.
+  static bool planlagteTider = false;
+  static int? planlagt;
+
   /// Dispatch v1.1 (guide §6): Sporing's `payment_badge` state — `reserved` · `paid` · `not_charged` (`at` = a minute
   /// ago) — on the scripted phases and on any `sporingSnapshot`; open the sheets with `sporingArk`.
   static String? sporingBadge;
@@ -224,15 +232,57 @@ abstract final class HjemHarness {
   /// null, "stadie": 0, "min": 25}`. While set, Hjem's own track feed leaves the pill alone.
   static Map<String, dynamic>? livePille;
 
-  /// A v2 snapshot for one courier phase ([fase]: `finner` · `holdes` · `ikke` · `booked`), times relative to now;
-  /// [badge] adds `payment_badge` (`reserved` · `paid` · `not_charged`).
-  static Map<String, dynamic> dspSpor(String fase, {String store = 'Bryggeloftet', String? badge, DateTime? naa}) {
+  /// Dispatch v3 Step 7 (customer guide §5, §10), without a server: `ingenBud` (an order id, or `{"order": 880, "klar":
+  /// true, "kanHente": false, "bud": "en_route_pickup", "store": "…"}`) opens Sporing in «Tilberedes» at step 12 — the
+  /// card «Vi har ikke funnet et bud ennå» / «Ny tid: {vindu}. …» with «Jeg henter selv» and «Greit», the chip «Ny tid»,
+  /// Ægil's line and the kitchen bubble (`klar`: the food is ready; `kanHente: false`: no «Jeg henter selv»; `bud`: a
+  /// courier took the trip after the new time — the window and the chip stay). «Jeg henter selv» there plays the pickup.
+  /// `hentSelv` (an id, or `{"order": 880, "klar": true}`) opens the order after «Jeg henter selv»: «Tilberedes» with
+  /// «Du henter selv hos …», or «Klar».
+  static Map<String, dynamic>? ingenBud;
+  static Map<String, dynamic>? hentSelv;
+
+  /// A v2 snapshot for one courier phase ([fase]: `finner` · `holdes` · `ikke` · `booked`; v3 Step 7: `ingenBud` ·
+  /// `ingenBudKlar` · `hentSelv` · `hentSelvKlar`), times relative to now; [badge] adds `payment_badge` (`reserved` ·
+  /// `paid` · `not_charged`). [kanHente] is the no-courier card's `can_collect`, [bud] the courier who took the trip after
+  /// the new time (`assigned` · `en_route_pickup` · `at_pickup`; the window then stays from memory). v3 Step 9: `planlagt` (a scheduled order).
+  static Map<String, dynamic> dspSpor(String fase, {String store = 'Bryggeloftet', String? badge, DateTime? naa, bool kanHente = true, String? bud}) {
     final t = (naa ?? DateTime.now()).toUtc();
     String iso(Duration d) => t.add(d).toIso8601String();
     final ikke = fase == 'ikke';
+    // Dispatch v3 Step 7: the store has the order, no courier at step 12 / after «Jeg henter selv».
+    final ingen = fase == 'ingenBud' || fase == 'ingenBudKlar';
+    final hent = fase == 'hentSelv' || fase == 'hentSelvKlar';
+    final klar = fase == 'ingenBudKlar' || fase == 'hentSelvKlar';
+    if (ingen || hent) {
+      final fra = DateTime.utc(t.year, t.month, t.day, t.hour, t.minute).add(const Duration(minutes: 12));
+      return {
+        'state': klar ? 'ready' : 'seen',
+        'customer_status': 'preparing',
+        'stage': hent && klar ? 2 : 1,
+        'mode': hent ? 'pickup' : 'delivery',
+        'courier_progress': hent ? null : (bud ?? 'none'),
+        'store': {'name': store},
+        'eta': hent ? <String, dynamic>{} : {'kind': 'window', 'from_in_s': 300, 'to_in_s': 900},
+        // The store's prep time (the server's `predicted_ready_at`): pickup's «Klar kl …» before the food is ready.
+        if (!klar) 'predicted_ready_at': iso(const Duration(minutes: 6)),
+        'dispatch': {
+          'commit_mode': 'courier_first',
+          'kitchen_start_at': iso(const Duration(minutes: -14)),
+          'held': false,
+          'handed_back': false,
+          'promised_from': iso(const Duration(minutes: 5)),
+          'promised_to': iso(const Duration(minutes: 15)),
+          'search_step': 12,
+          'no_courier': ingen && bud == null ? {'window_from': fra.toIso8601String(), 'window_to': fra.add(const Duration(minutes: 10)).toIso8601String(), 'can_collect': kanHente} : null,
+          'collected': hent,
+        },
+        if (badge != null) 'payment_badge': {'state': badge, 'at': iso(const Duration(minutes: -1))},
+      };
+    }
     return {
       'state': switch (fase) {
-        'finner' => 'booking',
+        'finner' || 'planlagt' => 'booking',
         'ikke' => 'cancelled',
         'holdes' => 'booked',
         _ => 'placed',
@@ -240,7 +290,7 @@ abstract final class HjemHarness {
       'customer_status': ikke ? 'cancelled' : 'placed',
       'stage': 0,
       'mode': 'delivery',
-      'courier_progress': fase == 'finner' || ikke ? 'none' : 'assigned',
+      'courier_progress': fase == 'finner' || fase == 'planlagt' || ikke ? 'none' : 'assigned',
       'cancel_reason': ikke ? 'no_courier_before_store' : null,
       'store': {'name': store},
       'eta': ikke ? <String, dynamic>{} : {'kind': 'window', 'from_in_s': 1500, 'to_in_s': 2100},
@@ -248,11 +298,12 @@ abstract final class HjemHarness {
         'commit_mode': 'courier_first',
         'booking_started_at': iso(const Duration(seconds: -5)),
         'booking_deadline_at': iso(const Duration(seconds: 85)),
-        'kitchen_start_at': fase == 'finner' || ikke ? null : iso(Duration(minutes: fase == 'holdes' ? 6 : -1)),
+        'kitchen_start_at': fase == 'finner' || ikke ? null : iso(Duration(minutes: fase == 'holdes' ? 6 : (fase == 'planlagt' ? 62 : -1))),
         'held': fase == 'holdes',
         'handed_back': false,
-        'promised_from': iso(const Duration(minutes: 25)),
-        'promised_to': iso(const Duration(minutes: 35)),
+        'promised_from': iso(Duration(minutes: fase == 'planlagt' ? 80 : 25)),
+        'promised_to': iso(Duration(minutes: fase == 'planlagt' ? 110 : 35)),
+        if (fase == 'planlagt') ...{'scheduled': true, 'scheduled_for': iso(const Duration(minutes: 80)), 'booking_started_at': null, 'booking_deadline_at': null},
       },
       if (badge != null) 'payment_badge': {'state': badge, 'at': iso(const Duration(minutes: -1))},
     };
@@ -275,7 +326,19 @@ abstract final class HjemHarness {
       busy: senere,
       reason: g == DispatchQuote.closed ? 'min_couriers' : null,
       validUntil: t0.add(const Duration(seconds: 60)),
+      scheduledSlots: planlagteTider ? planlagteSlots(naa) : null,
     );
+  }
+
+  /// `planlagteTider`: the two slots of the design («18:30» / «19:30») — on the half hour, at least 45 min ahead.
+  static List<DispatchSlot> planlagteSlots(DateTime naa) {
+    final m = naa.toUtc().add(const Duration(minutes: 45));
+    final time = DateTime.utc(m.year, m.month, m.day, m.hour);
+    // Oslo is a whole number of hours from UTC: its half hours are UTC's.
+    final forste = time.add(Duration(minutes: m.minute == 0 && m.second == 0 ? 0 : (m.minute < 30 || (m.minute == 30 && m.second == 0) ? 30 : 60)));
+    return [
+      for (final h in [0, 60]) DispatchSlot(from: forste.add(Duration(minutes: h)), to: forste.add(Duration(minutes: h + 30))),
+    ];
   }
 
   /// Open «Betalt» (the payment-confirmed sequence) for this order.
@@ -682,6 +745,10 @@ abstract final class HjemHarness {
         finnerBud = null;
         avlyst = null;
         holdt = null;
+        ingenBud = null;
+        hentSelv = null;
+        planlagteTider = false;
+        planlagt = null;
         sporingBadge = null;
         sporingNeste = null;
         livePille = null;
@@ -912,6 +979,12 @@ abstract final class HjemHarness {
       finnerBud = fb is num ? {'order': fb.toInt()} : (fb as Map?)?.cast<String, dynamic>();
       avlyst = (m['avlyst'] as num?)?.toInt();
       holdt = (m['holdt'] as num?)?.toInt();
+      final ib = m['ingenBud'];
+      ingenBud = ib is num ? {'order': ib.toInt()} : (ib as Map?)?.cast<String, dynamic>();
+      final hs = m['hentSelv'];
+      hentSelv = hs is num ? {'order': hs.toInt()} : (hs as Map?)?.cast<String, dynamic>();
+      planlagteTider = m['planlagteTider'] == true;
+      planlagt = (m['planlagt'] as num?)?.toInt();
       sporingBadge = m['sporingBadge']?.toString();
       livePille = (m['livePille'] as Map?)?.cast<String, dynamic>();
       butikkSone = m['butikkSone']?.toString();

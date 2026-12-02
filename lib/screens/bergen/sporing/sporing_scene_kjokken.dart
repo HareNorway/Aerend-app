@@ -18,9 +18,13 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 /// pill. 390 × 460; the kitchen box is left 14 → right 14, top 8 → bottom,
 /// radius 28 on top.
 class SpSceneKjokken extends StatelessWidget {
-  const SpSceneKjokken({super.key, required this.info});
+  const SpSceneKjokken({super.key, required this.info, this.boble});
 
   final SpSceneInfo info;
+
+  /// Dispatch v3 Step 7 (customer guide §5 «No courier yet»): Ægil's bubble in place of «Det koker …» — «Maten lages. Vi
+  /// leter fortsatt etter et bud.»; null = today's.
+  final String? boble;
 
   /// Ægil's sprite as the prototype samples it: 210 design px wide at the
   /// canvas's 300 000-pixel size (≈ 284 px), and the small copy its soft
@@ -47,7 +51,7 @@ class SpSceneKjokken extends StatelessWidget {
               clip: true,
               bg: const [CssSolid(Color(0xFF2A3236))],
               shadows: [CssShadow(0, 30, 50, -24, rgba(4, 18, 26, .9))],
-              child: _Kjokken(info: info),
+              child: _Kjokken(info: info, boble: boble),
             ),
           ),
         ],
@@ -57,9 +61,10 @@ class SpSceneKjokken extends StatelessWidget {
 }
 
 class _Kjokken extends StatelessWidget {
-  const _Kjokken({required this.info});
+  const _Kjokken({required this.info, this.boble});
 
   final SpSceneInfo info;
+  final String? boble;
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +166,7 @@ class _Kjokken extends StatelessWidget {
                   ],
                   shadows: [CssShadow(0, 10, 22, -8, rgba(3, 16, 24, .55)), const CssShadow.inset(0, 1, 0, 0, Color(0xFFFFFFFF))],
                   child: LfPretty(
-                    SporingCopy.a1_sporing_koker,
+                    boble ?? SporingCopy.a1_sporing_koker,
                     style: inter(12.5, weight: FontWeight.w700, em: -.01, height: 1.35, color: kSpPaperInk),
                   ),
                 ),

@@ -9570,6 +9570,43 @@ class AppLocalizationsNo extends AppLocalizations {
   }
 
   @override
+  String get ops_dispatch_no_courier_title => 'Vi har ikke funnet et bud ennå';
+
+  @override
+  String ops_dispatch_no_courier_line(String window) {
+    return 'Ny tid: $window. Beklager at det tar tid.';
+  }
+
+  @override
+  String get ops_dispatch_collect_instead => 'Jeg henter selv';
+
+  @override
+  String get ops_dispatch_ok => 'Greit';
+
+  @override
+  String get ops_dispatch_contact_support => 'Kontakt kundeservice';
+
+  @override
+  String get ops_dispatch_chip_new_time => 'Ny tid';
+
+  @override
+  String get ops_dispatch_no_courier_aegil =>
+      'Vi har ikke funnet et bud ennå. Jeg sier fra med en gang et bud har tatt turen.';
+
+  @override
+  String get ops_dispatch_kitchen_still_looking =>
+      'Maten lages. Vi leter fortsatt etter et bud.';
+
+  @override
+  String get ops_dispatch_kitchen_waiting =>
+      'Maten er klar. Nå venter vi bare på et bud.';
+
+  @override
+  String ops_dispatch_collect_aegil(String store) {
+    return 'Du henter selv hos $store. Du betaler ikke for levering.';
+  }
+
+  @override
   String ops_pay_reserved_with(String provider) {
     return 'Reservert med $provider';
   }

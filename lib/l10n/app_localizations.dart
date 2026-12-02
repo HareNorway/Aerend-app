@@ -16760,6 +16760,66 @@ abstract class AppLocalizations {
   /// **'{min} min'**
   String ops_dispatch_eta_min(String min);
 
+  /// No description provided for @ops_dispatch_no_courier_title.
+  ///
+  /// In en, this message translates to:
+  /// **'We have not found a courier yet'**
+  String get ops_dispatch_no_courier_title;
+
+  /// No description provided for @ops_dispatch_no_courier_line.
+  ///
+  /// In en, this message translates to:
+  /// **'New time: {window}. Sorry it is taking a while.'**
+  String ops_dispatch_no_courier_line(String window);
+
+  /// No description provided for @ops_dispatch_collect_instead.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ll pick it up'**
+  String get ops_dispatch_collect_instead;
+
+  /// No description provided for @ops_dispatch_ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ops_dispatch_ok;
+
+  /// No description provided for @ops_dispatch_contact_support.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact customer service'**
+  String get ops_dispatch_contact_support;
+
+  /// No description provided for @ops_dispatch_chip_new_time.
+  ///
+  /// In en, this message translates to:
+  /// **'New time'**
+  String get ops_dispatch_chip_new_time;
+
+  /// No description provided for @ops_dispatch_no_courier_aegil.
+  ///
+  /// In en, this message translates to:
+  /// **'We have not found a courier yet. I\'ll let you know as soon as one takes the job.'**
+  String get ops_dispatch_no_courier_aegil;
+
+  /// No description provided for @ops_dispatch_kitchen_still_looking.
+  ///
+  /// In en, this message translates to:
+  /// **'The food is being made. We are still looking for a courier.'**
+  String get ops_dispatch_kitchen_still_looking;
+
+  /// No description provided for @ops_dispatch_kitchen_waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'The food is ready. Now we are just waiting for a courier.'**
+  String get ops_dispatch_kitchen_waiting;
+
+  /// No description provided for @ops_dispatch_collect_aegil.
+  ///
+  /// In en, this message translates to:
+  /// **'You are picking up at {store}. You don\'t pay for delivery.'**
+  String ops_dispatch_collect_aegil(String store);
+
   /// No description provided for @ops_pay_reserved_with.
   ///
   /// In en, this message translates to:

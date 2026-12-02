@@ -735,8 +735,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// The slot Kassen uses: with the gate on for delivery only «Så fort som mulig» and the flex window are offered
-  /// (UD3), so a scheduled slot picked before falls back to the first.
+  /// The slot Kassen uses: with the gate on for delivery «Så fort som mulig», the flex window and the scheduled slots
+  /// the server can sell (v3 Step 9; none = UD3) are offered, so a slot picked before that is gone falls back to the
+  /// first.
   KasseSlot get _valgtSlot {
     final slots = _slots;
     if (!_gateLevering) return _slot ?? slots.first;
@@ -744,7 +745,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   }
 
   /// [_slots] for one mode: with the gate on, courier delivery has «Så fort som mulig» with the quote's window («Hos
-  /// deg 18:12–18:22», or the closed line) and the flex window; pickup keeps every slot.
+  /// deg 18:12–18:22», or the closed line), the flex window and — v3 Step 9 (D37, guide §9) — today's scheduled slots
+  /// the quote says can be sold («18:30» · «Hos deg 18:30–19:00»); pickup keeps every slot.
   List<KasseSlot> _slotsFor({required bool pickup}) {
     final g = _gate;
     if (pickup || g == null || !g.isCourierFirst || _stengt || (!g.isClosed && !g.hasWindow)) return _slots0;
@@ -768,6 +770,24 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
             hhmm(now.add(const Duration(hours: 2))),
           ),
         ),
+      for (final sl in _planlagte(g))
+        KasseSlot(
+          id: sl.id,
+          label: DispatchTid.klokke(sl.from),
+          line: KasseCopy.dsp_hos_deg(DispatchTid.vindu(sl.from, sl.to)),
+          // Oslo's clock fields: `schedule_date_time` is the slot's Oslo time, as the server reads it.
+          at: DispatchTid.oslo(sl.from),
+        ),
+    ];
+  }
+
+  /// v3 Step 9 (D37): the quote's sellable slots on today's Oslo date (the design's «18:30» / «19:30»; the server sells
+  /// further ahead, but the sheet has no words for another day yet).
+  List<DispatchSlot> _planlagte(DispatchQuote g) {
+    final idag = DispatchTid.oslo(DateTime.now());
+    return [
+      for (final sl in g.scheduledSlots ?? const <DispatchSlot>[])
+        if (DispatchTid.oslo(sl.from) case final o when o.year == idag.year && o.month == idag.month && o.day == idag.day) sl,
     ];
   }
 
@@ -1199,6 +1219,15 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
             _dspRetry = 0;
           }
         }
+      }
+      // v3 Step 9 (D37): the scheduled slot was sold out meanwhile (422 `SLOT_TAKEN`, nothing created or charged). No
+      // sheet (guide §9: the two sheets are for «Så fort som mulig» only): the fresh slots, and v1's toast.
+      if (code == 'SLOT_TAKEN') {
+        final ny = DispatchQuote.fromJson(response?['quote']);
+        if (ny != null) setState(() => _gate = ny);
+        AeHaptikk.feil();
+        showBergenToast(context, KasseCopy.dsp_unavailable);
+        return false;
       }
       // Customer v2 Step 1 (pricing spec §11): the quote ran out — a new fee that is not higher is used at once;
       // a higher one is shown first («Ny total»). One retry.

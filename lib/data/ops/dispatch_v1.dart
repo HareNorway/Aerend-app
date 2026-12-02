@@ -33,6 +33,23 @@ abstract final class DispatchTid {
   static DateTime? parse(Object? v) => v == null ? null : DateTime.tryParse('$v');
 }
 
+/// Dispatch v3 Step 9 (D37, customer guide §9): one slot scheduled courier delivery can be sold for — the quote's
+/// `scheduled_slots` item `{from, to}`.
+class DispatchSlot {
+  const DispatchSlot({required this.from, required this.to});
+
+  final DateTime from, to;
+
+  /// The Kassen slot id of this slot.
+  String get id => 'dsp:${from.toUtc().toIso8601String()}';
+
+  static DispatchSlot? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final fra = DispatchTid.parse(raw['from']), til = DispatchTid.parse(raw['to']);
+    return fra == null || til == null ? null : DispatchSlot(from: fra, to: til);
+  }
+}
+
 /// `GET api/ops/customer/dispatch/quote` (CONTRACT §1.1).
 class DispatchQuote {
   const DispatchQuote({
@@ -46,6 +63,7 @@ class DispatchQuote {
     this.reason,
     this.validUntil,
     this.courierDelivered = true,
+    this.scheduledSlots,
   });
 
   static const String courierFirst = 'courier_first';
@@ -72,6 +90,10 @@ class DispatchQuote {
   /// window, but its payment is still held (so [commitMode] stays for the money row).
   final bool courierDelivered;
 
+  /// v3 Step 9 (D37): the slots courier delivery can be sold for now (against couriers who accepted a shift); null =
+  /// not sold here (ASAP only, UD3), empty = none free now.
+  final List<DispatchSlot>? scheduledSlots;
+
   /// The gate is on for this store and address.
   bool get isCourierFirst => commitMode == courierFirst;
   bool get isOpen => isCourierFirst && status == open;
@@ -89,6 +111,7 @@ class DispatchQuote {
     // The house error envelope (`status: 0`, an `error` code) is not a quote.
     if (j['status'] is num || j['error'] != null && j['commit_mode'] == null && j['window_from'] == null) return null;
     final id = j['quote_id'];
+    final slots = j['scheduled_slots'];
     return DispatchQuote(
       commitMode: j['commit_mode']?.toString(),
       status: '${j['status'] ?? open}',
@@ -100,6 +123,7 @@ class DispatchQuote {
       reason: j['reason']?.toString(),
       validUntil: DispatchTid.parse(j['valid_until']),
       courierDelivered: j['courier_delivered'] != false,
+      scheduledSlots: slots is List ? [for (final s in slots) ?DispatchSlot.fromJson(s)] : null,
     );
   }
 }
@@ -115,6 +139,11 @@ class TrackingDispatch {
     this.handedBack = false,
     this.promisedFrom,
     this.promisedTo,
+    this.searchStep,
+    this.noCourier,
+    this.collected = false,
+    this.scheduled = false,
+    this.scheduledFor,
   });
 
   final String? commitMode;
@@ -135,6 +164,19 @@ class TrackingDispatch {
   /// Dispatch v1.1 (CONTRACT «v1.1», customer guide §11): the window shown at checkout — no ETA is shown earlier.
   final DateTime? promisedFrom, promisedTo;
 
+  /// Dispatch v3 Step 7 (CONTRACT-V3 §3.2): the last rescue step reached (3 | 5 | 8 | 10 | 12); null without it.
+  final int? searchStep;
+
+  /// From step 12: the new window and whether «Jeg henter selv» is offered; null = no such card (today).
+  final DispatchNoCourier? noCourier;
+
+  /// The customer chose «Jeg henter selv»: a pickup order now.
+  final bool collected;
+  /// v3 Step 9 (D37, customer guide §9): a scheduled order sold against accepted shifts — confirmed from the start, never
+  /// called off for lack of a courier (no «Finner bud», no cancel link, no missing-courier card).
+  final bool scheduled;
+  final DateTime? scheduledFor;
+
   static TrackingDispatch? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final j = Map<String, dynamic>.from(raw);
@@ -147,7 +189,34 @@ class TrackingDispatch {
       handedBack: j['handed_back'] == true,
       promisedFrom: DispatchTid.parse(j['promised_from']),
       promisedTo: DispatchTid.parse(j['promised_to']),
+      searchStep: (j['search_step'] as num?)?.toInt(),
+      noCourier: DispatchNoCourier.fromJson(j['no_courier']),
+      collected: j['collected'] == true,
+      scheduled: j['scheduled'] == true,
+      scheduledFor: DispatchTid.parse(j['scheduled_for']),
     );
+  }
+}
+
+/// Dispatch v3 Step 7 (CONTRACT-V3 §3.2 `dispatch.no_courier`, customer guide §5 «No courier yet»): no courier has taken
+/// the trip by step 12 — the new window the customer is given and whether «Jeg henter selv» is offered (never a cancel,
+/// D28).
+class DispatchNoCourier {
+  const DispatchNoCourier({required this.windowFrom, required this.windowTo, this.canCollect = false});
+
+  final DateTime windowFrom, windowTo;
+  final bool canCollect;
+
+  /// «18:24–18:34» (Oslo).
+  String get vindu => DispatchTid.vindu(windowFrom, windowTo);
+
+  /// Null without both ends of the window (nothing to show).
+  static DispatchNoCourier? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final fra = DispatchTid.parse(raw['window_from']);
+    final til = DispatchTid.parse(raw['window_to']);
+    if (fra == null || til == null) return null;
+    return DispatchNoCourier(windowFrom: fra, windowTo: til, canCollect: raw['can_collect'] == true);
   }
 }
 

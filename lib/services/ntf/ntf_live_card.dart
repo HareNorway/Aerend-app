@@ -8,7 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../constant/constant.dart' show appUrlScheme;
 import '../../data/ops/bud_for_kjokken.dart';
-import '../../data/ops/dispatch_v1.dart' show DispatchTid;
+import '../../data/ops/dispatch_v1.dart' show DispatchNoCourier, DispatchTid;
 import '../../networking/ops/cus_api.dart';
 import '../../utils/shared_pref_utill.dart';
 
@@ -166,6 +166,19 @@ abstract final class NtfLiveCard {
       // Without the kitchen start (the card does not carry it yet) v1's «Budet er booket.» — never «… har fått
       // bestillingen».
       sub = kl == null ? 'Budet er booket.' : '$butikk begynner på maten ${DispatchTid.klokke(kl)}';
+    } else if (!hent && stage == 0 && (state == 'booking' || state == 'booked') && BudForKjokken.planlagt(card)) {
+      // v3 Step 9 (D37, guide §9): a scheduled order is «Bestilling bekreftet» from the start, but the store does not
+      // have it yet — the store and its area, never «… har fått bestillingen».
+      sub = hos;
+    }
+    // Dispatch v3 Step 7 (customer guide §5 «No courier yet», CONTRACT-V3 §3.2): no courier has taken the trip by step 12
+    // — «Vi har ikke funnet et bud ennå. Ny tid: {vindu}.» (the card's `dispatch.no_courier`, or a top-level
+    // `no_courier`), until a courier holds it (`courier_progress` other than none) or the food leaves the store.
+    final ingenBud = hent || fase != null || ferdig || stage > 1
+        ? null
+        : DispatchNoCourier.fromJson(card['dispatch'] is Map ? (card['dispatch'] as Map)['no_courier'] : card['no_courier']);
+    if (ingenBud != null && (s('courier_progress').isEmpty || s('courier_progress') == 'none')) {
+      sub = 'Vi har ikke funnet et bud ennå. Ny tid: ${ingenBud.vindu}.';
     }
 
     // The track: each step's share of the bar, and how far into the step we are (design `lsP`).

@@ -129,6 +129,17 @@ class OpsCustomerApi {
     return (status: r.statusCode, error: j is Map ? j['error']?.toString() : null);
   }
 
+  /// Dispatch v3 Step 7 (CONTRACT-V3 §3.2): «Jeg henter selv» on «Vi har ikke funnet et bud ennå» — `POST
+  /// orders/{id}/collect_instead` (own order, idempotent). 200 `{"ok": true, "pickup": true}`; 409 `PICKED_UP` once the
+  /// courier has the bag (or another refusal code). Throws offline.
+  Future<({int status, String? error})> collectInstead(int orderId) async {
+    final auth = authParams();
+    if (auth == null || !networkEnabled) throw UnauthorisedException('Ikke innlogget');
+    final r = await _helper.postAllowClientError('${_base}orders/$orderId/collect_instead?${_qs(auth)}', body: const <String, dynamic>{});
+    final j = r.data;
+    return (status: r.statusCode, error: j is Map ? j['error']?.toString() : null);
+  }
+
   /// Step 18 (MSA §9.3): «Jeg kommer ned», once per order. `status` 200 on success, 409 when not allowed; throws offline.
   Future<({int status, Map<String, dynamic>? json})> comingDown(int orderId, String idempotencyKey) async {
     final auth = authParams();

@@ -44,14 +44,34 @@ abstract final class BudForKjokken {
   /// for an order paid in courier_first (CONTRACT-V1 §1.3).
   static bool etterBetaling(Map<dynamic, dynamic>? tracking) => tracking != null && tracking['dispatch'] is Map;
 
+  /// v3 Step 9 (D37, customer guide §9): a scheduled order («18:30») — the courier is booked later and the order is
+  /// never called off for lack of one, so it has no courier phase: Tracking, the lock screen and the live button start
+  /// in «Bekreftet» (no «Finner bud», no «Avbryt bestillingen», no missing-courier card). Read from the tracking's (or
+  /// the card's) `dispatch` block, or an order list row's `scheduled`.
+  static bool planlagt(Map<dynamic, dynamic>? tracking) {
+    if (tracking == null) return false;
+    if (tracking['scheduled'] == true) return true;
+    return TrackingDispatch.fromJson(tracking['dispatch'])?.scheduled == true;
+  }
+
   /// The courier phase for one tracking answer ([state] = the order's `state`, [tracking] its raw map); null when the
   /// order does not find a courier before the kitchen, or when a courier has said yes and the store has the order.
   static BudFase? fase(String? state, Map<dynamic, dynamic>? tracking) {
     if (!etterBetaling(tracking)) return null;
+    if (planlagt(tracking)) return null;
     if (state == DispatchBooking.booking) return BudFase.finner;
     if (state == DispatchBooking.cancelled && '${tracking!['cancel_reason'] ?? ''}' == DispatchBooking.noCourierBeforeStore) return BudFase.ikke;
     if (TrackingDispatch.fromJson(tracking!['dispatch'])?.held == true) return BudFase.holdes;
     return null;
+  }
+
+  /// Dispatch v3 Step 4 (C2, Annex A.1, D25): a ready delivery reads «budet henter den» only once the courier rides to
+  /// the store — `courier_progress` `en_route_pickup` or `at_pickup` (the v2 snapshot and the old payload both carry
+  /// it, for every order) — never from a courier on the order: the old payload names one from accept on, the
+  /// snapshot only after pickup.
+  static bool budPaa(Map<dynamic, dynamic>? tracking) {
+    final p = tracking?['courier_progress'];
+    return p == 'en_route_pickup' || p == 'at_pickup';
   }
 
   /// The Android lock-screen card's phase (`ops/customer/orders/{id}/live-card`): the card carries no `dispatch` block
@@ -59,6 +79,7 @@ abstract final class BudForKjokken {
   /// courier_first (CONTRACT-V1 §1.3). Held = booked with the kitchen start (when the card has it) still ahead. A card
   /// that does carry `dispatch` is read as the tracking is.
   static BudFase? faseKort(Map<dynamic, dynamic> card, {DateTime? naa}) {
+    if (planlagt(card)) return null;
     if (card['dispatch'] is Map) return fase('${card['state'] ?? ''}', card);
     final state = '${card['state'] ?? ''}';
     if (state == DispatchBooking.booking) return BudFase.finner;

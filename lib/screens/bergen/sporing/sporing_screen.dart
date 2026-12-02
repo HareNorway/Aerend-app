@@ -187,6 +187,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   bool _harFase = false;
   bool _avbryter = false;
 
+  /// Dispatch v3 Step 7: «Jeg henter selv» was sent (or is on its way) — the card goes at once.
+  bool _henterSelv = false;
+
   /// The courier phase now ([BudForKjokken], DP-3): from the snapshot when there is one, else the old payload.
   BudFase? _fase(OpsTracking t) => BudForKjokken.fase(_snap?.state ?? t.state, _snap?.raw ?? t.raw);
 
@@ -276,14 +279,21 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   SpLive? _live(OpsTracking t) {
     final s = _snap;
     if (s == null) return null;
+    final ingen = _ingen(t);
     _rolig
       ..senereMin = s.config.laterLineMin
       ..senereS = s.config.laterLineS
       // Dispatch v1.1 (guide §11): this order's floor — the window shown at checkout.
       ..ordre = _id
-      ..hevGulv(s.dispatch?.promisedFrom);
-    return SpLive(t: t, s: s, naa: _naa, rolig: _rolig);
+      ..hevGulv(s.dispatch?.promisedFrom)
+      // Dispatch v3 Step 7 (guide §11): the new window raises the floor too.
+      ..hevGulv(ingen.vindu?.fra);
+    return SpLive(t: t, s: s, naa: _naa, rolig: _rolig, ingen: ingen);
   }
+
+  /// Dispatch v3 Step 7 (CONTRACT-V3 §3.2): no courier yet / «Jeg henter selv» for this order, from the snapshot when there
+  /// is one, else the old payload.
+  SpIngenBud _ingen(OpsTracking t) => SpIngenBud.fra(_id, _snap?.raw ?? t.raw, hent: t.isPickup);
 
   /// One 1 Hz ticker (v1.1 §4.2): it only recomputes the texts the clock drives, and redraws when one of them changed.
   void _startSekund() {
@@ -761,6 +771,37 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     showBergenToast(context, BergenRoutes.provIgjen);
   }
 
+  /// Dispatch v3 Step 7 (CONTRACT-V3 §3.2, customer guide §10): «Jeg henter selv» — `collect_instead`. 200: the order is a
+  /// pickup now; the next answer shows it (in «Klar» when the food is ready, else «Tilberedes» with «Du henter selv hos
+  /// {butikk}. Du betaler ikke for levering.»). 409 (`PICKED_UP` — the courier has the bag — or a courier said yes
+  /// meanwhile): the screen shows the order as it now is. Offline / anything else: the card stays and «Prøv igjen».
+  Future<void> _hentSelv() async {
+    if (_henterSelv) return;
+    setState(() => _henterSelv = true);
+    // The harness's scripted states have no order on the server: the scripted pickup follows.
+    if (kDebugMode && HjemHarness.sporingSnapshot != null) {
+      final klar = '${HjemHarness.sporingSnapshot!['state'] ?? ''}' == 'ready';
+      final neste = HjemHarness.dspSpor(klar ? 'hentSelvKlar' : 'hentSelv', store: '${(HjemHarness.sporingSnapshot!['store'] as Map?)?['name'] ?? 'Bryggeloftet'}', badge: HjemHarness.sporingBadge);
+      HjemHarness.sporingSnapshot = neste;
+      final j = _harnessPayload(neste);
+      _anvend(j, snap: TrackingSnapshot.fromJson(j));
+      return;
+    }
+    try {
+      final r = await _api.collectInstead(_id);
+      if (!mounted) return;
+      if (r.status == 200 || r.status == 409) {
+        await _refresh();
+        return;
+      }
+    } catch (_) {
+      // Offline: the toast below.
+    }
+    if (!mounted) return;
+    setState(() => _henterSelv = false);
+    showBergenToast(context, BergenRoutes.provIgjen);
+  }
+
   /// «Hent selv» / «Prøv igjen» on the call-off card, and a done «Avbryt bestillingen»: Kassen with the basket as it
   /// was (the server put it back), in pickup for «Hent selv».
   void _tilKassen({required bool henting, String? toast}) {
@@ -1035,12 +1076,27 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     }
     if (t.stage >= 3) return spKlokke(_levertKl ?? DateTime.now());
     if (t.stage == 2 && !t.isPartner && t.promisedEnd != null) return spKlokke(t.promisedEnd!);
+    // Dispatch v3 Step 7 (guide §5, §11): the new window while the food is in the store (it stays after a courier took it).
+    final nv = _ingen(t).vindu;
+    if (nv != null) {
+      return _nyttVindu(nv);
+    }
     if (!t.hasWindow) return '…';
     // Dispatch v1.1 (guide §11): the old payload's window is clamped as the snapshot's is.
     _rolig
       ..ordre = _id
       ..hevGulv(TrackingDispatch.fromJson(t.raw['dispatch'])?.promisedFrom);
     final v = _rolig.vindu(t.promisedStart!, t.promisedEnd!);
+    return '${spKlokke(v.fra.toLocal())}–${spKlokke(v.til.toLocal())}';
+  }
+
+  /// The step-12 window as the time block shows it (device clock, never earlier than shown) — the card's «Ny tid:
+  /// {vindu}» uses the same text so the two never differ.
+  String _nyttVindu(({DateTime fra, DateTime til}) nv) {
+    _rolig
+      ..ordre = _id
+      ..hevGulv(nv.fra);
+    final v = _rolig.vindu(nv.fra, nv.til);
     return '${spKlokke(v.fra.toLocal())}–${spKlokke(v.til.toLocal())}';
   }
 
@@ -1218,12 +1274,16 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final fase = _fase(t);
     final faseButikk = (t.store?.name ?? _ordre?.butikk ?? '').trim();
     final kjokkenStart = TrackingDispatch.fromJson((_snap?.raw ?? t.raw)['dispatch'])?.kitchenStartAt;
+    // Dispatch v3 Step 7 (customer guide §5, §10): no courier yet at step 12, and «Jeg henter selv».
+    final ingen = _ingen(t);
     final String? faseLinje = switch (fase) {
       BudFase.finner => KasseCopy.dsp_finner_linje(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk),
       BudFase.holdes when kjokkenStart != null => SporingCopy.dsp_held(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk, DispatchTid.klokke(kjokkenStart)),
       BudFase.ikke => SporingCopy.dsp_avlyst_aegil,
       _ => null,
-    };
+    } ??
+        (ingen.aktiv ? SporingCopy.dsp_ingen_bud_aegil : null) ??
+        (hent && ingen.hentetSelv && s < 2 && !t.isCancelled ? SporingCopy.dsp_henter_selv(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk) : null);
     final lines = SporingCopy.lines(
       hent,
       kode: hent && t.deliveryCode != null,
@@ -1242,9 +1302,11 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final linje = t.isCancelled
         ? SporingCopy.avbestiltLinje(avbrudd?['reason'] as String?, avbrudd?['refund_text'] as String?)
         : (!hent && t.state == 'ready')
-        ? SporingCopy.klarLinje(t.isPartner, t.store?.name, budPaa: t.courier != null && !t.findingCourier)
+        ? SporingCopy.klarLinje(t.isPartner, t.store?.name, budPaa: BudForKjokken.budPaa(_snap?.raw ?? t.raw) && !t.findingCourier)
         : lines[s];
-    final minutes = t.minutesLeft(DateTime.now());
+    // Dispatch v3 Step 7 (guide §11): the old payload's minutes run to the new window's end while it is shown.
+    final nyttVindu = hent ? null : ingen.vindu;
+    final minutes = nyttVindu != null ? math.max(0, nyttVindu.til.difference(DateTime.now()).inMinutes) : t.minutesLeft(DateTime.now());
     final klarLev = !hent && t.state == 'ready' && !t.isCancelled;
     // Live Tracking Step 6: with the snapshot every time, name and line on the screen is the snapshot's.
     final live = _live(t);
@@ -1254,7 +1316,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       if (live?.stoppChip() case final c?) SpLiveChip(key: const Key('sp-live-stopp'), tekst: c, prikk: kSpGull),
       if (live?.alderChip() case final c?) SpLiveChip(key: const Key('sp-live-alder'), tekst: c, klokke: true),
       if (live?.nyTid() case final c?) SpLiveChip(key: const Key('sp-live-ny-tid'), tekst: c),
-      // Dispatch v1 (Annex A.1): the courier fell away and the food is ready.
+      // Dispatch v1 (Annex A.1): the courier fell away and the food is ready (customer guide §5: the stove chip becomes it).
       if (live?.matenKlarChip() case final c?) SpLiveChip(key: const Key('dsp-sp-maten-klar'), tekst: c),
     ];
     // Bug-7a / Bug-8 (TestFlight feedback 2026-11-13/14): the bottom panel covered the map's arrival card, the river and
@@ -1335,6 +1397,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         ? SporingCopy.a1_sporing_avbestilt
         : t.findingCourier
         ? SporingCopy.order_status_finding_courier
+        // Dispatch v3 Step 7 (guide §10): after «Jeg henter selv» the pickup's own step names.
+        : hent && ingen.hentetSelv
+        ? SporingCopy.stages(true)[s]
         : live?.pille(t.stageLabel) ?? t.stageLabel;
 
     // Live Tracking Steps 13–17 (`tracking.live_marker`): the moving map in the «På vei» card. The sheet covers its
@@ -1396,12 +1461,16 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                   key: const Key('a1_sporing_kort_klar'),
                   child: SpSceneDisk(
                     info: info,
-                    boble: SporingCopy.klarBoble(partner: t.isPartner, budPaa: t.courier != null && !t.findingCourier, store: t.store?.name),
+                    // Dispatch v3 Step 7 (guide §5): «Maten er klar. Nå venter vi bare på et bud.» without a courier;
+                    // Step 4 (C2): «budet henter den» only from courier_progress en_route_pickup / at_pickup.
+                    boble: ingen.boble ?? SporingCopy.klarBoble(partner: t.isPartner, budPaa: BudForKjokken.budPaa(_snap?.raw ?? t.raw) && !t.findingCourier, store: t.store?.name),
+                    // the minutes row with a second chip («Maten er klar») reaches over the bubble's corner: it sits lower
+                    bobleTopp: liveChips.isNotEmpty ? 56 : 14,
                   ),
                 ),
                 1 => KeyedSubtree(
                   key: const Key('a1_sporing_kort_tilberedes'),
-                  child: SpSceneKjokken(info: info),
+                  child: SpSceneKjokken(info: info, boble: ingen.boble),
                 ),
                 // 03 test pass (CUS-A22): a pickup order ends at the counter too — not at the house with SPART TID.
                 >= 2 when hent => KeyedSubtree(
@@ -1460,6 +1529,11 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 label: live?.etaLabel() ?? _etaLabel(t),
                 tid: live?.etaTid() ?? _etaBig(t),
                 stor: live?.etaStorrelse() ?? (s == 3 ? 28 : 40),
+                // Dispatch v3 Step 7 (guide §5): «Ny tid» beside the time block (the design's mint dot) — snapshot or old payload.
+                merke: switch (live?.nyTidChip()) {
+                  final String c => _NyTidMerke(tekst: c),
+                  null => live == null && ingen.nyTid && s < 2 && !hent ? _NyTidMerke(tekst: SporingCopy.dsp_chip_ny_tid) : null,
+                },
               ),
               if (live != null && (liveMin != null || liveChips.isNotEmpty)) ...[
                 const SizedBox(height: 7),
@@ -1473,32 +1547,37 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 ),
               ] else if (live == null && minutes != null && s < 3 && !hent && !t.isCancelled) ...[
                 const SizedBox(height: 7),
-                SpEtaPopp(
-                  key: ValueKey('min-$minutes'),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(11, 4, 11, 4),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFEFF3F4)]),
-                      boxShadow: [
-                        BoxShadow(color: rgba(255, 255, 255, .9), spreadRadius: 1),
-                        const BoxShadow(color: Color(0xFFCFDADD), offset: Offset(0, 2)),
-                        BoxShadow(color: rgba(10, 40, 50, .6), offset: const Offset(0, 4), blurRadius: 8, spreadRadius: -4),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          SporingCopy.a1_sporing_om_min(minutes),
-                          key: const Key('a1_sporing_om_min'),
-                          style: inter(11, weight: FontWeight.w800, color: const Color(0xFF1B4A57)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SpEtaPopp(
+                      key: ValueKey('min-$minutes'),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(11, 4, 11, 4),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFEFF3F4)]),
+                          boxShadow: [
+                            BoxShadow(color: rgba(255, 255, 255, .9), spreadRadius: 1),
+                            const BoxShadow(color: Color(0xFFCFDADD), offset: Offset(0, 2)),
+                            BoxShadow(color: rgba(10, 40, 50, .6), offset: const Offset(0, 4), blurRadius: 8, spreadRadius: -4),
+                          ],
                         ),
-                        const SizedBox(width: 5),
-                        const SpPuls(size: 5, color: Color(0xFF3F8F5F), dur: 2400),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              SporingCopy.a1_sporing_om_min(minutes),
+                              key: const Key('a1_sporing_om_min'),
+                              style: inter(11, weight: FontWeight.w800, color: const Color(0xFF1B4A57)),
+                            ),
+                            const SizedBox(width: 5),
+                            const SpPuls(size: 5, color: Color(0xFF3F8F5F), dur: 2400),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ],
@@ -1634,6 +1713,21 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               onProvIgjen: () => _tilKassen(henting: false),
             ),
           ),
+        // Dispatch v3 Step 7 (customer guide §5 «No courier yet», the prototype's `bfkKort`): «Vi har ikke funnet et bud
+        // ennå» / «Ny tid: {vindu}. Beklager at det tar tid.» · «Jeg henter selv» (with `can_collect`) · «Greit» · «Kontakt
+        // kundeservice». No cancel (D28). «Greit» closes it on this device; the time block and the chip stay.
+        if (ingen.kort && !_henterSelv && fase == null && !t.isCancelled)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: (_panelH ?? 250) + 12,
+            child: SpIngenBudKort(
+              linje: SporingCopy.dsp_ingen_bud_linje(ingen.vindu == null ? '' : _nyttVindu(ingen.vindu!)),
+              onHentSelv: ingen.kanHente ? _hentSelv : null,
+              onGreit: () => setState(() => SpIngenBudMinne.lukket.add(_id)),
+              onKundeservice: () => _openHelp(HjelpState.kundeservice),
+            ),
+          ),
         // Valg som venter — and, first, a proactive notice with its options (Customer Step 10, agent.comms).
         if (t.notice case final n? when !_noticeAnswered.contains(n.key) && !t.isCancelled && !t.isDelivered)
           Positioned(
@@ -1733,7 +1827,11 @@ class SpAvlystKort extends StatelessWidget {
 
   final VoidCallback onHentSelv, onProvIgjen;
 
-  Widget _knapp({required Key key, required String tekst, required List<Color> bg, required Color farge, required List<CssShadow> skygge, required VoidCallback onTap}) => Expanded(
+  Widget _knapp({required Key key, required String tekst, required List<Color> bg, required Color farge, required List<CssShadow> skygge, required VoidCallback onTap}) =>
+      _knappAv(key: key, tekst: tekst, bg: bg, farge: farge, skygge: skygge, onTap: onTap);
+
+  /// The card's 46-tall key (also [SpIngenBudKort]'s).
+  static Widget _knappAv({required Key key, required String tekst, required List<Color> bg, required Color farge, required List<CssShadow> skygge, required VoidCallback onTap}) => Expanded(
     child: Semantics(
       button: true,
       child: LfPress(
@@ -1814,6 +1912,118 @@ class SpAvlystKort extends StatelessWidget {
                   onTap: onProvIgjen,
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Dispatch v3 Step 7 (customer guide §5 «No courier yet», the prototype's `bfkKort` with `bfkKortLenke`): the card «Vi
+/// har ikke funnet et bud ennå» / «Ny tid: {vindu}. Beklager at det tar tid.» over the panel, as [SpAvlystKort]: white
+/// «Jeg henter selv» (only with `can_collect`; never a cancel, D28) and mint «Greit», then the glass link «Kontakt
+/// kundeservice» (44 tall, pill, the mint chat icon).
+class SpIngenBudKort extends StatelessWidget {
+  const SpIngenBudKort({super.key, required this.linje, required this.onHentSelv, required this.onGreit, required this.onKundeservice});
+
+  final String linje;
+
+  /// Null: the customer may not collect (no «Jeg henter selv»).
+  final VoidCallback? onHentSelv;
+  final VoidCallback onGreit, onKundeservice;
+
+  @override
+  Widget build(BuildContext context) => SpBobleInn(
+    delay: 150,
+    dur: 600,
+    child: Semantics(
+      liveRegion: true,
+      child: CssBox(
+        key: const Key('dsp_sporing_ingen_bud_kort'),
+        radius: BorderRadius.circular(22),
+        padding: const EdgeInsets.fromLTRB(13, 13, 13, 12),
+        bg: [
+          CssLinear(180, [rgba(10, 32, 42, .9), rgba(6, 22, 30, .95)]),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CssBox(
+                  width: 46,
+                  height: 46,
+                  radius: BorderRadius.circular(15),
+                  bg: const [
+                    CssLinear(180, [Color(0xFFA6F7DD), Color(0xFF5CE0B8)]),
+                  ],
+                  shadows: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .6)), const CssShadow(0, 3, 0, 0, Color(0xFF2FA886)), CssShadow(0, 10, 16, -8, rgba(92, 224, 184, .8))],
+                  child: Center(child: spIkon('M12 7.5V12l2.8 1.8', extra: '<circle cx="12" cy="12" r="8.5"/>', size: 24, width: 2.3, color: const Color(0xFF0F2A33))),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(SporingCopy.dsp_ingen_bud_tittel, style: jakarta(18, em: -.02, height: 1.2)),
+                      const SizedBox(height: 2),
+                      Text(linje, key: const Key('dsp_sporing_ingen_bud_linje'), style: inter(12.5, weight: FontWeight.w600, height: 1.35, color: const Color(0xFFDCE9EC))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (onHentSelv case final hent?) ...[
+                  SpAvlystKort._knappAv(
+                    key: const Key('dsp_sporing_jeg_henter_selv'),
+                    tekst: SporingCopy.dsp_jeg_henter_selv,
+                    bg: const [Color(0xFFFFFFFF), Color(0xFFE9EEED)],
+                    farge: const Color(0xFF1B4A57),
+                    skygge: [CssShadow.inset(0, -3, 6, 0, rgba(30, 79, 92, .14)), const CssShadow(0, 3, 0, 0, Color(0xFFB4C6CB))],
+                    onTap: hent,
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                SpAvlystKort._knappAv(
+                  key: const Key('dsp_sporing_greit'),
+                  tekst: SporingCopy.dsp_greit,
+                  bg: const [Color(0xFFA6F7DD), Color(0xFF5CE0B8)],
+                  farge: const Color(0xFF0F2A33),
+                  skygge: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .55)), const CssShadow(0, 3, 0, 0, Color(0xFF2FA886))],
+                  onTap: onGreit,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Semantics(
+              button: true,
+              child: LfPress(
+                key: const Key('dsp_sporing_kundeservice'),
+                onTap: onKundeservice,
+                dy: 2,
+                child: CssBox(
+                  height: 44,
+                  radius: BorderRadius.circular(999),
+                  bg: [
+                    CssLinear(180, [rgba(255, 255, 255, .2), rgba(255, 255, 255, .07)]),
+                  ],
+                  border: Border.all(color: rgba(255, 255, 255, .26)),
+                  shadows: [CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .28)), CssShadow(0, 12, 18, -12, rgba(4, 18, 26, .8))],
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      spIkon('M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z', size: 16, width: 2.2, color: kSpMintLight),
+                      const SizedBox(width: 8),
+                      Text(SporingCopy.dsp_kundeservice, style: inter(14, weight: FontWeight.w800, color: Colors.white)),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -1969,11 +2179,38 @@ class _LivePill extends StatelessWidget {
 
 /// The ETA block: the glass with its sheen, the label with the orange
 /// pulse, the time (`vekt` fading in).
+/// Dispatch v3 Step 7 (guide §5): «Ny tid» beside «KOMMER» in the time block's header — the header's own line height (a
+/// full chip made the block taller and pushed the scene's bubble under the minutes row on the iPhone 17 sim).
+class _NyTidMerke extends StatelessWidget {
+  const _NyTidMerke({required this.tekst});
+
+  final String tekst;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('dsp-sp-ny-tid'),
+    padding: const EdgeInsets.fromLTRB(7, 1, 8, 1),
+    decoration: BoxDecoration(color: rgba(118, 226, 190, .16), borderRadius: BorderRadius.circular(999)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 5, height: 5, decoration: const BoxDecoration(color: kSpMint, shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Text(tekst, style: inter(10, weight: FontWeight.w800, color: kSpMint)),
+      ],
+    ),
+  );
+}
+
 class _EtaBlokk extends StatelessWidget {
-  const _EtaBlokk({required this.label, required this.tid, required this.stor});
+  const _EtaBlokk({required this.label, required this.tid, required this.stor, this.merke});
 
   final String label, tid;
   final double stor;
+
+  /// Dispatch v3 Step 7 (guide §5): the «Ny tid» chip in the block's header, beside «KOMMER» — in the row under the block
+  /// it ran into the scene's own pill and bubble (sim check, iPhone 17 iOS 27).
+  final Widget? merke;
 
   /// Live Tracking Step 20 (screen readers): the time block is a live region too (a new time, «BUDET ER HER»).
   @override
@@ -2009,6 +2246,7 @@ class _EtaBlokk extends StatelessWidget {
                       style: inter(10, weight: FontWeight.w800, em: .08, color: kSpLabel),
                     ),
                   ),
+                  if (merke != null) ...[const SizedBox(width: 8), merke!],
                 ],
               ),
               const SizedBox(height: 2),

@@ -9567,6 +9567,43 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get ops_dispatch_no_courier_title => 'We have not found a courier yet';
+
+  @override
+  String ops_dispatch_no_courier_line(String window) {
+    return 'New time: $window. Sorry it is taking a while.';
+  }
+
+  @override
+  String get ops_dispatch_collect_instead => 'I\'ll pick it up';
+
+  @override
+  String get ops_dispatch_ok => 'OK';
+
+  @override
+  String get ops_dispatch_contact_support => 'Contact customer service';
+
+  @override
+  String get ops_dispatch_chip_new_time => 'New time';
+
+  @override
+  String get ops_dispatch_no_courier_aegil =>
+      'We have not found a courier yet. I\'ll let you know as soon as one takes the job.';
+
+  @override
+  String get ops_dispatch_kitchen_still_looking =>
+      'The food is being made. We are still looking for a courier.';
+
+  @override
+  String get ops_dispatch_kitchen_waiting =>
+      'The food is ready. Now we are just waiting for a courier.';
+
+  @override
+  String ops_dispatch_collect_aegil(String store) {
+    return 'You are picking up at $store. You don\'t pay for delivery.';
+  }
+
+  @override
   String ops_pay_reserved_with(String provider) {
     return 'Reserved with $provider';
   }
