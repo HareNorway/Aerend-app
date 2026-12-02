@@ -1,4 +1,5 @@
 import '../../../networking/api_constant.dart';
+import 'package:aerend_customer/screens/bergen/kit/delivery_line.dart' show LeveringsSone;
 
 String normalizeSwipeProductImageUrl(dynamic raw) {
   if (raw == null) return '';
@@ -353,7 +354,13 @@ class HareStoreListItems {
     _serviceRadius = ((json["service_radius"] ?? 0.0) as num).toDouble();
     _productMinAmount = ((json["min_product_value"] ?? 0.0) as num).toDouble();
     _productMaxAmount = ((json["max_product_value"] ?? 0.0) as num).toDouble();
+    // Dispatch v3 Step 8: `delivery_state` — «Bare henting nå» wherever this store shows.
+    deliveryState = json["delivery_state"]?.toString();
+    LeveringsSone.fraJson(_storeId ?? 0, json);
   }
+
+  /// Dispatch v3 Step 8: the store's zone (`open` · `later` · `closed`), null = today's text.
+  String? deliveryState;
 
   Map<String?, dynamic> toJson() {
     var map = <String?, dynamic>{};

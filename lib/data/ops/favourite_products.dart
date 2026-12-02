@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../networking/ops/ops_customer_api.dart';
+import 'package:aerend_customer/screens/bergen/kit/delivery_line.dart' show LeveringsSone;
 
 /// One row of `ops.customer.favourite_products` (Bergen Step 9, D4).
 class FavouriteProduct {
@@ -16,6 +17,7 @@ class FavouriteProduct {
     this.storeLogo,
     this.etaMinutes,
     this.open = false,
+    this.deliveryState,
   });
 
   final int productId;
@@ -28,19 +30,28 @@ class FavouriteProduct {
   final int? etaMinutes;
   final bool open;
 
+  /// Dispatch v3 Step 8: the store's zone (`open` · `later` · `closed`), null = today's text.
+  final String? deliveryState;
+
   double get priceKr => priceOre / 100;
 
-  factory FavouriteProduct.fromJson(Map<String, dynamic> json) => FavouriteProduct(
-    productId: (json['product_id'] as num?)?.toInt() ?? 0,
-    name: (json['name'] as String?) ?? '',
-    priceOre: (json['price_ore'] as num?)?.toInt() ?? 0,
-    storeId: (json['store_id'] as num?)?.toInt() ?? 0,
-    storeName: (json['store_name'] as String?) ?? '',
-    image: json['image'] as String?,
-    storeLogo: json['store_logo'] as String?,
-    etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-    open: json['open'] == true,
-  );
+  factory FavouriteProduct.fromJson(Map<String, dynamic> json) {
+    final st = json['delivery_state']?.toString();
+    // Dispatch v3 Step 8: «Bare henting nå» wherever this store shows.
+    LeveringsSone.fraJson((json['store_id'] as num?)?.toInt() ?? 0, json);
+    return FavouriteProduct(
+      productId: (json['product_id'] as num?)?.toInt() ?? 0,
+      name: (json['name'] as String?) ?? '',
+      priceOre: (json['price_ore'] as num?)?.toInt() ?? 0,
+      storeId: (json['store_id'] as num?)?.toInt() ?? 0,
+      storeName: (json['store_name'] as String?) ?? '',
+      image: json['image'] as String?,
+      storeLogo: json['store_logo'] as String?,
+      etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
+      open: json['open'] == true,
+      deliveryState: st,
+    );
+  }
 }
 
 /// The customer's favourite products, shared by the product sheet's heart

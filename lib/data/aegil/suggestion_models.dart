@@ -2,6 +2,7 @@
 library;
 
 import 'against_interest_models.dart';
+import 'package:aerend_customer/screens/bergen/kit/delivery_line.dart' show LeveringsSone;
 
 class Suggestion {
   const Suggestion({
@@ -51,7 +52,10 @@ class Suggestion {
   /// rendered it (`against_interest`); empty when the customer turned the lines off.
   final List<AgainstInterestLine> againstInterest;
 
-  factory Suggestion.fromJson(Map<String, dynamic> json) => Suggestion(
+  factory Suggestion.fromJson(Map<String, dynamic> json) {
+    // Dispatch v3 Step 8: the store's `delivery_state` — «Bare henting nå» wherever this store shows.
+    LeveringsSone.fraJson((json['store_id'] as num?)?.toInt() ?? 0, json);
+    return Suggestion(
         id: (json['id'] as num?)?.toInt() ?? 0,
         reasonCode: (json['reason_code'] as String?) ?? '',
         reason: (json['reason'] as String?) ?? '',
@@ -75,6 +79,7 @@ class Suggestion {
             .where((l) => l.line.isNotEmpty)
             .toList(),
       );
+  }
 }
 
 /// Why a customer said no. The reasons are distinct because they mean different things:

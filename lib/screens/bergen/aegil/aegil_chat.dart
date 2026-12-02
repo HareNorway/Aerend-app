@@ -17,6 +17,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import '../kit/delivery_line.dart';
 
 // ── Ægil-chat (`vcAktiv`, L4574–4632) ───────────────────────────────────────
 
@@ -576,8 +577,14 @@ class AeVareKort extends StatelessWidget {
   final AegilBasket? kurv;
   final AeHandling h;
 
+  /// Dispatch v3 Step 8 (guide §8): «{butikk} · Bare henting nå» while the store's zone is closed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DeliveryLineBuilder(
+    storeId: kurv?.lines.where((l) => l.suggestionId == s.id).firstOrNull?.storeId ?? s.storeId ?? 0,
+    builder: _bygg,
+  );
+
+  Widget _bygg(BuildContext context, bool bare) {
     final linje = kurv?.lines.where((l) => l.suggestionId == s.id).firstOrNull;
     final storeId = linje?.storeId ?? s.storeId;
     final navn = linje?.storeName ?? s.storeName ?? h.butikkNavn(storeId);
@@ -585,7 +592,10 @@ class AeVareKort extends StatelessWidget {
     final vare = s.storeProductId != null;
     final ore = (linje?.priceOre ?? 0) > 0 ? linje!.priceOre : s.priceOre;
     final tittel = (linje?.name ?? s.headline ?? s.reason).trim();
-    final sub = [if (navn != null && navn.isNotEmpty) navn, if (b != null) '${b.min}–${b.min + 10} min' else s.reason].join(' · ');
+    final sub = [
+      if (navn != null && navn.isNotEmpty) navn,
+      if (b != null || bare) ...DeliveryLine.deler(bareHenting: bare, eta: b == null ? null : '${b.min}–${b.min + 10} min') else s.reason,
+    ].join(' · ');
     final lagt = h.erLagt(s.id);
     final kort = _KortRad(
       tile: _Tile(farge: storeId == null ? null : (b?.bg ?? HbButikk.farge(storeId)), ini: navn == null ? null : HbButikk.initialer(navn), d: navn == null ? 'M5 8h14l-1.5 11h-11zM9 8a3 3 0 0 1 6 0' : null),
@@ -713,11 +723,16 @@ class AeForslagKort extends StatelessWidget {
                           ),
                           const SizedBox(width: 5),
                           Flexible(
-                            child: Text(
-                              AeCopy.aapenMin(b?.min ?? 25, (b?.min ?? 25) + 10),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: inter(11.5, color: context.aeM(const Color.fromRGBO(255, 255, 255, .66), LysPalett.sekundar)),
+                            // Dispatch v3 Step 8 (guide §8): «Åpen · Bare henting nå» while the store's zone is closed.
+                            child: DeliveryLineBuilder(
+                              storeId: storeId ?? 0,
+                              builder: (context, bare) => Text(
+                                bare ? AeCopy.aapenMed(DeliveryLine.bareHentingTekst) : AeCopy.aapenMin(b?.min ?? 25, (b?.min ?? 25) + 10),
+                                key: ValueKey('aeForslagLinje$storeId'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: inter(11.5, color: context.aeM(const Color.fromRGBO(255, 255, 255, .66), LysPalett.sekundar)),
+                              ),
                             ),
                           ),
                         ],

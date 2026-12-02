@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../networking/ops/ops_customer_api.dart';
+import 'package:aerend_customer/screens/bergen/kit/delivery_line.dart' show LeveringsSone;
 
 /// One row of `ops.customer.favourites`.
 class FavouriteStore {
@@ -13,6 +14,7 @@ class FavouriteStore {
     this.rating,
     this.etaMinutes,
     this.open = false,
+    this.deliveryState,
   });
 
   final int storeId;
@@ -22,14 +24,23 @@ class FavouriteStore {
   final int? etaMinutes;
   final bool open;
 
-  factory FavouriteStore.fromJson(Map<String, dynamic> json) => FavouriteStore(
-    storeId: (json['store_id'] as num?)?.toInt() ?? 0,
-    name: (json['name'] as String?) ?? '',
-    address: json['address'] as String?,
-    rating: (json['rating'] as num?)?.toDouble(),
-    etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-    open: json['open'] == true,
-  );
+  /// Dispatch v3 Step 8: the store's zone (`open` · `later` · `closed`), null = today's text.
+  final String? deliveryState;
+
+  factory FavouriteStore.fromJson(Map<String, dynamic> json) {
+    final st = json['delivery_state']?.toString();
+    // Dispatch v3 Step 8: «Bare henting nå» wherever this store shows.
+    LeveringsSone.fraJson((json['store_id'] as num?)?.toInt() ?? 0, json);
+    return FavouriteStore(
+      storeId: (json['store_id'] as num?)?.toInt() ?? 0,
+      name: (json['name'] as String?) ?? '',
+      address: json['address'] as String?,
+      rating: (json['rating'] as num?)?.toDouble(),
+      etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
+      open: json['open'] == true,
+      deliveryState: st,
+    );
+  }
 }
 
 /// The customer's favourite stores, shared by every Bergen heart (Hjem's

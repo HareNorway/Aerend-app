@@ -85,6 +85,7 @@ abstract final class AeCopy {
   static String varer(int n) => _t('$n ${n == 1 ? 'vare' : 'varer'}', '$n ${n == 1 ? 'item' : 'items'}');
   static String get derfor => _t('Derfor:', 'Why:');
   static String aapenMin(int a, int b) => _t('Åpen · $a–$b min', 'Open · $a–$b min');
+  static String aapenMed(String linje) => _t('Åpen · $linje', 'Open · $linje');
   static String get billigst => _t('Billigst', 'Cheapest');
   static String get velg => _t('Velg', 'Choose');
   static String get prisNote => _t('Prisene er butikkenes egne i kveld.', 'Prices are the stores’ own tonight.');

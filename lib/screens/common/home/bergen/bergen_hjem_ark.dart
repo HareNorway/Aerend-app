@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../main.dart' show languages;
 import '../../../bergen/kit/bergen_css.dart';
+import '../../../bergen/kit/delivery_line.dart';
 import '../../../bergen/kit/bergen_fav_heart.dart';
 import '../../../bergen/kit/bergen_kit.dart';
 import '../../../bergen/kit/bergen_motion.dart';
@@ -695,7 +696,6 @@ class _StoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.bs;
-    final fee = store.fee;
     return OnbPressable(
       key: Key('a1_hjem_ark_butikk_${store.id}'),
       onTap: onTap,
@@ -752,12 +752,18 @@ class _StoreCard extends StatelessWidget {
                 children: [
                   Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: bDisplay(context, 14, letterSpacingEm: -.015, color: BergenColors.ink)),
                   SizedBox(height: 5 * s),
-                  Row(
+                  // Dispatch v3 Step 8 (guide §8): «Bare henting nå» for the time and no fee while the zone is closed.
+                  DeliveryLineBuilder(
+                    storeId: store.id,
+                    builder: (context, bare) {
+                      final eta = bare ? DeliveryLine.deler(bareHenting: true).first : store.eta;
+                      final fee = bare ? null : store.fee;
+                      return Row(
                     children: [
-                      if (store.eta != null) ...[
+                      if (eta != null) ...[
                         _strokeIcon('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2', 11 * s, const Color(0xFF6E6862), 2.4),
                         SizedBox(width: 4 * s),
-                        Text(store.eta!, style: bText(context, 11, weight: FontWeight.w800, color: BergenColors.ink)),
+                        Text(eta, style: bText(context, 11, weight: FontWeight.w800, color: BergenColors.ink)),
                         SizedBox(width: 7 * s),
                       ],
                       if (fee != null)
@@ -781,6 +787,8 @@ class _StoreCard extends StatelessWidget {
                           ),
                         ),
                     ],
+                  );
+                    },
                   ),
                   if (store.rating != null && store.rating != '0' && store.rating != '0.0' && store.rating != '0.00') ...[
                     SizedBox(height: 4 * s),

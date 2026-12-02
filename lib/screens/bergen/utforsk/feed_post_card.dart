@@ -21,6 +21,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import '../kit/delivery_line.dart';
 
 /// One feed post, as the Launch prototype draws it (`{{ poster }}` L5498–5560
 /// in `Ærend Kunde Launch.dc.html`, design px): a glass card with the media on
@@ -920,12 +921,17 @@ class _FeedPostCardState extends State<FeedPostCard>
                           ),
                           const SizedBox(width: 5),
                           Flexible(
-                            child: Text(
-                              status,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              // `.mk5o`: `--lys-sekundar` in Lys.
-                              style: inter(11, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color(0xFF9FD3DE)),
+                            // Dispatch v3 Step 8 (guide §8): an open store whose zone is closed reads «Åpen · Bare henting nå».
+                            child: DeliveryLineBuilder(
+                              storeId: store?.id ?? 0,
+                              builder: (context, bare) => Text(
+                                bare && open && store != null ? UtforskCopy.a1_feed_status_open(DeliveryLine.deler(bareHenting: true).join(' · ')) : status,
+                                key: ValueKey('feedStatus${store?.id}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                // `.mk5o`: `--lys-sekundar` in Lys.
+                                style: inter(11, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color(0xFF9FD3DE)),
+                              ),
                             ),
                           ),
                         ],

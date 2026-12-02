@@ -1,4 +1,5 @@
 import '../../../networking/api_constant.dart';
+import 'package:aerend_customer/screens/bergen/kit/delivery_line.dart' show LeveringsSone;
 
 /// Resolves API [product_image] values that may be full URLs or site-relative paths.
 String normalizeStoreProductImageUrl(dynamic raw) {
@@ -102,6 +103,9 @@ class StoreDetailsPojo {
 
   /// `reopens_at`: when the pause ends, «HH:MM» in the store's time zone; null when it has no end.
   String? reopensAt;
+
+  /// Dispatch v3 Step 8: the store's zone (`open` · `later` · `closed`), null = today's text.
+  String? deliveryState;
 
   bool get paused => opsAvailability == 'paused_manual' || opsAvailability == 'paused_auto';
 
@@ -303,6 +307,9 @@ class StoreDetailsPojo {
     _packagingCharges = json["packaging_charges"];
     _taxInPercentage = json["tax_in_percentage"];
     _deliveryCharges = json["delivery_charges"];
+    // Dispatch v3 Step 8: `delivery_state` — «Bare henting nå» on the store page, the product page and every list.
+    deliveryState = json["delivery_state"]?.toString();
+    LeveringsSone.fraJson(_storeId ?? 0, json);
     _userToStoreDist = json["user_to_store_dist"];
     _productCategory = json["product_category"];
     _isFavourite = json["is_fav_store"];

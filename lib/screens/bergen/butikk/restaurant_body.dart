@@ -153,9 +153,18 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
     },
   );
 
+  late final ValueListenable<bool> _sone = LeveringsSone.bareHenting(store.id);
+
+  /// v3 Step 8: the store's zone (`delivery_state` of store-details and the lists) closes delivery too.
+  void _soneEndret() {
+    if (mounted && _bareHenting != _sone.value) setState(() => _bareHenting = _sone.value);
+  }
+
   @override
   void initState() {
     super.initState();
+    _bareHenting = _sone.value;
+    _sone.addListener(_soneEndret);
     // Onboarding Step 2: «Vis meg» on the `legg` mission adds the most-ordered dish for real.
     OnbRunde.instance.autoHandler = (s) {
       if (s.id != 'legg') return;
@@ -231,6 +240,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
 
   @override
   void dispose() {
+    _sone.removeListener(_soneEndret);
     OnbRunde.instance.autoHandler = null;
     _byttT?.cancel();
     _byttUt.dispose();

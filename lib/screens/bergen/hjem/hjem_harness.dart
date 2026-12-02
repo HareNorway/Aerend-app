@@ -13,6 +13,7 @@ import '../../../ui/kit/kglatt.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../kit/bergen_bakt.dart';
 import '../kit/bergen_perf.dart';
+import '../kit/delivery_line.dart' show LeveringsSone;
 import '../kit/perf_video_test.dart';
 import '../kit/lag_cache.dart';
 import 'hjem_hero.dart';
@@ -197,6 +198,12 @@ abstract final class HjemHarness {
   static Map<String, dynamic>? finnerBud;
   static int? avlyst;
   static String? butikkSone;
+
+  /// Dispatch v3 Step 8 (customer guide §8), without a server: `soneStengt: true` reads every store's `delivery_state`
+  /// as `closed` — «Bare henting nå» with the fee hidden on Home (address button, store cards), Utforsk posts, category
+  /// lists, Søk, Favoritter, the gift stores, Ægil's cards, the store page and the product page. Checkout, Sporing, the
+  /// address sheet and opening hours stay as they are.
+  static bool soneStengt = false;
 
   /// Dispatch v1.1 (design pass, customer guide §5): «Finner bud», held and the call-off are states of Sporing. The
   /// keys above now open Sporing on a scripted v2 snapshot ([dspSpor]); `finnerBud`'s `then` plays `booked` (a courier
@@ -679,6 +686,7 @@ abstract final class HjemHarness {
         sporingNeste = null;
         livePille = null;
         butikkSone = null;
+        soneStengt = false;
         betalt = null;
         katLive = false;
         hurtig = hurtigTenk = hurtigFokus = false;
@@ -907,6 +915,8 @@ abstract final class HjemHarness {
       sporingBadge = m['sporingBadge']?.toString();
       livePille = (m['livePille'] as Map?)?.cast<String, dynamic>();
       butikkSone = m['butikkSone']?.toString();
+      soneStengt = m['soneStengt'] == true;
+      LeveringsSone.harness();
       betalt = m['betalt'] as int?;
       // `treg`: slow every animation down this many times (frame checks).
       timeDilation = (m['treg'] as num?)?.toDouble() ?? 1.0;

@@ -41,8 +41,12 @@ final List<BoxShadow> _lysKortskygge = [
 
 /// Coverage for one address (`/api/geo/coverage`).
 class AdrDekning {
-  const AdrDekning({required this.dekket, this.pauset = false, this.pausetTil, this.butikker = 0, this.gebyrKr, this.eta});
+  const AdrDekning({required this.dekket, this.pauset = false, this.pausetTil, this.butikker = 0, this.gebyrKr, this.eta, this.deliveryState});
   final bool dekket, pauset;
+
+  /// Dispatch v3 Step 8: the address zone's `delivery_state` (`open` · `later` · `closed` · null) — «Bare henting nå»
+  /// on the Home address button while `closed`. The address sheet's own lines stay as they are (guide §8).
+  final String? deliveryState;
   final String? pausetTil;
   final int butikker;
   final int? gebyrKr;
@@ -61,6 +65,7 @@ class AdrDekning {
       butikker: stores.length,
       gebyrKr: fee == null ? null : (fee / 100).round(),
       eta: etas.isEmpty ? null : (etas.first == etas.last ? '${etas.first} min' : '${etas.first}–${etas.last} min'),
+      deliveryState: j['delivery_state']?.toString(),
     );
   }
 

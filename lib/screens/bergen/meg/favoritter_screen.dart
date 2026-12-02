@@ -33,6 +33,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/mk_stil.g.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/delivery_line.dart';
 
 /// Favoritter (new Bergen `erFavoritter`, L8369–8457 + `favVals` L16766):
 /// a plain title bar, the Butikker (N) / Produkter (N) tabs, and
@@ -419,7 +420,7 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
     final min = info?.deliveryMinutes ?? s.etaMinutes;
     final sist = d?.sist;
     final poeng = sist == null ? null : _poeng(sist.sum);
-    final frakt = info?.deliveryChargeKr;
+    final fraktKr = info?.deliveryChargeKr;
     final under = [
       if ((info?.categoryName ?? '').isNotEmpty) info!.categoryName!,
       if ((s.address ?? info?.address ?? '').isNotEmpty) (s.address ?? info!.address!).split(',').first.trim(),
@@ -443,7 +444,7 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
                   children: [
                     GestureDetector(
                       onTap: () => _openButikk(s.storeId, s.name),
-                      child: _Banner(navn: s.name, url: info?.bannerUrl, apen: apen, min: min),
+                      child: _Banner(storeId: s.storeId, navn: s.name, url: info?.bannerUrl, apen: apen, min: min),
                     ),
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 50),
@@ -483,10 +484,16 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Row(
+                            // Dispatch v3 Step 8 (guide §8): «Bare henting nå» and no fee while the zone is closed.
+                            child: DeliveryLineBuilder(
+                              storeId: s.storeId,
+                              builder: (context, bare) {
+                                final tid = bare ? DeliveryLine.bareHentingTekst : (min == null ? null : FavTekst.min(min));
+                                final frakt = bare ? null : fraktKr;
+                                return Row(
                               children: [
-                                if (min != null) Text(FavTekst.min(min), style: aeTab(inter(12, weight: FontWeight.w700, color: const Color(0xFF3F3A33)))),
-                                if (min != null && frakt != null) ...[
+                                if (tid != null) Text(tid, key: Key('fav-tid-${s.storeId}'), style: aeTab(inter(12, weight: FontWeight.w700, color: const Color(0xFF3F3A33)))),
+                                if (tid != null && frakt != null) ...[
                                   const SizedBox(width: 7),
                                   Container(width: 3, height: 3, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFB5AC9F))),
                                   const SizedBox(width: 7),
@@ -502,6 +509,8 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
                                     ),
                                   ),
                               ],
+                            );
+                              },
                             ),
                           ),
                           if (poeng != null && poeng > 0) KatMyntPille(tekst: '+$poeng', hoyde: 32, mynt: 17, fontPx: 12.5, faseMs: 0),
@@ -734,16 +743,23 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          if (min != null) ...[
-                            const AeIkon('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z M12 7.5V12l3 2', size: 12, stroke: 2.4, color: _sub),
-                            const SizedBox(width: 4),
-                            Expanded(child: Text(FavTekst.min(min), maxLines: 1, softWrap: false, style: aeTab(inter(11.5, weight: FontWeight.w700, color: _sub)))),
-                          ] else
-                            const Spacer(),
-                          if (poeng != null && poeng > 0) KatMyntPille(tekst: '+$poeng', hoyde: 24, mynt: 14, fontPx: 11.5, faseMs: 300.0 * i),
-                        ],
+                      // Dispatch v3 Step 8 (guide §8): «Bare henting nå» in place of the time while the zone is closed.
+                      DeliveryLineBuilder(
+                        storeId: p.storeId,
+                        builder: (context, bare) {
+                          final tid = bare ? DeliveryLine.bareHentingTekst : (min == null ? null : FavTekst.min(min));
+                          return Row(
+                            children: [
+                              if (tid != null) ...[
+                                const AeIkon('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z M12 7.5V12l3 2', size: 12, stroke: 2.4, color: _sub),
+                                const SizedBox(width: 4),
+                                Expanded(child: Text(tid, key: Key('fav-ptid-${p.productId}'), maxLines: 1, softWrap: false, style: aeTab(inter(11.5, weight: FontWeight.w700, color: _sub)))),
+                              ] else
+                                const Spacer(),
+                              if (poeng != null && poeng > 0) KatMyntPille(tekst: '+$poeng', hoyde: 24, mynt: 14, fontPx: 11.5, faseMs: 300.0 * i),
+                            ],
+                          );
+                        },
                       ),
                       Container(
                         margin: const EdgeInsets.only(top: 10),
@@ -891,8 +907,9 @@ class _FanerDelegat extends SliverPersistentHeaderDelegate {
 /// with a big faint icon; the scrim, the dodge holo, the inner shade and
 /// «Åpen · 25 min» / «Stengt nå».
 class _Banner extends StatelessWidget {
-  const _Banner({required this.navn, required this.url, required this.apen, required this.min});
+  const _Banner({required this.storeId, required this.navn, required this.url, required this.apen, required this.min});
 
+  final int storeId;
   final String navn;
   final String? url;
   final bool apen;
@@ -953,7 +970,17 @@ class _Banner extends StatelessWidget {
                     // favVals L20015: the closed dot is `rgba(30,79,92,.3)` in Lys.
                     Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: apen ? const Color(0xFF5CE0B8) : context.aeM(const Color.fromRGBO(35, 32, 29, .3), const Color.fromRGBO(30, 79, 92, .3)))),
                     const SizedBox(width: 6),
-                    Text(apen ? (min == null ? FavTekst.aapen : FavTekst.aapenMin(min!)) : FavTekst.stengt, style: aeTab(inter(10, weight: FontWeight.w800, em: .06, color: _ink))),
+                    // Dispatch v3 Step 8 (guide §8): «Åpen · Bare henting nå» while the zone is closed.
+                    DeliveryLineBuilder(
+                      storeId: storeId,
+                      builder: (context, bare) => Text(
+                        apen
+                            ? (bare ? FavTekst.aapenMed(DeliveryLine.bareHentingTekst) : (min == null ? FavTekst.aapen : FavTekst.aapenMin(min!)))
+                            : FavTekst.stengt,
+                        key: Key('fav-banner-$storeId'),
+                        style: aeTab(inter(10, weight: FontWeight.w800, em: .06, color: _ink)),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1263,7 +1290,8 @@ abstract final class FavTekst {
   static String steder(int n) => '$n ${n == 1 ? 'sted' : 'steder'}';
   static const String aapen = 'Åpen nå';
   static const String stengt = 'Stengt nå';
-  static String aapenMin(int min) => 'Åpen · $min min';
+  static String aapenMin(int min) => aapenMed('$min min');
+  static String aapenMed(String linje) => 'Åpen · $linje';
   static String min(int min) => '$min min';
   static String levering(double kr) => 'Levering ${kr.round()} kr';
   static const String gratisLevering = 'Gratis levering';

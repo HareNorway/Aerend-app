@@ -19,6 +19,7 @@ import '../kit/bergen_bakt.dart';
 import '../kit/bergen_perf.dart';
 import 'kategori_kort.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../kit/delivery_line.dart';
 
 /// Kategori › Butikker: the store module (Onboarding plan Step 5, §3 #15,
 /// prototype `data-screen-label="Butikkmodul"` L6745–6826): the cream card
@@ -314,8 +315,13 @@ class _Hode extends StatelessWidget {
   final bool fraktGratis;
   final String? ratingKort;
 
+  /// Dispatch v3 Step 8 (guide §8): «Bare henting nå» in place of the time and no fee while the zone is closed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DeliveryLineBuilder(storeId: b.id, builder: _bygg);
+
+  Widget _bygg(BuildContext context, bool bare) {
+    final frakt = bare ? null : this.frakt;
+    final eta = bare ? DeliveryLine.bareHentingTekst : b.eta;
     final s = context.bs;
     final lys = context.lys;
     // `.mk6h` name `#03313C`, `.mk6i` line `#4B5E64`, `.mk6j` dot `#A7BCC3`,
@@ -327,8 +333,8 @@ class _Hode extends StatelessWidget {
     final linje = bText(context, 11.5, weight: FontWeight.w700, color: gra);
     Widget prikk() => Container(width: 3 * s, height: 3 * s, margin: EdgeInsets.symmetric(horizontal: 5 * s), decoration: BoxDecoration(shape: BoxShape.circle, color: lys ? const Color(0xFFA7BCC3) : const Color(0xFFB5AC9F)));
     final deler = <Widget>[
-      if (frakt != null) Text(frakt!, style: linje.copyWith(fontWeight: FontWeight.w800, color: fraktFarge)),
-      if (b.eta != null) Text(b.eta!, style: linje),
+      if (frakt != null) Text(frakt, style: linje.copyWith(fontWeight: FontWeight.w800, color: fraktFarge)),
+      if (eta != null) Text(eta, key: ValueKey('katEta${b.id}'), style: linje),
       if (ratingKort != null)
         Row(mainAxisSize: MainAxisSize.min, children: [
           CustomPaint(size: Size.square(11 * s), painter: const _StjerneMaler()),

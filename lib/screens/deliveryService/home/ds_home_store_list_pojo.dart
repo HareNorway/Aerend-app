@@ -8,6 +8,8 @@
 /// store_list : [{"store_id":48,"store_name":"Brooklyn Good","store_banner":"https://fox-jek.startuptrinity.com/assets/images/store-images/2191001202116084.jpg","store_products":"Combo","average_ratings":null,"total_reviews":100,"store_open_time":"","offer":"get $15 off on orders above $10","order_delivery_time":10,"order_min_amount":null,"store_status":1,"distance":null}]
 library;
 
+import 'package:aerend_customer/screens/bergen/kit/delivery_line.dart' show LeveringsSone;
+
 class DsHomeStoreListPojo {
   DsHomeStoreListPojo({
     int? status,
@@ -166,7 +168,13 @@ class StoreListItem {
     _distance = json['distance'];
     _storeLogo = json['store_logo'];
     _description = json['description'];
+    // Dispatch v3 Step 8: `delivery_state` (open · later · closed · null) — «Bare henting nå» wherever this store shows.
+    deliveryState = json['delivery_state']?.toString();
+    LeveringsSone.fraJson(_storeId ?? 0, json);
   }
+
+  /// Dispatch v3 Step 8: the store's zone (`open` · `later` · `closed`), null = today's text.
+  String? deliveryState;
 
   String? _storeLogo;
   String? _description;

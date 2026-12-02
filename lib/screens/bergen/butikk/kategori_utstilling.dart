@@ -17,6 +17,7 @@ import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../../common/auth/launch/lf_css.dart' show CssShadow;
 import '../kit/bergen_bilde.dart';
+import '../kit/delivery_line.dart';
 
 /// Lys plan: a design shadow list as Flutter shadows, scaled (CSS paints the
 /// first on top; insets are left out, as the dark side leaves them out).
@@ -102,6 +103,8 @@ class KatUtstillingVare {
     final store = j['store'] is Map ? j['store'] as Map : null;
     final storeId = (store?['id'] as num?)?.toInt();
     if (id == null || storeId == null) return null;
+    // Dispatch v3 Step 8: the store's `delivery_state` — «Bare henting nå» on the gift stores.
+    LeveringsSone.fraJson(storeId, store);
     final bilde = '${j['image_url'] ?? ''}'.trim();
     return KatUtstillingVare(
       produktId: id,
@@ -1162,17 +1165,23 @@ class _GaveButikkRad extends StatelessWidget {
                   children: [
                     Text(b.navn, style: bDisplay(context, 14, letterSpacingEm: -.01, color: lys ? LysPalett.brod : Colors.white)),
                     SizedBox(height: 3 * s),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: 2 * s,
-                      children: [
-                        Text(b.eta, style: meta),
-                        prikk(),
-                        // `.mk8`.
-                        Text(b.lev, style: meta.copyWith(color: lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB))),
-                        prikk(),
-                        Text(b.rating, style: meta),
-                      ],
+                    // Dispatch v3 Step 8 (guide §8): «Bare henting nå» and no delivery line while the zone is closed.
+                    DeliveryLineBuilder(
+                      storeId: b.id,
+                      builder: (context, bare) => Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 2 * s,
+                        children: [
+                          Text(bare ? DeliveryLine.bareHentingTekst : b.eta, key: ValueKey('gaveEta${b.id}'), style: meta),
+                          if (!bare) ...[
+                            prikk(),
+                            // `.mk8`.
+                            Text(b.lev, style: meta.copyWith(color: lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB))),
+                          ],
+                          prikk(),
+                          Text(b.rating, style: meta),
+                        ],
+                      ),
                     ),
                   ],
                 ),

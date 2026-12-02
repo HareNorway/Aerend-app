@@ -7,6 +7,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import '../onboarding/onb_maal.dart';
 import '../kit/bergen_perf.dart';
+import '../kit/delivery_line.dart';
 import 'hjem_modus_knapp.dart';
 
 // ── Hjem · header (`visKromOver`, L2217) ────────────────────────────────────
@@ -64,8 +65,11 @@ class HjemHeader extends StatelessWidget {
       HjemAdrType.annet => '',
     };
     final base = m.isEmpty ? 'Leverer til' : 'Leverer til $m';
-    return (eta ?? '').isEmpty ? base : '$base · $eta';
+    return DeliveryLine.adresseLinje(bareHenting: false, foran: base, eta: eta);
   }
+
+  /// v3 Step 8 (guide §8): «Bare henting nå» in place of «Leverer til hjem · 25–35 min» while the zone is closed.
+  String _eyebrowNaa(bool bareHenting) => bareHenting ? DeliveryLine.adresseLinje(bareHenting: true, foran: _eyebrow) : _eyebrow;
 
   @override
   Widget build(BuildContext context) {
@@ -100,11 +104,15 @@ class HjemHeader extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              velg ? 'Hvor skal ærendet?' : _eyebrow,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: inter(11, weight: FontWeight.w700, color: const Color(0xFF9FD3DE)),
+                            ValueListenableBuilder<bool>(
+                              valueListenable: LeveringsSone.adresse,
+                              builder: (context, bare, _) => Text(
+                                velg ? 'Hvor skal ærendet?' : _eyebrowNaa(bare),
+                                key: const ValueKey('hjemAdrLinje'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: inter(11, weight: FontWeight.w700, color: const Color(0xFF9FD3DE)),
+                              ),
                             ),
                             Text(
                               velg ? 'Velg adresse' : address,

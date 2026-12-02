@@ -29,6 +29,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import '../kit/delivery_line.dart';
 
 /// `sok` (L5122–5297 in `Ærend Kunde Launch.dc.html`).
 ///
@@ -1663,15 +1664,22 @@ class _StoreRow extends StatelessWidget {
   final SokButikk butikk;
   final VoidCallback onTap;
 
+  /// Dispatch v3 Step 8 (guide §8): «Bare henting nå» in place of the time (and any fee) while the zone is closed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DeliveryLineBuilder(storeId: butikk.id, builder: _bygg);
+
+  Widget _bygg(BuildContext context, bool bare) {
     final s = context.bs;
     final b = butikk;
     final line = [
-      if (b.category != null) b.category!,
-      if (b.etaMinutes != null) SokCopy.a1_sok_eta(b.etaMinutes!),
+      ...DeliveryLine.deler(
+        bareHenting: bare,
+        foran: [if (b.category != null) b.category!],
+        eta: b.etaMinutes != null ? SokCopy.a1_sok_eta(b.etaMinutes!) : null,
+      ),
       if (b.paused) SokCopy.a1_sok_pauset(b.reopensAt) else if (!b.open) SokCopy.a1_sok_closed,
     ].join(' · ');
+    final fee = bare ? null : b.feeText; // never «39 kr · Bare henting nå»
     final lys = context.lys;
     return _BobleInn(
       durationMs: 350,
@@ -1729,7 +1737,7 @@ class _StoreRow extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (b.rating != null || b.feeText != null) ...[
+                    if (b.rating != null || fee != null) ...[
                       SizedBox(height: 5 * s),
                       Row(
                         children: [
@@ -1751,7 +1759,7 @@ class _StoreRow extends StatelessWidget {
                               ),
                             ),
                           ],
-                          if (b.rating != null && b.feeText != null)
+                          if (b.rating != null && fee != null)
                             Container(
                               width: 3 * s,
                               height: 3 * s,
@@ -1762,10 +1770,10 @@ class _StoreRow extends StatelessWidget {
                                 color: lys ? LysPalett.dis : rgba(255, 255, 255, .4),
                               ),
                             ),
-                          if (b.feeText != null)
+                          if (fee != null)
                             Flexible(
                               child: Text(
-                                b.feeText!,
+                                fee,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 // `.mk13`: `--lys-mint-tekst` in Lys.

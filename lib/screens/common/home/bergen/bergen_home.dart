@@ -20,6 +20,7 @@ import '../../../bergen/sporing/hjelp_sheet.dart';
 import '../../../bergen/utforsk/utforsk_screen.dart';
 import '../../../bergen/kasse/kjop_sekvens.dart' show KjopBekreftetScreen;
 import '../../../bergen/kit/bergen_perf.dart';
+import '../../../bergen/kit/delivery_line.dart';
 import '../../../bergen/kit/drape_route.dart' show DrapePek;
 import '../../../bergen/aegil/aegil_entry.dart';
 import '../../../bergen/hjem/hjem_harness.dart';
@@ -1798,6 +1799,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     _lastFrakt(a);
     _adrKilde.dekning(a).then((d) {
       if (mounted) _hodeEtaN.value = d?.hodeEta;
+      LeveringsSone.settAdresse(d?.deliveryState); // v3 Step 8: «Bare henting nå» on the address button
     });
   }
 

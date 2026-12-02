@@ -15,6 +15,7 @@ import '../../auth/launch/lf_css.dart' show cssEaseInOut;
 import '../../auth/launch/lf_motion.dart' show LfLoop;
 import '../../../bergen/kit/bergen_lagring.dart' show BergenLagringLive;
 import '../../../bergen/kit/bergen_perf.dart';
+import '../../../bergen/kit/delivery_line.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../../theme/lys/lys_palett.dart';
 import '../../../../theme/lys/modus_scope.dart';
@@ -652,9 +653,17 @@ class _StoreCardBody extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 10 * s),
-                    Row(
+                    // Dispatch v3 Step 8 (guide §8): «Bare henting nå» in the time chip and no fee chip while the
+                    // store's zone is closed ([DeliveryLine.deler]).
+                    DeliveryLineBuilder(
+                      storeId: store.id,
+                      builder: (context, bare) {
+                        final d = DeliveryLine.deler(bareHenting: bare, eta: store.eta, fee: store.fee == null ? null : (store.feeIsFree ? BergenCopy.free : store.fee!));
+                        final eta = bare ? d.first : store.eta;
+                        final fee = bare ? null : store.fee;
+                        return Row(
                       children: [
-                        if (store.eta != null)
+                        if (eta != null)
                           _chip(
                             context,
                             Icon(
@@ -662,13 +671,13 @@ class _StoreCardBody extends StatelessWidget {
                               size: 11 * s,
                               color: const Color(0xFF57534B),
                             ),
-                            store.eta!,
+                            eta,
                             BergenColors.ink,
                           ),
-                        if (store.eta != null &&
-                            (store.fee != null || store.rating != null))
+                        if (eta != null &&
+                            (fee != null || store.rating != null))
                           SizedBox(width: 7 * s),
-                        if (store.fee != null)
+                        if (fee != null)
                           Expanded(
                             child: _chip(
                               context,
@@ -699,6 +708,8 @@ class _StoreCardBody extends StatelessWidget {
                             ),
                           ),
                       ],
+                    );
+                      },
                     ),
                   ],
                 ),

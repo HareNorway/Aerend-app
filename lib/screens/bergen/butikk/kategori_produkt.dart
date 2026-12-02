@@ -13,6 +13,7 @@ import '../kit/bergen_css.dart';
 import '../kit/bergen_lagring.dart' show BergenLagringLive;
 import '../kit/bergen_motion.dart';
 import '../kit/bergen_perf.dart';
+import '../kit/delivery_line.dart';
 import '../sok/sok_oversikt.dart' show SokIkon;
 import 'kategori_kort.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
@@ -169,10 +170,13 @@ class _Hero extends StatelessWidget {
   final VoidCallback onLegg, onMinus;
   final String tilbud, ny;
 
+  /// Dispatch v3 Step 8 (guide §8): «{butikk} · Bare henting nå» while the store's zone is closed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DeliveryLineBuilder(storeId: p.storeId, builder: _bygg);
+
+  Widget _bygg(BuildContext context, bool bare) {
     final s = context.bs;
-    final butikkEta = p.eta != null ? '${p.butikk} · ${p.eta}' : p.butikk;
+    final butikkEta = DeliveryLine.deler(bareHenting: bare, foran: [p.butikk], eta: p.eta).join(' · ');
     final lysM = context.lys;
     // `.mk6h` `#03313C`, `.mk6s` `#4B5E64` in Lys.
     final ink = lysM ? LysPalett.tittel : _kInk;
@@ -244,8 +248,12 @@ class _Liten extends StatelessWidget {
   final VoidCallback onLegg, onMinus;
   final String tilbud, ny;
 
+  /// Dispatch v3 Step 8 (guide §8): «Bare henting nå» in the time pill while the store's zone is closed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DeliveryLineBuilder(storeId: p.storeId, builder: _bygg);
+
+  Widget _bygg(BuildContext context, bool bare) {
+    final eta = bare ? DeliveryLine.bareHentingTekst : p.eta;
     final s = context.bs;
     final lysM = context.lys;
     // `.mk6h` `#03313C`, `.mk6u` `#566A70`, `.mk6v` (`--lys-dis`, no ring,
@@ -283,7 +291,7 @@ class _Liten extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(p.pris, style: bDisplay(context, 16.5, letterSpacingEm: -.02, color: ink).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-                    if (p.eta != null) ...[
+                    if (eta != null) ...[
                       SizedBox(width: 6 * s),
                       Flexible(
                         child: Container(
@@ -293,7 +301,7 @@ class _Liten extends StatelessWidget {
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             SokIkon('${SokIkon.sirkel(12, 12, 8.5)}M12 7.5V12l3 2', size: 11 * s, color: lysM ? const Color(0xFF627276) : const Color(0xFF8A8174), stroke: 2.6),
                             SizedBox(width: 4 * s),
-                            Flexible(child: Text(p.eta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: bText(context, 10.5, weight: FontWeight.w700, color: lysM ? LysPalett.sekundar : _kGra))),
+                            Flexible(child: Text(eta, maxLines: 1, overflow: TextOverflow.ellipsis, style: bText(context, 10.5, weight: FontWeight.w700, color: lysM ? LysPalett.sekundar : _kGra))),
                           ]),
                         ),
                       ),

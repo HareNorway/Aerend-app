@@ -14,6 +14,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/mk_stil.g.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/delivery_line.dart';
 
 /// Lys: `.mk1i` (the mint icons), `.mku` (the fjord chevron), `.mk3k` (the gold star fill).
 const Color _lysMintStrek = Color(0xFF0B6B57);
@@ -1854,10 +1855,17 @@ class _ButRad extends StatelessWidget {
   final bool paa;
   final VoidCallback onTap;
 
+  /// Dispatch v3 Step 8 (guide §8): «Bare henting nå» in place of the time while the store's zone is closed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DeliveryLineBuilder(storeId: b.id, builder: _bygg);
+
+  Widget _bygg(BuildContext context, bool bare) {
     final sub = paa ? const Color.fromRGBO(255, 255, 255, .75) : const Color(0xFF6E6862);
-    final deler = [b.kat, if (b.km != null) AeCopy.km(b.km!), if (b.min != null) AeCopy.min(b.min!)].where((x) => x.isNotEmpty).toList();
+    final deler = DeliveryLine.deler(
+      bareHenting: bare,
+      foran: [b.kat, if (b.km != null) AeCopy.km(b.km!)],
+      eta: b.min != null ? AeCopy.min(b.min!) : null,
+    ).where((x) => x.isNotEmpty).toList();
     return AePress(
       onTap: onTap,
       dy: 0,
