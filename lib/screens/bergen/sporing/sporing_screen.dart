@@ -790,7 +790,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     try {
       final r = await _api.collectInstead(_id);
       if (!mounted) return;
-      if (r.status == 200 || r.status == 409) {
+      // A courier has the trip (or the bag): the card goes and the order read again says so. Review K6: any other
+      // refusal (BUSY, NOT_OFFERED) brings the card back with «Prøv igjen».
+      if (r.status == 200 || (r.status == 409 && (r.error == 'PICKED_UP' || r.error == 'COURIER_COMING'))) {
         await _refresh();
         return;
       }

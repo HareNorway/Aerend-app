@@ -991,6 +991,14 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     showBergenToast(context, tx.isNotEmpty ? KasseCopy.a1_kasse_bk_lagret(butikk) : KasseCopy.a1_kasse_bk_ingen);
   }
 
+  /// Review K4: the scheduled slot the customer chose is gone — v1's toast, the choice cleared and the time sheet again.
+  Future<void> _tidBorte() async {
+    AeHaptikk.feil();
+    showBergenToast(context, KasseCopy.dsp_unavailable);
+    setState(() => _slot = null);
+    await _openLevering();
+  }
+
   Future<void> _openLevering() async {
     // Dispatch v1: with the gate on, delivery offers «Så fort som mulig» (the quote's window) and the flex window
     // only, pickup every time; the busy or the closed line stands at the top of the sheet.
@@ -1140,9 +1148,16 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       return false;
     }
     // Dispatch v1: delivery the gate has closed is not offered — nothing is placed (v1.1: the slider is locked then;
-    // this guards a tap that comes through anyway).
-    if (_gateLevering && _gateStengt) {
+    // this guards a tap that comes through anyway). v3 Step 9 (review K1): a chosen scheduled slot is sold while
+    // «Så fort som mulig» is closed — only ASAP is refused here.
+    if (_gateLevering && _gateStengt && _valgtSlot.at == null) {
       await _stengtArk();
+      return false;
+    }
+    // Review K4: the chosen scheduled slot is no longer sold (a refresh dropped it) — never pay «Så fort som mulig» in
+    // its place without the customer choosing it.
+    if (_gateLevering && (_slot?.id.startsWith('dsp:') ?? false) && _valgtSlot.id != _slot!.id) {
+      await _tidBorte();
       return false;
     }
     // 03 test pass (CUS-A12): the fee went up in a silent refresh since the customer last looked — «Ny total» first.
@@ -1225,8 +1240,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       if (code == 'SLOT_TAKEN') {
         final ny = DispatchQuote.fromJson(response?['quote']);
         if (ny != null) setState(() => _gate = ny);
-        AeHaptikk.feil();
-        showBergenToast(context, KasseCopy.dsp_unavailable);
+        await _tidBorte();
         return false;
       }
       // Customer v2 Step 1 (pricing spec §11): the quote ran out — a new fee that is not higher is used at once;

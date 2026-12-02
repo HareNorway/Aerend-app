@@ -298,6 +298,55 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    // Dispatch v3 Step 9 (review K1): a scheduled slot is sold while «Så fort som mulig» is closed (the server takes the
+    // scheduled path first) — choosing it pays; only ASAP stays refused.
+    testWidgets('closed with a scheduled slot today: choosing it unlocks the slider and places the order at that time', (tester) async {
+      _frame(tester);
+      final n = DateTime.now().toUtc();
+      final fra = DateTime.utc(n.year, n.month, n.day, n.hour, n.minute);
+      final slot = {'from': fra.toIso8601String(), 'to': fra.add(const Duration(minutes: 30)).toIso8601String()};
+      final api = _Kasse(gate: DispatchQuote.fromJson({..._quoteJson('closed'), 'scheduled_slots': [slot]}));
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      await _openTid(tester);
+      await tester.tap(find.byKey(Key('a1_kasse_slot_dsp:${fra.toIso8601String()}')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_kasse_bruk_dette')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsNothing);
+      await _dragToPay(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(api.places, hasLength(1), reason: 'the closed sheet is for «Så fort som mulig» only');
+      expect(api.places.single['scheduleDateTime'], isNotNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    // Review K4: a sold-out scheduled slot never turns into «Så fort som mulig» by itself — the time sheet opens again.
+    testWidgets('422 SLOT_TAKEN: the toast and the time sheet again; nothing else is placed', (tester) async {
+      _frame(tester);
+      final n = DateTime.now().toUtc();
+      final fra = DateTime.utc(n.year, n.month, n.day, n.hour, n.minute);
+      final slot = {'from': fra.toIso8601String(), 'to': fra.add(const Duration(minutes: 30)).toIso8601String()};
+      final api = _Kasse(
+        gate: DispatchQuote.fromJson({..._quoteJson('open'), 'scheduled_slots': [slot]}),
+        placeResponses: [
+          {'status': 0, 'error': 'SLOT_TAKEN', 'http_status': 422, 'quote': {..._quoteJson('open'), 'scheduled_slots': []}},
+        ],
+      );
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      await _openTid(tester);
+      await tester.tap(find.byKey(Key('a1_kasse_slot_dsp:${fra.toIso8601String()}')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_kasse_bruk_dette')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await _dragToPay(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(api.places, hasLength(1));
+      expect(api.places.single['scheduleDateTime'], isNotNull);
+      expect(find.byKey(const Key('a1_kasse_bruk_dette')), findsOneWidget, reason: 'the customer chooses again');
+      expect(find.byKey(Key('a1_kasse_slot_dsp:${fra.toIso8601String()}')), findsNothing, reason: 'the sold-out slot is gone');
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('pay with the gate open sends the dispatch quote; 422 DELIVERY_UNAVAILABLE: the sheet, «Lukk» stays closed', (tester) async {
       _frame(tester);
       final api = _Kasse(

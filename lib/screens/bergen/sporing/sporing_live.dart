@@ -307,7 +307,8 @@ class SpIngenBud {
   ({DateTime fra, DateTime til})? get vindu {
     if (hent || !_iButikken) return null;
     final n = d?.noCourier;
-    return n != null ? (fra: n.windowFrom, til: n.windowTo) : SpIngenBudMinne._vindu[ordre];
+    // Review K2: the server's kept window after a courier's yes (it survives a restart), else what this run showed.
+    return n != null ? (fra: n.windowFrom, til: n.windowTo) : (d?.newWindow ?? SpIngenBudMinne._vindu[ordre]);
   }
 
   /// «Ny tid» stays beside the time block, also after a courier took the trip (guide §11).

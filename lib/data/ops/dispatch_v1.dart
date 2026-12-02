@@ -141,6 +141,7 @@ class TrackingDispatch {
     this.promisedTo,
     this.searchStep,
     this.noCourier,
+    this.newWindow,
     this.collected = false,
     this.scheduled = false,
     this.scheduledFor,
@@ -170,6 +171,10 @@ class TrackingDispatch {
   /// From step 12: the new window and whether «Jeg henter selv» is offered; null = no such card (today).
   final DispatchNoCourier? noCourier;
 
+  /// Review K2 (guide §11): the step-12 window the customer was given; the server keeps it after a courier's yes, so
+  /// the time block and «Ny tid» survive a restart. Null without one.
+  final ({DateTime fra, DateTime til})? newWindow;
+
   /// The customer chose «Jeg henter selv»: a pickup order now.
   final bool collected;
   /// v3 Step 9 (D37, customer guide §9): a scheduled order sold against accepted shifts — confirmed from the start, never
@@ -191,6 +196,11 @@ class TrackingDispatch {
       promisedTo: DispatchTid.parse(j['promised_to']),
       searchStep: (j['search_step'] as num?)?.toInt(),
       noCourier: DispatchNoCourier.fromJson(j['no_courier']),
+      newWindow: switch (j['new_window']) {
+        final Map w when DispatchTid.parse(w['from']) != null && DispatchTid.parse(w['to']) != null =>
+          (fra: DispatchTid.parse(w['from'])!, til: DispatchTid.parse(w['to'])!),
+        _ => null,
+      },
       collected: j['collected'] == true,
       scheduled: j['scheduled'] == true,
       scheduledFor: DispatchTid.parse(j['scheduled_for']),

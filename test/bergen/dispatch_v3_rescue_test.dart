@@ -146,6 +146,20 @@ void main() {
       expect(klar.matenKlarChip(), 'Maten er klar', reason: '«Maten er klar» never goes back');
     });
 
+    test('review K2: after a restart the server\'s kept new_window holds the time block and «Ny tid»', () {
+      final foer = medTider(_snap('ingenBud'));
+      final nc = DispatchNoCourier.fromJson((foer['dispatch'] as Map)['no_courier'])!;
+      // A fresh process: nothing remembered; the courier has said yes, so no_courier is gone — new_window stays.
+      SpIngenBudMinne.glem();
+      final etter = medTider(_snap('ingenBud', bud: 'en_route_pickup'));
+      final d = Map<String, dynamic>.from(etter['dispatch'] as Map)
+        ..['no_courier'] = null
+        ..['new_window'] = {'from': nc.windowFrom.toIso8601String(), 'to': nc.windowTo.toIso8601String()};
+      final l = live({...etter, 'dispatch': d}, SpRoligKlokke());
+      expect(l.etaTid(), SpTid.vindu(nc.windowFrom, nc.windowTo));
+      expect(l.nyTidChip(), 'Ny tid');
+    });
+
     test('without the v3 fields: today\'s line, the eta window, no chip', () {
       final j = medTider(_uten(_snap('ingenBud')));
       final l = live(j, SpRoligKlokke());
@@ -243,6 +257,22 @@ void main() {
       expect(api.reads, greaterThanOrEqualTo(1));
       expect(find.byKey(const Key('dsp_sporing_ingen_bud_kort')), findsNothing);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('review K6: 409 BUSY / offline — the card comes back with «Prøv igjen»', (tester) async {
+      for (final (int status, String? error) in <(int, String?)>[(409, 'BUSY'), (0, null)]) {
+        final api = _Customer([_snap('ingenBud')])
+          ..collectStatus = status
+          ..collectError = error;
+        await sporing(tester, _snap('ingenBud'), api: api);
+        await tester.tap(find.byKey(const Key('dsp_sporing_jeg_henter_selv')));
+        await tester.pump();
+        await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+        expect(api.collects, 1);
+        expect(find.byKey(const Key('dsp_sporing_jeg_henter_selv')), findsOneWidget, reason: '$status $error: try again');
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('409 PICKED_UP: no toast, stays on Sporing, reads the order again', (tester) async {
