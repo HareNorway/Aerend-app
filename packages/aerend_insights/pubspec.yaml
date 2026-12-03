@@ -13,6 +13,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Step 7 (spec T16): crash reports. 9.30.x is the newest line for Flutter < 3.44 (10.x needs 3.44; plan D25).
+  sentry_flutter: ^9.30.2
 
 dev_dependencies:
   flutter_test:

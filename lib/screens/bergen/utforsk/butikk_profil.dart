@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -141,10 +142,11 @@ class _ButikkProfilScreenState extends State<ButikkProfilScreen> {
     delTrygt(anker, 'https://aerend.no/${p.slug}', emne: p.name);
   }
 
-  void _meny() => BergenRoutes.push<dynamic>(context, '/bergen/butikk/$_id', arguments: {'name': _profil?.name ?? ''});
+  void _meny() => BergenRoutes.push<dynamic>(context, '/bergen/butikk/$_id', arguments: {'name': _profil?.name ?? '', 'from': 'feed'});
 
   Future<void> _apnePost(int i) async {
     final liste = _liste;
+    if (i >= 0 && i < liste.length) Insights.i.track('feed.post_opened', <String, Object?>{'post_id': liste[i].id}); // Insights v1.0 Step 7
     await Navigator.of(context).push<void>(
       PageRouteBuilder<void>(
         settings: const RouteSettings(name: '${appRoutePrefix}bergen/butikkprofil/innlegg'),
@@ -1280,7 +1282,7 @@ class _PostViserState extends State<_PostViser> {
       await BergenCart.add(context, storeId: butikk, productId: id);
       return;
     }
-    await BergenRoutes.push<dynamic>(context, '/bergen/butikk/$butikk', arguments: {'name': widget.profil.name});
+    await BergenRoutes.push<dynamic>(context, '/bergen/butikk/$butikk', arguments: {'name': widget.profil.name, 'from': 'feed'});
   }
 
   void _del(BuildContext anker, FeedPost p) => delTrygt(anker, 'https://aerend.no/${widget.profil.slug}', emne: widget.profil.name);

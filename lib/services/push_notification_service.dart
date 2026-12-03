@@ -30,6 +30,7 @@ import '../screens/deliveryService/trackOrder/track_order.dart';
 import '../screens/rideService/rideDetail/ride_detail.dart';
 import '../utils/utils.dart';
 import 'push_deep_link.dart';
+import 'insights/kunde_insights.dart';
 
 class PushNotificationService {
   String tag = "Notification>>>";
@@ -452,6 +453,8 @@ class PushNotificationService {
     // Before the login gate: the campaign's open count does not depend on
     // where the tap leads.
     pingCampaignOpened(nd);
+    // Insights v1.0 Step 7: `push.opened {campaign, kind}` (nothing else of the payload).
+    KundeInsights.pushOpened(nd);
 
     if (!isLoggedIn()) {
       return;
@@ -606,8 +609,9 @@ class PushNotificationService {
       case PushRouteKind.swipe:
         openScreen(ctx, const SwipeReen());
       case PushRouteKind.bergen:
+        // Insights v1.0 Step 7: a store opened from a push is `from: link` (store.opened / product.opened).
         final page = BergenRoutes.generate(
-          RouteSettings(name: route.name, arguments: route.arguments),
+          RouteSettings(name: route.name, arguments: <String, String>{'from': 'link', ...route.arguments}),
         );
         if (page != null) {
           nav.push(page);

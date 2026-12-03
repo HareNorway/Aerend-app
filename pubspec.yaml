@@ -97,6 +97,8 @@ dependencies:
   device_info_plus: ^12.4.0
   dart_pusher_channels: 1.3.1
 dev_dependencies:
+  # Insights v1.0 Step 7 (plan §6 «Store build»): uploads symbols to Sentry after a release build (`dart run sentry_dart_plugin`).
+  sentry_dart_plugin: ^3.6.0
   flutter_test:
     sdk: flutter
   integration_test:
@@ -192,3 +194,14 @@ flutter_launcher_icons:
   adaptive_icon_background: "#173E48"
   adaptive_icon_foreground: "icon/aerend_app_icon_fg.png"
   min_sdk_android: 21
+
+# Insights v1.0 Step 7 (plan D25, D26): `dart run sentry_dart_plugin` after `flutter build … --obfuscate
+# --split-debug-info=build/symbols`. The token is the build machine's SENTRY_AUTH_TOKEN, never in git.
+sentry:
+  org: ai-logistics-as
+  project: aerend-kunde
+  upload_debug_symbols: true
+  upload_sources: false
+  upload_source_maps: false
+  symbols_path: build/symbols
+  ignore_missing: true

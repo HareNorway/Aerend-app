@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:math' as math;
 import '../lopet/lopet_laast_rad.dart';
 import 'dart:ui' show ImageFilter;
@@ -78,6 +79,7 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
   @override
   void initState() {
     super.initState();
+    Insights.i.track('points.viewed'); // Insights v1.0 Step 7
     _load();
   }
 

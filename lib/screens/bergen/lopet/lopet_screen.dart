@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io' show Platform;
@@ -622,6 +623,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       _fase = _Fase.spill;
       _pauseGrunn = null;
     });
+    Insights.i.track('game.started'); // Insights v1.0 Step 7
     _perf.start();
     _q?.runStarted();
     _yt.startRun(_q?.level.key ?? 'low');
@@ -1017,6 +1019,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
     _sluttMaalServer = null;
     final poeng = s.pointsFor(res.gates, personalBest: rekord);
     if (poeng > _ordrePoeng) _ordrePoeng = poeng;
+    // Insights v1.0 Step 7: once per run (the token is gone now, so a second call returns above).
+    Insights.i.track('game.ended', <String, Object?>{'score': poeng, 'reason': grunn});
     final maal = _maalFor(s, res, forBeste);
     void sett() {
       _sluttS = s;

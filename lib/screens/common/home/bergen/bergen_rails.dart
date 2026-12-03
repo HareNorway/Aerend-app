@@ -1,4 +1,4 @@
-import 'package:aerend_insights/aerend_insights.dart' show InsightsImpression;
+import 'package:aerend_insights/aerend_insights.dart' show InsightsImpression, InsightsTap;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -447,7 +447,8 @@ class BergenStoreRail extends StatelessWidget {
           itemId: '${list[i].id}',
           position: i,
           active: front,
-          child: _StoreCardBody(store: list[i], seed: i),
+          // Insights v1.0 Step 7: the home tap map (spec §3.5).
+          child: InsightsTap(element: 'home.store_card', withPosition: true, child: _StoreCardBody(store: list[i], seed: i)),
         ),
       ),
     );
@@ -929,10 +930,14 @@ class BergenProductRail extends StatelessWidget {
           itemId: '${list[i].id}',
           position: i,
           active: front,
-          child: _ProductCardBody(
-            product: list[i],
-            seed: i,
-            onAdd: () => onAdd(list[i]),
+          child: InsightsTap(
+            element: 'home.product_card',
+            withPosition: true,
+            child: _ProductCardBody(
+              product: list[i],
+              seed: i,
+              onAdd: () => onAdd(list[i]),
+            ),
           ),
         ),
       ),

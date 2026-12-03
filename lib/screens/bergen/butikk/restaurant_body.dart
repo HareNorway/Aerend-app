@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show InsightsTap;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -376,10 +377,11 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
 
   void _toKurv() => BergenRoutes.push(context, '/bergen/kurv');
 
-  void open(BergenMenuItem item, {bool mostOrdered = false}) {
+  void open(BergenMenuItem item, {bool mostOrdered = false, String from = 'store'}) {
     showProduktSheet(
       context,
       item: item,
+      from: from,
       api: widget.api,
       customerApi: widget.customerApi,
       readyMinutes: _detail?.readyMinutes ?? store.deliveryMinutes,
@@ -516,7 +518,8 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                     ),
                     Transform.translate(
                       offset: Offset(0, -22 * s),
-                      child: _CategoryRail(
+                      // Insights v1.0 Step 7: the store tap map (spec §3.5).
+                      child: InsightsTap(element: 'store.category_rail', withPosition: true, child: _CategoryRail(
                         names: _orbNavn,
                         active: _cat,
                         dx: _catDx,
@@ -552,7 +555,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                           // The detents already ticked each orb on its way to the front: no extra tick at release.
                           _bytt(_cat);
                         },
-                      ),
+                      )),
                     ),
                     Transform.translate(
                       offset: Offset(0, -22 * s),
@@ -632,7 +635,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                   child: OnbMaal(
                     id: 'butikk-kurv',
                     radius: 30,
-                    child: ButikkKurvBar(
+                    child: InsightsTap(element: 'store.cart_bar', withPosition: true, child: ButikkKurvBar(
                     lines: _lines,
                     count: _count,
                     total: _total,
@@ -640,7 +643,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                     mini: _mini,
                     onToggle: () => setState(() => _mini = !_mini),
                     onPay: _toKurv,
-                  ),
+                  )),
                   ),
                 ),
             ],
@@ -2915,12 +2918,16 @@ class _TilbudGrid extends StatelessWidget {
     );
   }
 
-  Widget _kort(BergenMenuItem i, int n) => _TilbudKort(
-    key: Key('a1_butikk_tilbud_${i.id}'),
-    item: i,
-    fase: .7 + n * .7,
-    onOpen: () => onOpen(i),
-    onAdd: () => onAdd(i),
+  Widget _kort(BergenMenuItem i, int n) => InsightsTap(
+    element: 'store.offer_card',
+    withPosition: true,
+    child: _TilbudKort(
+      key: Key('a1_butikk_tilbud_${i.id}'),
+      item: i,
+      fase: .7 + n * .7,
+      onOpen: () => onOpen(i),
+      onAdd: () => onAdd(i),
+    ),
   );
 }
 
@@ -3265,7 +3272,7 @@ class _Grid extends StatelessWidget {
   Widget _card(BergenMenuItem item, int n) => _KortInn(anim: inn, i: n, child: _card0(item, n));
 
   Widget _card0(BergenMenuItem item, int n) {
-    final kort = KurvFlyKort(child: _MenuCard(
+    final kort = KurvFlyKort(child: InsightsTap(element: 'store.menu_card', withPosition: true, child: _MenuCard(
     key: Key('a1_butikk_menu_${item.id}'),
     item: item,
     mostOrdered: item.id == mostOrderedId,
@@ -3275,7 +3282,7 @@ class _Grid extends StatelessWidget {
     onOpen: () => onOpen(item, mostOrdered: item.id == mostOrderedId),
     onPlus: () => onPlus(item),
     onMinus: () => onMinus(item),
-  ));
+  )));
     // Onboarding: the tour's «Trykk + på retten» marks this one dish (the
     // most ordered, else the first), not the whole panel.
     final legg = mostOrderedId != null ? item.id == mostOrderedId : n == 0;

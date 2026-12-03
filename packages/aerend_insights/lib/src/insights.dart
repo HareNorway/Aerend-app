@@ -92,6 +92,11 @@ class Insights {
   bool _useTimer = true;
   bool _paused = false;
 
+  /// The events Ærend Bud records off shift (plan D28): opening «Gå på vakt» is the start of a shift, and the only way
+  /// to see couriers who wanted to work and met a closed gate (spec §3.4, §7.6). Queued, sent with the next shift's
+  /// first flush; nothing else runs off shift.
+  static const Set<String> offShift = <String>{'shift.picker_opened'};
+
   /// Ærend Bud (spec T9: «recorded only on shift»): on with the shift, off when it ends. Off sends what waits once and
   /// stops the timer; nothing is queued while off. On starts a session (`how: shift`).
   Future<void> setActive(bool on) async {
@@ -119,7 +124,7 @@ class Insights {
   /// An event of the tracking plan. Behaviour events (everything but the consent change and a crash) are not queued
   /// at all without a yes (spec §3.2, TI7).
   void track(String name, [Map<String, Object?> props = const <String, Object?>{}, int? orderId, int? storeId, int? productId, String? screen]) {
-    if (!enabled) return;
+    if (!enabled && !(_paused && offShift.contains(name))) return;
     final InsightsEvent e = InsightsEvent(
       eventId: InsightsIds.uuid(),
       name: name,

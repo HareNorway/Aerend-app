@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -280,6 +281,8 @@ class _UtforskPoseSegmentState extends State<UtforskPoseSegment> {
   }
 
   Future<void> _apne(UtfPose p) async {
+    // Insights v1.0 Step 7. The bag's id is its product id.
+    Insights.i.track('surprise_bag.opened', <String, Object?>{'bag_id': '${p.id}'}, null, p.storeId > 0 ? p.storeId : null, p.id > 0 ? p.id : null);
     await visPoseArk(context, p, rules: _rules, onSikret: () {
       if (mounted) setState(() => _iKurven = {..._iKurven, p.id});
     });

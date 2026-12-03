@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights, InsightsTap;
 import '../../../bergen/lopet/lopet_data.dart';
 import '../../../../services/lopet_utboks.dart';
 import 'dart:async';
@@ -735,10 +736,12 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       row = id != null ? alle.where((o) => o['id'] == id).firstOrNull : (plass != null && plass < alle.length ? alle[plass] : null);
     }
     if (row is! Map) return;
+    // Insights v1.0 Step 7: a Hjem coupon opened (`offer.opened`; the free-delivery row is `free_delivery`).
+    Insights.i.track('offer.opened', <String, Object?>{'offer_id': frakt ? 'free_delivery' : '${row['id'] ?? ''}'});
     final store = row['store'] is Map ? row['store'] as Map : null;
     final storeId = (store?['id'] as num?)?.toInt();
     if (storeId != null) {
-      BergenRoutes.push(context, '/bergen/butikk/$storeId');
+      BergenRoutes.push(context, '/bergen/butikk/$storeId', arguments: const {'from': 'home'});
     } else {
       _toExplore();
     }
@@ -916,7 +919,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       pris: '0 kr',
       // The store's own threshold, open now — not a tonight-only campaign.
       merke: 'Åpen nå',
-      onTap: () => BergenRoutes.push(context, '/bergen/butikk/$id'),
+      onTap: () => BergenRoutes.push(context, '/bergen/butikk/$id', arguments: const {'from': 'home'}),
     );
   }
 
@@ -926,12 +929,16 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     final bag = _poser.isEmpty ? null : _poser.first;
     final kr = bag == null ? 0 : ((bag['price_ore'] as num?)?.toInt() ?? 0) ~/ 100;
     final verdi = bag == null ? 0 : ((bag['value_ore'] as num?)?.toInt() ?? 0) ~/ 100;
-    return HjemPoseKort(
-      tittel: BergenCopy.poseKortTittel,
-      igjen: BergenCopy.poseIgjen(_poser.length),
-      verdi: verdi > 0 ? BergenCopy.poseVerdi(verdi) : '',
-      kr: '$kr',
-      onTap: _trykkPose,
+    return InsightsTap(
+      element: 'home.bag_card',
+      withPosition: true,
+      child: HjemPoseKort(
+        tittel: BergenCopy.poseKortTittel,
+        igjen: BergenCopy.poseIgjen(_poser.length),
+        verdi: verdi > 0 ? BergenCopy.poseVerdi(verdi) : '',
+        kr: '$kr',
+        onTap: _trykkPose,
+      ),
     );
   }
 
@@ -1267,8 +1274,10 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// The revealed coupon's «Til butikken» / «Handle nå».
   void _tilPersonlig() => _medFersk(HjemSeksjon.tilbud, () {
         final id = _personlig?.butikkId;
+        // Insights v1.0 Step 7: the personal coupon opened.
+        Insights.i.track('offer.opened', <String, Object?>{'offer_id': 'personal:${_personlig?.id ?? ''}'});
         if (id != null) {
-          BergenRoutes.push(context, '/bergen/butikk/$id');
+          BergenRoutes.push(context, '/bergen/butikk/$id', arguments: const {'from': 'home'});
         } else {
           _toExplore();
         }
@@ -1748,7 +1757,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     BergenRoutes.pushOr(
       context,
       '/bergen/butikk/${s.id}',
-      arguments: {'name': s.name},
+      arguments: {'name': s.name, 'from': 'home'},
       orElse: () =>
           openScreen(context, StoreDetail(storeId: s.id, storeName: s.name)),
     );
@@ -1763,7 +1772,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     BergenRoutes.pushOr(
       context,
       '/bergen/butikk/${p.storeId}',
-      arguments: {'name': p.store, 'product_id': '${p.id}'},
+      arguments: {'name': p.store, 'product_id': '${p.id}', 'from': 'home'},
       orElse: () => openScreen(
         context,
         StoreDetail(storeId: p.storeId, storeName: p.store),
@@ -2398,7 +2407,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
             390,
             OnbMaal(
               id: 'kategorirad',
-              child: HjemHarness.probe('hjul', HjemKategoriHjul(
+              child: HjemHarness.probe('hjul', InsightsTap(element: 'home.category_wheel', withPosition: true, child: HjemKategoriHjul(
               kategorier: [
                 for (var k = 0; k < 5; k++)
                   HjemHjulKat(
@@ -2419,7 +2428,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                 if (c != null) _openCategory(c);
               },
               onSnart: _openSnart,
-              )),
+              ))),
             ),
           ),
         ),
@@ -2455,7 +2464,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                   builder: (context, d, _) => OnbMaal(
                     id: 'hurtig',
                     radius: 26,
-                    child: HjemHarness.probe('hurtig', HjemHurtigInngang(
+                    child: HjemHarness.probe('hurtig', InsightsTap(element: 'home.quick_entry', withPosition: true, child: HjemHurtigInngang(
                     linje: hurtigHjemLinje(d),
                     // Customer Step 14: the AI marks pill (design L2937) → «Bestill med en annen AI».
                     onAi: ClientFlags.on(ClientFlags.aiLinking) || AiStore.instance.harness ? () => AiArk.flyt(context, 'velg', fraHurtig: true) : null,
@@ -2465,7 +2474,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                         _shell?.switchToTab(BergenTab.cart.index);
                       }
                     },
-                  )),
+                  ))),
                   ),
                 ),
               ),
@@ -2501,10 +2510,14 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                   HjemHarness.probe('utforsk', ValueListenableBuilder<int>(
                     // Perf Step 7 (C3): the card alone follows the count.
                     valueListenable: _folgerNyeN,
-                    builder: (context, nye, _) => HjemUtforskKort(
-                      tittel: BergenCopy.exploreTitle,
-                      linje: nye > 0 ? BergenCopy.exploreNye(nye) : null,
-                      onTap: _toExplore,
+                    builder: (context, nye, _) => InsightsTap(
+                      element: 'home.explore_card',
+                      withPosition: true,
+                      child: HjemUtforskKort(
+                        tittel: BergenCopy.exploreTitle,
+                        linje: nye > 0 ? BergenCopy.exploreNye(nye) : null,
+                        onTap: _toExplore,
+                      ),
                     ),
                   )),
                 ),

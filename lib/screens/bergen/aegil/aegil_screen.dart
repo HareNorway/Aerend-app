@@ -1,3 +1,4 @@
+import '../../../services/insights/kunde_insights.dart';
 import '../lopet/lopet_data.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -358,6 +359,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
       if (turn != null) _vc.add(_svar('', turn));
       _tikk++;
     });
+    if (turn != null) KundeInsights.assistantUsed('intent'); // Insights v1.0 Step 7
     _rullNed();
   }
 
@@ -383,10 +385,12 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
     _rullNed();
     final t0 = DateTime.now();
     AegilTurn? turn;
+    var bruk = 'chat'; // Insights v1.0 Step 7: chat · chip · intent (never the text)
     try {
       final k = _ktx;
       final i = intent ?? _ventIntent;
       _ventIntent = null;
+      bruk = i != null ? 'intent' : (aegilChipId(tx) != null ? 'chip' : 'chat');
       turn = await _api.chat(text: tx, intent: i, storeId: k?.storeId, category: k?.category, recipient: k?.recipient, conversationId: _samtaleId, orderId: k?.orderId,
           chipId: i == null ? aegilChipId(tx) : null, screen: _skjerm, sessionId: _sesjon).timeout(const Duration(seconds: 20));
     } catch (_) {
@@ -408,6 +412,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
       _forslag = svar.forslag;
       _tikk++;
     });
+    if (turn != null) KundeInsights.assistantUsed(bruk);
     _rullNed();
   }
 
@@ -550,6 +555,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
       _verktoyNaa[id] = r.kort != null ? v.med(r.kort!.data) : v.med({'status': 'failed', 'error_copy': r.feil});
     });
     if (r.kort != null) {
+      KundeInsights.assistantUsed('tool', acted: true); // Insights v1.0 Step 7
       AeHaptikk.fast();
       await _kurvTall();
     }
@@ -590,7 +596,14 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
   }
 
   @override
-  void sporing(int orderId) => orderId > 0 ? BergenRoutes.push(context, '/bergen/sporing/$orderId') : _tilSporing();
+  void sporing(int orderId) {
+    KundeInsights.assistantUsed('tracking', acted: true); // Insights v1.0 Step 7
+    if (orderId > 0) {
+      BergenRoutes.push(context, '/bergen/sporing/$orderId');
+    } else {
+      _tilSporing();
+    }
+  }
 
   /// «Snakk med et menneske»: Hjelp, about the order the chat was opened from.
   @override
@@ -662,6 +675,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
     if (storeId == null || productId == null) return;
     final ok = await BergenCart.add(context, storeId: storeId, productId: productId, toast: '${linje?.name ?? s.headline ?? ''} ${AeCopy.iKurven}'.trim());
     if (!mounted || !ok) return;
+    KundeInsights.assistantUsed('add_item', acted: true); // Insights v1.0 Step 7
     unawaited(a3Try(() => _api.add(s.id)));
     setState(() => _lagt.add(s.id));
     unawaited(_lastKurv());
@@ -695,6 +709,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
     prefSetInt(prefCartCount, _kurv.lines.length);
     BergenCart.syncBadge(context, _kurv.lines.length);
     if (ok > 0) {
+      KundeInsights.assistantUsed('add_basket', acted: true); // Insights v1.0 Step 7
       aeConfirm();
       setState(() => _alleLagt.add(_kurvNokkel(kurv)));
       LfToast.show(context, '${AeCopy.varer(ok)} ${AeCopy.iKurven}');
@@ -703,6 +718,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
 
   @override
   Future<void> lagreDor(String note) async {
+    KundeInsights.assistantUsed('save_door', acted: true); // Insights v1.0 Step 7 (never the note)
     // Customer Step 9 (C4): the line is structured and written as the door profile of the
     // first saved address; the code stays for this order only (no consent asked here).
     final adresser = await a3Try(A3Services.addressList) ?? const [];
@@ -932,10 +948,14 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
   }
 
   @override
-  void aapneButikk(int storeId) => BergenRoutes.push(context, '/bergen/butikk/$storeId');
+  void aapneButikk(int storeId) {
+    KundeInsights.assistantUsed('open_store', acted: true); // Insights v1.0 Step 7
+    BergenRoutes.push(context, '/bergen/butikk/$storeId', arguments: const {'from': 'assistant'});
+  }
 
   @override
   void app(AeApp a) {
+    KundeInsights.assistantUsed('open_app', acted: true); // Insights v1.0 Step 7
     switch (a) {
       case AeApp.fiske:
         LopetPort.apne(context); // Points plan Step 7: Fjordløpet while a session is open

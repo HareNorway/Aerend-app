@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import '../../../services/lopet_utboks.dart';
 import '../lopet/lopet_data.dart';
 import '../poeng/poeng_kreditert.dart';
@@ -253,6 +254,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       _fsC.reverse();
     }
     CusBeacons.melde('tracking_fullscreen', screen: 'sporing', data: {'order_id': _id, 'on': on});
+    if (on) Insights.i.track('tracking.viewed', <String, Object?>{'fullscreen': true}, _id > 0 ? _id : null);
   }
 
   /// The top row and the time block (MSA §10): fade and rise 8 dp in the first 45 % when opening; fade back in during
@@ -365,6 +367,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final args = BergenRoutes.argsOf(context);
     _id = widget.orderId ?? int.tryParse(args['id'] ?? '') ?? 0;
     _fersk = widget.fersk || args['fersk'] == '1';
+    // Insights v1.0 Step 7: once when the screen opens.
+    Insights.i.track('tracking.viewed', <String, Object?>{'fullscreen': false}, _id > 0 ? _id : null);
     WidgetsBinding.instance.addObserver(this);
     final harnessSnap = kDebugMode && widget.preloaded == null && HjemHarness.sporingSnapshot != null ? _harnessPayload(HjemHarness.sporingSnapshot!) : null;
     if (harnessSnap != null) {

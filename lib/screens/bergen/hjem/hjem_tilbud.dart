@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show InsightsTap;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -387,7 +388,8 @@ class _HjemTilbudRadState extends State<HjemTilbudRad> with TickerProviderStateM
                             top: 0,
                             width: _w,
                             height: 168,
-                            child: _tilt(k - pos, k == _i, alle[k]),
+                            // Insights v1.0 Step 7: the home tap map (spec §3.5).
+                            child: InsightsTap(element: 'home.coupon', withPosition: true, child: _tilt(k - pos, k == _i, alle[k])),
                           ),
                     ],
                   );

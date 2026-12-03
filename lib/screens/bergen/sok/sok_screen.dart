@@ -347,7 +347,7 @@ class SokScreenState extends State<SokScreen> {
   void _pushStore(int id, String name) => BergenRoutes.pushOr(
     context,
     '/bergen/butikk/$id',
-    arguments: {'name': name},
+    arguments: {'name': name, 'from': 'search'},
     orElse: () => showBergenToast(context, BergenRoutes.kommerSnart),
   );
 
@@ -360,9 +360,10 @@ class SokScreenState extends State<SokScreen> {
     BergenRoutes.pushOr(
       context,
       '/bergen/butikk/${p.storeId}',
-      arguments: {'name': p.storeName, 'product_id': '${p.id}'},
+      arguments: {'name': p.storeName, 'product_id': '${p.id}', 'from': 'search'},
       orElse: () => showProduktSheet(
         context,
+        from: 'search',
         item: BergenMenuItem(
           id: p.id,
           name: p.name,

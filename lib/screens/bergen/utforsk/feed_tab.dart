@@ -1,4 +1,4 @@
-import 'package:aerend_insights/aerend_insights.dart' show InsightsImpression;
+import 'package:aerend_insights/aerend_insights.dart' show Insights, InsightsImpression;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -358,6 +358,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
 
   void _open(FeedTabItem item) {
     setState(() => _playing = null);
+    Insights.i.track('feed.post_opened', <String, Object?>{'post_id': item.id}); // Insights v1.0 Step 7
     // Partner Feed Step 9: an offer post opens its product, or the store's Tilbud section.
     if (item.isOffer) {
       FeedTilbud.aapne(
@@ -372,7 +373,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
     }
     final store = item.store;
     if (store != null) {
-      BergenRoutes.push(context, '/bergen/butikk/${store.id}', arguments: {'name': store.name});
+      BergenRoutes.push(context, '/bergen/butikk/${store.id}', arguments: {'name': store.name, 'from': 'feed'});
       return;
     }
     openScreen(context, PostDetailScreen(postId: item.id));

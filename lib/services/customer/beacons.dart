@@ -296,6 +296,8 @@ class CusBeacons {
         'platform': platform,
         'locale': locale,
         'device': device,
+        // Insights v1.0 Step 7: the build channel (store|testflight|internal|dev), so test builds stay apart.
+        'channel': KundeInsights.buildChannel,
         'dropped': dropped,
         'user_id': sign.userId,
         'access_token': sign.token,

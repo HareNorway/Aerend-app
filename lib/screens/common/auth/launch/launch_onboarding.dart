@@ -1,3 +1,4 @@
+import '../../../../services/insights/kunde_insights.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -249,6 +250,7 @@ class LaunchOnboardingState extends State<LaunchOnboarding> {
       _feil = false;
       _gen++;
     });
+    KundeInsights.onboardingStep(s.index, s.name); // Insights v1.0 Step 7
     if (s == LfSteg.kode) {
       Future.delayed(const Duration(milliseconds: 350), () {
         if (mounted && _steg == LfSteg.kode) _kodeFokus.requestFocus();

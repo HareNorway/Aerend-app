@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -193,6 +194,15 @@ class _AutomatScreenState extends State<AutomatScreen> {
         _pose = true;
         _poseSeq++;
       });
+      // Insights v1.0 Step 7: the bag the claw revealed.
+      final bags = _bags;
+      if (bags != null && _valg < bags.length) {
+        final bag = bags[_valg];
+        final storeId = (bag['store_id'] as num?)?.toInt();
+        final productId = int.tryParse('${bag['id']}');
+        Insights.i.track('surprise_bag.opened', <String, Object?>{'bag_id': '${bag['id']}'}, null, storeId != null && storeId > 0 ? storeId : null,
+            productId != null && productId > 0 ? productId : null);
+      }
     });
   }
 

@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights, InsightsTap;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -68,6 +69,7 @@ Future<void> showProduktSheet(
   List<BergenMenuItem> med = const [],
   String? storeName,
   int? leveringMin,
+  String from = 'store',
 }) {
   return Navigator.of(context).push<void>(
     PageRouteBuilder<void>(
@@ -92,6 +94,7 @@ Future<void> showProduktSheet(
           med: med,
           storeName: storeName,
           leveringMin: leveringMin,
+          from: from,
         )),
       ),
     ),
@@ -152,7 +155,11 @@ class ProduktSheet extends StatefulWidget {
     this.med = const [],
     this.storeName,
     this.leveringMin,
+    this.from = 'store',
   });
+
+  /// Insights v1.0 Step 7: where the product was opened from (`product.opened {from}`): `store` · `search` · `link` ….
+  final String from;
 
   /// Dispatch v1.1 (customer guide §8): the store's delivery line under the name — «{butikk} · {min} min», or
   /// «{butikk} · Bare henting nå» while delivery is closed ([DeliveryLine]). No name: no line.
@@ -210,6 +217,8 @@ class _ProduktSheetState extends State<ProduktSheet> {
   @override
   void initState() {
     super.initState();
+    Insights.i.track('product.opened', <String, Object?>{'from': widget.from}, null, widget.item.storeId > 0 ? widget.item.storeId : null,
+        widget.item.id > 0 ? widget.item.id : null); // Insights v1.0 Step 7
     // The heart's state (Bergen Step 9); logged out, the call is a no-op.
     if (OpsCustomerApi.authParams() != null) unawaited(FavouriteProducts.instance.ensureLoaded());
     _options = widget.options;
@@ -1040,7 +1049,7 @@ class _BottomBar extends StatelessWidget {
                     child: OnbMaal(
                       id: 'legg-ark',
                       radius: 26,
-                      child: OnbPressable(
+                      child: InsightsTap(element: 'product.add', withPosition: true, child: OnbPressable(
                       key: const Key('a1_butikk_produkt_legg'),
                       onTap: onAdd,
                       // TestFlight 6: the press is the design's `knTrykk` (squash + ground rings), not a 2 px nudge.
@@ -1102,7 +1111,7 @@ class _BottomBar extends StatelessWidget {
                           ),
                         ),
                       ),
-                      ),
+                      )),
                     )),
                   ),
                 ],

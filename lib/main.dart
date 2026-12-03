@@ -51,6 +51,7 @@ import 'screens/bergen/kit/bergen_perf.dart';
 import 'services/customer/beacons.dart';
 import 'services/insights/kunde_insights.dart';
 import 'package:aerend_insights/aerend_insights.dart' show Insights;
+import 'package:aerend_insights/crash.dart';
 
 //Created at 20/05/2021 11:30 AM
 
@@ -174,7 +175,9 @@ Future<void> main() async {
     if (online) await pushNotificationService.klargjor();
   });
 
-  runApp(MyApp(store));
+  // Insights v1.0 Step 7 (spec T16): crash reports through Sentry (EU) around the app; without a key it just runs.
+  await AerendCrash.start(
+      app: 'kunde', dsn: AerendCrash.dsn(kKundeSentryDsn), channel: KundeInsights.buildChannel, appRunner: () => runApp(MyApp(store)));
 }
 
 Future<String> _localTimeZone() async {
@@ -236,9 +239,11 @@ void _startBeacons() {
       FlutterError.presentError(details);
     }
   };
+  // Chains the handler set before, so nothing that installs a handler is lost.
+  final prevP = PlatformDispatcher.instance.onError;
   PlatformDispatcher.instance.onError = (error, stack) {
     CusBeacons.uncaught(error, stack);
-    return false;
+    return prevP?.call(error, stack) ?? false;
   };
 }
 
@@ -515,7 +520,8 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
             // hand-off link) on a cold start — the host is the first segment.
             if ((uri?.scheme == appUrlScheme || uri?.scheme == 'aerend') && uri?.host == 'bergen') {
               // Customer Step 15: the query stays (`/hurtig?mod=forrige`, the shortcuts).
-              final r = BergenRoutes.generate(RouteSettings(name: '/bergen${uri!.path}${uri.hasQuery ? '?${uri.query}' : ''}', arguments: settings.arguments));
+              // Insights v1.0 Step 7: `from: link` (store.opened / product.opened); the caller's arguments win.
+              final r = BergenRoutes.generate(RouteSettings(name: '/bergen${uri!.path}${uri.hasQuery ? '?${uri.query}' : ''}', arguments: settings.arguments ?? const {'from': 'link'}));
               if (r != null) return r;
             }
 
@@ -562,7 +568,7 @@ abstract final class _BergenLenker {
     _sub = links.uriLinkStream.listen((uri) {
       if (!((uri.scheme == appUrlScheme || uri.scheme == 'aerend') && uri.host == 'bergen')) return;
       if (forste != null && uri == forste && DateTime.now().difference(t0) < const Duration(seconds: 5)) return;
-      final r = BergenRoutes.generate(RouteSettings(name: '/bergen${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}'));
+      final r = BergenRoutes.generate(RouteSettings(name: '/bergen${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}', arguments: const {'from': 'link'}));
       if (r != null) navigatorKey.currentState?.push(r);
     }, onError: (_) {});
   }

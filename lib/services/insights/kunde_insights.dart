@@ -12,7 +12,11 @@ import '../../networking/api_http.dart';
 import '../../networking/ops/ops_customer_api.dart';
 import '../../utils/shared_pref_utill.dart';
 import '../customer/beacons.dart';
+import '../push_deep_link.dart';
 import '../../screens/bergen/kit/fane_bytte.dart';
+
+/// The aerend-kunde Sentry project's public client key (EU); used only by release builds without `--dart-define=SENTRY_DSN`.
+const String kKundeSentryDsn = 'https://22922d6b86d50071bf29d059f3bcdc31@o4512536246616064.ingest.de.sentry.io/4512536273092688';
 
 /// Insights v1.0 Step 5 (spec §3.2, §4): Ærend Kunde's side of the package. The batch goes to `POST /api/v1/events`
 /// gzipped, signed with the customer's `user_id` + `access_token` when logged in (the server takes the person from the
@@ -82,6 +86,40 @@ abstract final class KundeInsights {
   }
 
   static void route(String? name) => Insights.i.screen(screenKey(name) ?? tabScreen);
+
+  // ------------------------------------------------------------------ Step 7 events (spec §3.4 Kunde)
+
+  /// `push.opened` props from a tapped push's data: the campaign id when it is an admin campaign, and the push's kind
+  /// (`type` · `kind` · `notification_type`, at most 48 characters). Nothing else of the payload; null fields left out.
+  static Map<String, Object?> pushProps(Map<String, dynamic> nd) {
+    final String? campaign = PushDeepLink.campaignId(nd);
+    final String kind = '${nd['type'] ?? nd['kind'] ?? nd['notification_type'] ?? ''}'.trim();
+    return <String, Object?>{
+      if (campaign != null) 'campaign': campaign.length > 48 ? campaign.substring(0, 48) : campaign,
+      if (kind.isNotEmpty) 'kind': kind.length > 48 ? kind.substring(0, 48) : kind,
+    };
+  }
+
+  /// `push.opened` for a tapped push ([pushProps]).
+  static void pushOpened(Map<String, dynamic> nd) => Insights.i.track('push.opened', pushProps(nd));
+
+  /// `onboarding.step {step, key, skipped}`: the step shown (or the one the customer skipped from).
+  static Map<String, Object?> onboardingProps(int step, String? key, {bool skipped = false}) =>
+      <String, Object?>{'step': step, if (key != null && key.isNotEmpty) 'key': key, 'skipped': skipped};
+
+  static void onboardingStep(int step, String? key, {bool skipped = false}) =>
+      Insights.i.track('onboarding.step', onboardingProps(step, key, skipped: skipped));
+
+  /// `assistant.used {kind, acted}`: how Ægil was used (`chat` · `chip` · `intent`) or what the customer did with its
+  /// suggestion (`add_item` · `add_basket` · `tool` · `save_door` · `open_store` · `open_app` · `tracking`). Never the text.
+  static void assistantUsed(String kind, {bool acted = false}) =>
+      Insights.i.track('assistant.used', <String, Object?>{'kind': kind, 'acted': acted});
+
+  /// Where a store or product was opened from: the route argument `from`, else `other`.
+  static String from(Object? raw, [String fallback = 'other']) {
+    final String f = raw is String ? raw.trim() : '';
+    return f.isEmpty ? fallback : (f.length > 32 ? f.substring(0, 32) : f);
+  }
 
   static String? _os() {
     try {

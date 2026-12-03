@@ -1,3 +1,4 @@
+import '../../../services/insights/kunde_insights.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -170,6 +171,7 @@ class OnbRunde extends ChangeNotifier {
     }
     _t = Timer(const Duration(milliseconds: 200), () {
       if (start == 0) {
+        KundeInsights.onboardingStep(0, _steg[0].id); // Insights v1.0 Step 7
         _finn(0, 0);
       } else {
         // The harness jumps straight to a step: the sections before it count as done.
@@ -240,6 +242,7 @@ class OnbRunde extends ChangeNotifier {
         if (!_aktiv) return;
         final bytter = skjermNaa() != s.skjerm;
         i = til;
+        KundeInsights.onboardingStep(til, s.id); // Insights v1.0 Step 7
         fase = OnbFase.flytter;
         if (bytter) m = null;
         malId = null;
@@ -635,6 +638,7 @@ class OnbRunde extends ChangeNotifier {
   void avslutt() {
     hoppet = !ferdig;
     debugPrint('ONB_RUNDE hoppet over ved ${naa?.id}');
+    if (hoppet) KundeInsights.onboardingStep(i, naa?.id, skipped: true); // Insights v1.0 Step 7
     OnbStatus.instance.merkHoppet(i, naa?.id ?? '');
     _sporPos = pos == null;
     // Step 4: the peek «Jeg er her om du trenger meg» on Hjem afterwards (`_vkPeek`).

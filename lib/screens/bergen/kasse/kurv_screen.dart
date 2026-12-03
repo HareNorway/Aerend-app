@@ -1,4 +1,4 @@
-import 'package:aerend_insights/aerend_insights.dart' show Insights;
+import 'package:aerend_insights/aerend_insights.dart' show Insights, InsightsTap;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -1636,7 +1636,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 left: 16 * s,
                 right: 16 * s,
                 bottom: bottom,
-                child: OnbMaal(id: 'betspor', radius: 30, child: KurvBetal(key: _betalKey, total: _total(cart), busy: _placing, onPay: _pay, laastTekst: _betalingLaast ? KasseCopy.dsp_closed_title : null)),
+                child: OnbMaal(id: 'betspor', radius: 30, child: InsightsTap(element: 'checkout.pay', withPosition: true, child: KurvBetal(key: _betalKey, total: _total(cart), busy: _placing, onPay: _pay, laastTekst: _betalingLaast ? KasseCopy.dsp_closed_title : null))),
               ),
             // The Ægil-guide (L9495): what is missing to free delivery.
             if (cart != null)
@@ -1664,7 +1664,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         child: KurvTom(
           tilbud: [
             for (final p in _tilbud)
-              KurvTilbudRad(
+              // Insights v1.0 Step 7: the cart / checkout tap map (spec §3.5).
+              InsightsTap(element: 'cart.offer', withPosition: true, child: KurvTilbudRad(
                 key: Key('a1_kasse_tilbud_${p.productId}'),
                 navn: p.productName,
                 pris: KasseCopy.kr(p.amount),
@@ -1686,7 +1687,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                   );
                   if (ok) await _load();
                 },
-              ),
+              )),
           ],
           onBrowse: () {
             final shell = context.findAncestorStateOfType<HomeMainV1State>();
@@ -1761,8 +1762,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
           child: Column(
             children: [
               for (final l in cart.lines)
-                KurvLinje(line: l, onMinus: () => _changeQty(l, -1), onPlus: () => _changeQty(l, 1)),
-              KurvLeggMer(onTap: _tilButikk),
+                InsightsTap(element: 'cart.line', withPosition: true, child: KurvLinje(line: l, onMinus: () => _changeQty(l, -1), onPlus: () => _changeQty(l, 1))),
+              InsightsTap(element: 'cart.add_more', withPosition: true, child: KurvLeggMer(onTap: _tilButikk)),
             ],
           ),
         ),
@@ -1835,7 +1836,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
               // Design 21 Nov plan Step 2 (A2): «Beskjed til budet» (delivery) and «Beskjed til butikken» as
               // collapsible rows; the tips card follows, always.
               if (!_pickup)
-                KurvDorRad(
+                InsightsTap(element: 'checkout.door_row', withPosition: true, child: KurvDorRad(
                   aapen: _dorAapen,
                   onAapen: _settDorAapen,
                   controller: _door,
@@ -1847,7 +1848,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                   onKode: () => setState(() => _codeAtDoor = !_codeAtDoor),
                   // v3 §11.4.6 (Customer Step 11): a code order is never left at the door — without a receiver it goes back to the store.
                   kodeLinje: _codeAtDoor ? KasseCopy.cus_kasse_kode_retur : (total >= 300 ? KasseCopy.a1_kasse_kode_over('300') : KasseCopy.a1_kasse_kode_under),
-                ),
+                )),
               // Customer Step 9 (C1): the gift picked with Ægil rides with this store's order.
               if (GiftPending.current case final g? when g.storeId == cart.storeId)
                 KvGave(navn: g.name, til: g.toLabel, kort: g.cardText),
@@ -2030,7 +2031,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     } else {
       kvitt = n == 0 ? null : KasseCopy.a1_kasse_lev_kvitt_n(n, navn);
     }
-    return KurvButikkRad(
+    return InsightsTap(element: 'checkout.store_row', withPosition: true, child: KurvButikkRad(
       aapen: _butikkAapen,
       onAapen: (v) => setState(() => _butikkAapen = v),
       hent: hent,
@@ -2058,7 +2059,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         action: KasseCopy.a1_kasse_endre,
         onTap: _editFirma,
       ),
-    );
+    ));
   }
 }
 

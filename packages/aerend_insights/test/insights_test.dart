@@ -216,5 +216,11 @@ void main() {
     expect(t.batches.length, 1, reason: 'sent once when the shift ends');
     c.track('earnings.viewed');
     expect(c.queue.length, 0);
+    // Plan D28: opening «Gå på vakt» is the one event recorded off shift; it waits for the next shift's flush.
+    c.track('shift.picker_opened');
+    expect(c.queue.events.map((InsightsEvent e) => e.name), <String>['shift.picker_opened']);
+    final int sent = t.batches.length;
+    await c.flush();
+    expect(t.batches.length, sent, reason: 'nothing is sent off shift');
   });
 }

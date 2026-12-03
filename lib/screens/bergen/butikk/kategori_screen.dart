@@ -586,7 +586,7 @@ class _KategoriScreenState extends State<KategoriScreen> {
     BergenRoutes.pushOr(
       context,
       '/bergen/butikk/$id',
-      arguments: {'name': name},
+      arguments: {'name': name, 'from': 'category'},
       orElse: () => showBergenToast(context, BergenRoutes.kommerSnart),
     );
   }
@@ -597,7 +597,7 @@ class _KategoriScreenState extends State<KategoriScreen> {
     BergenRoutes.pushOr(
       context,
       '/bergen/butikk/${p.storeId}',
-      arguments: {'name': p.butikk, 'product_id': '${p.id}'},
+      arguments: {'name': p.butikk, 'product_id': '${p.id}', 'from': 'category'},
       orElse: () => showBergenToast(context, BergenRoutes.kommerSnart),
     );
   }

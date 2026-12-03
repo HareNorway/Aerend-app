@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'package:flutter/widgets.dart';
 
 import '../../../data/feed/feed_offer.dart';
@@ -117,6 +118,7 @@ abstract final class FeedTilbud {
   }) async {
     final m = maal(offer: offer, lenke: lenke, butikkId: butikkId, butikkNavn: butikkNavn);
     if (m == null) return;
+    Insights.i.track('offer.opened', <String, Object?>{'offer_id': offer.id}); // Insights v1.0 Step 7
     final storeId = int.tryParse(m.rute.split('/').last) ?? 0;
     if (!offer.ended) FeedAttribution.remember(storeId: storeId, postId: postId);
     final test = aapnetTest;
@@ -124,7 +126,7 @@ abstract final class FeedTilbud {
       test(m.rute, m.args);
       return;
     }
-    await BergenRoutes.push<dynamic>(context, m.rute, arguments: m.args);
+    await BergenRoutes.push<dynamic>(context, m.rute, arguments: <String, String>{...m.args, 'from': 'feed'});
   }
 
   /// «Legg i kurven» on a one-product offer: into the cart as today's card

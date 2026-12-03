@@ -1,3 +1,5 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
+import '../../../services/insights/kunde_insights.dart';
 import 'package:flutter/material.dart';
 import '../aegil/aegil_guide.dart';
 import 'package:flutter/services.dart';
@@ -68,6 +70,9 @@ class _ButikkScreenState extends State<ButikkScreen> {
   String? _category;
   int? _productId;
   String? _section;
+
+  /// Insights v1.0 Step 7: where the store was opened from (the route argument `from`; `other` when none).
+  String _from = 'other';
   BergenStoreInfo? _store;
   bool _missing = false;
   final GlobalKey<RestaurantButikkBodyState> _bodyKey = GlobalKey();
@@ -101,6 +106,7 @@ class _ButikkScreenState extends State<ButikkScreen> {
     _category = widget.category ?? args['category'];
     _productId = widget.productId ?? int.tryParse(args['product_id'] ?? '');
     _section = widget.section ?? args['section'];
+    _from = KundeInsights.from(args['from']);
     if (widget.preloaded != null) {
       _store = widget.preloaded;
       WidgetsBinding.instance.addPostFrameCallback(
@@ -118,6 +124,7 @@ class _ButikkScreenState extends State<ButikkScreen> {
       _store = store;
       _missing = store == null;
     });
+    if (store != null) Insights.i.track('store.opened', <String, Object?>{'from': _from, 'closed': !store.open}, null, _id > 0 ? _id : null);
     _openRequestedProduct();
   }
 
@@ -143,8 +150,10 @@ class _ButikkScreenState extends State<ButikkScreen> {
       }
       if (!mounted) return;
       final body = _bodyKey.currentState;
+      // product.opened: a product the route asked for counts where the store came from (search, a link …).
+      final from = _from == 'other' ? 'store' : _from;
       if (body != null) {
-        body.open(item);
+        body.open(item, from: from);
       } else if (store.kind == BergenStoreKind.fashion) {
         // The Mote page opens garments in the Klede sheet; a deep link too.
         showKledeSheet(context, item: item, api: _api, brand: item.categoryName);
@@ -157,6 +166,7 @@ class _ButikkScreenState extends State<ButikkScreen> {
           readyMinutes: store.deliveryMinutes,
           storeName: store.name,
           leveringMin: store.deliveryMinutes,
+          from: from,
         );
       }
     });
