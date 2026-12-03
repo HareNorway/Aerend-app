@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -65,6 +66,8 @@ abstract final class BergenCart {
         if (haptic) aeConfirm();
         prefSetInt(prefCartCount, response.countOrder);
         syncBadge(context, response.countOrder);
+        // Insights v1.0 (spec §3.4): every product surface adds through here — one `cart.item_added`.
+        Insights.i.track('cart.item_added', <String, Object?>{'quantity': quantity, 'cart_total': response.orderAmount}, null, storeId, productId);
         // Onboarding: the tour's «Legg til» mission counts successful adds.
         OnbRunde.instance.kurvLagt++;
         // The Ægil tip «Trykk + ved en rett …» has done its job.

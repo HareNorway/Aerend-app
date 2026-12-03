@@ -1,4 +1,5 @@
 // ignore_for_file: non_constant_identifier_names
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -980,6 +981,9 @@ bool minBioSensitiv(MinBio bio) {
 Future<({int? n, CusBio? bio, String? feil})> minBioLagreCus(CusApi api, MinBio bio, {required bool samtykke}) async {
   final r = await api.bioLagre(minBioKropp(bio), samtykke: samtykke, versjon: bio.kilde?.samtykkeVersjon ?? 'v1');
   if (r.bio == null) return (n: null, bio: null, feil: r.feil);
+  // Insights v1.0 (spec T8, TI11): only that the bio was saved — never a field of it (allergens and diets are health
+  // and religion).
+  Insights.i.track('bio.saved');
   await BioVentende.tom();
   return (n: bioEff(minBioFraCus(r.bio!)).tagger.length, bio: r.bio, feil: null);
 }

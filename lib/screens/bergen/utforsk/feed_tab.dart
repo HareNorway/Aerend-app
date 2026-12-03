@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show InsightsImpression;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -522,6 +523,12 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
         child: OnbMaal(
           id: i == 0 ? 'fpost' : 'fpost-$i',
           radius: 24,
+          // Insights v1.0 (spec §3.4): a post on the screen is an impression on the list «feed».
+          child: InsightsImpression(
+          list: 'feed',
+          itemType: 'post',
+          itemId: '${item.id}',
+          position: i,
           child: FeedPostCard(
           key: ValueKey('card-${item.id}'),
           item: item,
@@ -542,6 +549,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
           onStop: () => setState(() => _playing = null),
           showLikeCount: _config.likeCounts,
           showShare: _config.sharing,
+        ),
         ),
         ),
       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../bergen/insights/innsikt_samtykke.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -108,6 +110,10 @@ class HomeMainV1State extends State<HomeMainV1> {
     // shell, past the splash (the banner of the same answer lives here too); again on each new answer (resume).
     ClientFlags.agents.addListener(_oppdaterSjekk);
     WidgetsBinding.instance.addPostFrameCallback((_) => _oppdaterSjekk());
+    // Insights v1.0 Step 5 (spec §4): the consent question, once after login.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(InnsiktSamtykke.visHvisTrengs(context));
+    });
   }
 
   void _oppdaterSjekk() {

@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights, InsightsImpression;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -203,6 +204,7 @@ class SokScreenState extends State<SokScreen> {
 
   @override
   void dispose() {
+    _sendSok();
     _debounce?.cancel();
     _field.removeListener(_onChanged);
     _own?.dispose();
@@ -249,6 +251,26 @@ class SokScreenState extends State<SokScreen> {
     final result = await _api.search(q);
     if (!mounted || seq != _seq) return;
     setState(() => _treff = result);
+    _sist = (q.trim(), result.total);
+  }
+
+  // Insights v1.0 Step 5 (spec §3.4): the search the customer stayed on — sent when they press Enter, open a hit or
+  // leave, once per text (typing «s», «su», «sus» is one search). Its text is lower case and at most 60 characters
+  // (also cut on the server). Zero hits is what «search terms with no result» counts.
+  (String, int)? _sist;
+  String? _sendt;
+
+  void _sendSok() {
+    final s = _sist;
+    if (s == null || s.$1.isEmpty || s.$1 == _sendt) return;
+    _sendt = s.$1;
+    final String t = s.$1.toLowerCase();
+    Insights.i.track('search.submitted', <String, Object?>{'text': t.length > 60 ? t.substring(0, 60) : t, 'results': s.$2});
+  }
+
+  void _aapnet(String type, int id, int position) {
+    _sendSok();
+    Insights.i.track('search.result_opened', <String, Object?>{'position': position, 'item_type': type, 'item_id': '$id'});
   }
 
   void _onNav() {
@@ -300,6 +322,7 @@ class SokScreenState extends State<SokScreen> {
   void submit() {
     final q = _q;
     if (q.isEmpty) return;
+    _sendSok();
     SokScreen.remember(q);
     setState(() => _recent = SokScreen.readNylig());
     if (SokScreen.isWish(q) || (_treff?.isEmpty ?? false)) {
@@ -316,7 +339,12 @@ class SokScreenState extends State<SokScreen> {
     BergenRoutes.push<void>(context, kAegilRoute, arguments: {'q': q});
   }
 
-  void _openStore(int id, String name) => BergenRoutes.pushOr(
+  void _openStore(int id, String name) {
+    _aapnet('store', id, _treff?.butikker.indexWhere((SokButikk b) => b.id == id) ?? -1);
+    _pushStore(id, name);
+  }
+
+  void _pushStore(int id, String name) => BergenRoutes.pushOr(
     context,
     '/bergen/butikk/$id',
     arguments: {'name': name},
@@ -327,6 +355,7 @@ class SokScreenState extends State<SokScreen> {
   /// `produkt`), so «Legg til» lands the customer on the store page with the
   /// basket bar. Without the route, the sheet alone.
   void _openProduct(SokProdukt p) {
+    _aapnet('product', p.id, _treff?.produkter.indexOf(p) ?? -1);
     FocusManager.instance.primaryFocus?.unfocus();
     BergenRoutes.pushOr(
       context,
@@ -1514,12 +1543,19 @@ class _Results extends StatelessWidget {
               label: SokCopy.a1_sok_butikker_label,
               count: SokCopy.a1_sok_butikker(treff.butikker.length),
             ),
-            for (final b in treff.butikker) ...[
+            for (final (bi, b) in treff.butikker.indexed) ...[
               SizedBox(height: 8 * s),
-              _StoreRow(
-                key: ValueKey('b-${b.id}'),
-                butikk: b,
-                onTap: () => onStore(b),
+              // Insights v1.0 (spec §3.4): a hit on the screen is an impression on the list «search».
+              InsightsImpression(
+                list: 'search',
+                itemType: 'store',
+                itemId: '${b.id}',
+                position: bi,
+                child: _StoreRow(
+                  key: ValueKey('b-${b.id}'),
+                  butikk: b,
+                  onTap: () => onStore(b),
+                ),
               ),
             ],
           ],
@@ -1537,19 +1573,31 @@ class _Results extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: _ProductCard(
-                        key: ValueKey('p-${products[i].id}'),
-                        produkt: products[i],
-                        onAdd: () => onProduct(products[i]),
+                      child: InsightsImpression(
+                        list: 'search',
+                        itemType: 'product',
+                        itemId: '${products[i].id}',
+                        position: i,
+                        child: _ProductCard(
+                          key: ValueKey('p-${products[i].id}'),
+                          produkt: products[i],
+                          onAdd: () => onProduct(products[i]),
+                        ),
                       ),
                     ),
                     SizedBox(width: 10 * s),
                     Expanded(
                       child: i + 1 < products.length
-                          ? _ProductCard(
-                              key: ValueKey('p-${products[i + 1].id}'),
-                              produkt: products[i + 1],
-                              onAdd: () => onProduct(products[i + 1]),
+                          ? InsightsImpression(
+                              list: 'search',
+                              itemType: 'product',
+                              itemId: '${products[i + 1].id}',
+                              position: i + 1,
+                              child: _ProductCard(
+                                key: ValueKey('p-${products[i + 1].id}'),
+                                produkt: products[i + 1],
+                                onAdd: () => onProduct(products[i + 1]),
+                              ),
                             )
                           : const SizedBox.shrink(),
                     ),

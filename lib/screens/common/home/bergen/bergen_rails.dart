@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show InsightsImpression;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -439,7 +440,15 @@ class BergenStoreRail extends StatelessWidget {
         count: list.length,
         intervalMs: 5400,
         onOpen: (i) => onOpen(list[i]),
-        builder: (context, i, front) => _StoreCardBody(store: list[i], seed: i),
+        // Insights v1.0 (spec §3.4, §3.5): only the card facing the customer is an impression.
+        builder: (context, i, front) => InsightsImpression(
+          list: 'home_rail:stores',
+          itemType: 'store',
+          itemId: '${list[i].id}',
+          position: i,
+          active: front,
+          child: _StoreCardBody(store: list[i], seed: i),
+        ),
       ),
     );
   }
@@ -914,10 +923,17 @@ class BergenProductRail extends StatelessWidget {
         count: list.length,
         intervalMs: 6200,
         onOpen: (i) => onOpen(list[i]),
-        builder: (context, i, front) => _ProductCardBody(
-          product: list[i],
-          seed: i,
-          onAdd: () => onAdd(list[i]),
+        builder: (context, i, front) => InsightsImpression(
+          list: 'home_rail:products',
+          itemType: 'product',
+          itemId: '${list[i].id}',
+          position: i,
+          active: front,
+          child: _ProductCardBody(
+            product: list[i],
+            seed: i,
+            onAdd: () => onAdd(list[i]),
+          ),
         ),
       ),
     );

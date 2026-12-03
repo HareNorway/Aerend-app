@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show InsightsImpression;
 import 'dart:async';
 
 import 'dart:math' as math;
@@ -1151,7 +1152,13 @@ class _KategoriScreenState extends State<KategoriScreen> {
           child: KatKortStag(
             durationMs: 550,
             delayMs: (0.05 + math.min(n, 6) * 0.07) * 1000,
-            child: KatButikkModul(
+            // Insights v1.0 (spec §3.4): a store on the category list is an impression on the list «category».
+            child: InsightsImpression(
+              list: 'category',
+              itemType: 'store',
+              itemId: '${list[n].storeId ?? 0}',
+              position: n,
+              child: KatButikkModul(
               b: _butikkVis(list[n], n, pop),
               varer: _varerFor(list[n].storeId ?? 0),
               antall: _varerCache[list[n].storeId ?? 0]?.antall,
@@ -1161,6 +1168,7 @@ class _KategoriScreenState extends State<KategoriScreen> {
               seHeleMenyen: _slot == 0 ? KatModulCopy.seHeleMenyen : KatModulCopy.seAlleVarer,
               onTap: () => _openStore(list[n].storeId ?? 0, list[n].storeName ?? ''),
               onLegg: _leggModul,
+            ),
             ),
           ),
         ),

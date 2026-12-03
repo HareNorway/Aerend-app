@@ -1,0 +1,19 @@
+name: aerend_insights
+description: >-
+  Insights v1.0 (spec §3.2–§3.5): the one client of the tracking plan for Ærend Kunde, Ærend Bud and Ærend Partner.
+  Three calls (track, screen, impression), a capped queue on the phone, consent, sessions and taps. The same bytes live
+  in packages/aerend_insights of the three app repos (PACKAGE_HASH); edit one, run tool/sync.sh, never edit a copy.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: '>=3.32.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

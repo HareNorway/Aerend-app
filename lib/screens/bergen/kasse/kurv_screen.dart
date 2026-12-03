@@ -1,3 +1,4 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -543,6 +544,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       _premieData = _api.lastFreeDeliveryPremie;
       _outOfCoverage = _api.lastPreviewError == 'OUT_OF_COVERAGE';
     });
+    _meldKurv();
     // Dispatch v1: the gate on every load (the basket or the address may have changed).
     unawaited(_hentGate());
     if (_feeSettOre == null || cart.lines.length != _linjerSett) {
@@ -647,6 +649,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     setState(() => _gate = q);
+    _meldKurv();
     if (q?.isCourierFirst == true) {
       _gateTimer ??= Timer.periodic(const Duration(seconds: 60), (_) {
         if (!mounted || _placing || _pickup) return;
@@ -840,10 +843,13 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     setState(() => _cart = KurvState(lines: KurvSync.apply(cart.lines, l.cartId, q), storeId: cart.storeId, serviceCategoryId: cart.serviceCategoryId, count: cart.count));
     _sync.set(l.cartId, q);
+    // Insights v1.0 (spec §3.4): − / + in the basket.
+    Insights.i.track(delta > 0 ? 'cart.item_added' : 'cart.item_removed', <String, Object?>{'quantity': delta.abs(), 'cart_total': _cart?.subtotal}, null, cart.storeId, l.productId);
   }
 
   Future<void> _remove(KurvLine l) async {
     if (await _api.remove(l.cartId)) {
+      Insights.i.track('cart.item_removed', <String, Object?>{'quantity': l.quantity}, null, l.storeId, l.productId);
       prefSetInt(prefCartCount, (prefGetInt(prefCartCount) - 1).clamp(0, 999));
       if (mounted) BergenCart.syncBadge(context);
       await _load();
@@ -1069,6 +1075,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     if (chosen != null && mounted) {
       setState(() => _paymentType = chosen);
       prefSetInt(_prefBetaling, chosen);
+      Insights.i.track('payment.method_chosen', <String, Object?>{'method': _insightsMetode(chosen)});
     }
   }
 
@@ -1126,10 +1133,46 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  // ── Insights v1.0 (spec §3.4 Kunde, §5.4 unmet demand) ───────────────────
+
+  /// `checkout.blocked`: the reason in the spec's words, with the cart total (lost sales in kroner).
+  void _blokkert(String reason, KurvState cart) =>
+      Insights.i.track('checkout.blocked', <String, Object?>{'reason': reason, 'cart_total': cart.subtotal}, null, cart.storeId);
+
+  /// The method as the plan names it (never the card).
+  static String _insightsMetode(int paymentType) => switch (kasseApiPaymentType(paymentType)) {
+        3 => 'vipps',
+        2 => 'wallet',
+        _ => 'card',
+      };
+
+  String? _etaMeldt;
+
+  /// `cart.viewed` and `checkout.eta_shown`: once per basket (its lines and total), when the fee and the gate's window
+  /// are known. ETA in minutes from now to the window's start; pickup has no fee.
+  void _meldKurv() {
+    final cart = _cart;
+    if (cart == null || cart.isEmpty || _preview == null) return;
+    if (!_pickup && _gate == null) return;
+    final String sig = '${cart.storeId}|${cart.lines.length}|${cart.subtotal}|$_pickup';
+    if (_etaMeldt == sig) return;
+    final DateTime? fra = _gate?.windowFrom;
+    final bool forste = _etaMeldt == null || !_etaMeldt!.startsWith('${cart.storeId}|');
+    _etaMeldt = sig;
+    if (forste) Insights.i.track('cart.viewed', <String, Object?>{'cart_total': cart.subtotal, 'items': cart.lines.length}, null, cart.storeId);
+    Insights.i.track('checkout.eta_shown', <String, Object?>{
+      if (fra != null) 'eta_min': fra.difference(DateTime.now()).inMinutes.clamp(0, 24 * 60),
+      'fee': _pickup ? 0 : (_preview?.deliveryCost ?? 0),
+      'pickup': _pickup,
+    }, null, cart.storeId);
+  }
+
   Future<bool> _pay() async {
     final cart = _cart;
     if (cart == null || cart.isEmpty || _placing) return false;
+    if (_quoteRetry == 0 && _dspRetry == 0) Insights.i.track('checkout.started', <String, Object?>{'cart_total': cart.subtotal}, null, cart.storeId);
     if (_stengt) {
+      _blokkert('store_closed', cart);
       showBergenToast(
         context,
         _store!.paused ? KasseCopy.a1_kasse_pause_toast(_store!.name, _store!.reopensAt) : KasseCopy.a1_kasse_stengt_toast(_store!.name, _aapner),
@@ -1144,6 +1187,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     // Customer v2 Step 1: the engine has no zone for this address — pickup or the waitlist, before anything is placed.
     if (!_pickup && _outOfCoverage) {
+      _blokkert('zone_closed', cart);
       await _utenforDekning();
       return false;
     }
@@ -1151,6 +1195,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     // this guards a tap that comes through anyway). v3 Step 9 (review K1): a chosen scheduled slot is sold while
     // «Så fort som mulig» is closed — only ASAP is refused here.
     if (_gateLevering && _gateStengt && _valgtSlot.at == null) {
+      _blokkert('no_courier', cart);
       await _stengtArk();
       return false;
     }
@@ -1170,6 +1215,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     final min = _preview?.minOrderAmount ?? 0;
     if (!_pickup && min > 0 && cart.subtotal < min) {
+      _blokkert('under_minimum', cart);
       showBergenToast(context, KasseCopy.a1_kasse_min_ordre(KasseCopy.kr(min)));
       return false;
     }
@@ -1210,6 +1256,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       final http = (response?['http_status'] as num?)?.toInt();
       // Dispatch v1 (CONTRACT §1.2): 422 `DELIVERY_UNAVAILABLE` — nothing created or authorised; the closed state.
       if (code == 'DELIVERY_UNAVAILABLE' && (http == null || http == 422)) {
+        _blokkert('no_courier', cart);
         await _leveringOpptatt(DispatchQuote.fromJson(response?['quote']));
         return false;
       }
@@ -1266,10 +1313,12 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       // Kunde Glatt D6: the order was refused — a short buzz.
       AeHaptikk.feil();
       if (code == 'OUT_OF_COVERAGE') {
+        _blokkert('zone_closed', cart);
         await _utenforDekning();
         return false;
       }
       if (code == 'PD_OUTSIDE_RADIUS') {
+        _blokkert('zone_closed', cart);
         // Spec §8.2: the store does not deliver here — offer pickup.
         await showBergenArk<void>(
           context,
@@ -1289,6 +1338,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       return false;
     }
     final orderId = (response['order_id'] as num?)?.toInt() ?? 0;
+    // Insights v1.0 (spec §3.4, §3.6): the app's own word that an order was placed — checked each night against the
+    // server's orders per app version (the payment itself is a server fact).
+    Insights.i.track('order.placed_ui', <String, Object?>{'method': _insightsMetode(_paymentType)}, orderId > 0 ? orderId : null, cart.storeId);
     if (_codeAtDoor && orderId > 0) {
       await _customer.requestCode(orderId);
     }

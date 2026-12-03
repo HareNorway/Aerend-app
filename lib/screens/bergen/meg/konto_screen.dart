@@ -1,3 +1,5 @@
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
+import '../insights/innsikt_samtykke.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -276,6 +278,27 @@ class _KontoScreenState extends State<KontoScreen> {
                       AeHaptikk.settVibrasjon(_vib);
                     },
                   ),
+                  // Insights v1.0 Step 5 (spec §4, §12): one switch, and what is collected.
+                  _Rad(
+                    key: const Key('konto-innsikt'),
+                    tittel: InnsiktSamtykke.bryter,
+                    under: KontoTekst.innsiktSub,
+                    bryter: Insights.i.consent == true,
+                    bryterKey: const Key('konto-innsikt-switch'),
+                    onTap: () {
+                      final bool ja = Insights.i.consent != true;
+                      unawaited(Insights.i.setConsent(ja));
+                      setState(() {});
+                    },
+                  ),
+                  _Rad(
+                    key: const Key('konto-innsikt-hva'),
+                    tittel: KontoTekst.innsiktHva,
+                    pil: true,
+                    onTap: () => InnsiktSamtykke.vis(context).then((_) {
+                      if (mounted) setState(() {});
+                    }),
+                  ),
                   _Rad(
                     key: const Key('konto-hjelp'),
                     tittel: A3MegCopy.a3_meg_konto_hjelp,
@@ -452,6 +475,9 @@ class _Bryter extends StatelessWidget {
 /// Copy for Konto that A3MegCopy does not carry.
 abstract final class KontoTekst {
   static const String utseende = 'Utseende';
+  // Insights v1.0 (spec §4): under the switch, and the link to what is collected (the consent text).
+  static const String innsiktSub = 'Skjermer, knapper og søk · aldri reklame';
+  static const String innsiktHva = 'Hva samler vi inn?';
   static const String applePay = 'Apple Pay';
   static const String applePaySub = 'Face ID ved betaling';
   static const String kortUnder = 'Lagret kort';

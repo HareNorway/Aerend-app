@@ -6,6 +6,7 @@ import '../../networking/api_constant.dart';
 import '../../networking/api_http.dart';
 import '../../utils/shared_pref_utill.dart';
 import 'client_flags.dart';
+import '../insights/kunde_insights.dart';
 
 /// Customer plan Step 16: the client beacons and the per-version flags of the
 /// Agents plan's health module (MERGE-CONTRACT §5: `POST /api/agents/client_events`,
@@ -362,12 +363,26 @@ class CusSkjermObserver extends NavigatorObserver {
     return n.replaceAll(RegExp(r'/\d+'), '').replaceAll(RegExp(r'[?#].*'), '');
   }
 
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => naa = _navn(route) ?? naa;
+  // Insights v1.0 Step 5: the same normalised name is the screen of `screen.viewed` (sheets and dialogs are not screens).
+  static void _skjerm(Route<dynamic>? r) {
+    if (r is PageRoute) KundeInsights.route(naa);
+  }
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => naa = _navn(previousRoute) ?? naa;
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    naa = _navn(route) ?? naa;
+    _skjerm(route);
+  }
 
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => naa = _navn(newRoute) ?? naa;
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    naa = _navn(previousRoute) ?? naa;
+    _skjerm(previousRoute);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    naa = _navn(newRoute) ?? naa;
+    _skjerm(newRoute);
+  }
 }

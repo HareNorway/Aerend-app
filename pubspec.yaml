@@ -51,6 +51,9 @@ dependencies:
   # 2026-11-14: the order's live card on the Android lock screen (native, every engine).
   aerend_live_card:
     path: packages/aerend_live_card
+  # Insights v1.0 (plan Q6): the tracking client, the same bytes in the three app repos (PACKAGE_HASH).
+  aerend_insights:
+    path: packages/aerend_insights
   connectivity_plus: ^6.1.0
   google_sign_in: ^6.2.1
   sign_in_with_apple: ^6.1.1

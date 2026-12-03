@@ -49,6 +49,8 @@ import 'theme/lys/modus_avduk.dart';
 import 'screens/bergen/kit/bergen_toast.dart';
 import 'screens/bergen/kit/bergen_perf.dart';
 import 'services/customer/beacons.dart';
+import 'services/insights/kunde_insights.dart';
+import 'package:aerend_insights/aerend_insights.dart' show Insights;
 
 //Created at 20/05/2021 11:30 AM
 
@@ -161,6 +163,8 @@ Future<void> main() async {
   // after login) and the per-version flags / banner / min_version.
   await version;
   _startBeacons();
+  // Insights v1.0 Step 5: the tracking client (consent first; behaviour events only after a yes).
+  unawaited(KundeInsights.start(appVersion: cusAppVersion));
   // Lys plan (L10): the saved light/dark mode before the first frame, so there is no flash.
   await BergenModus.i.last();
 
@@ -315,11 +319,14 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _resumedFromBackground = true;
       // Customer Step 16: the beacons go out before the app sleeps.
       if (state == AppLifecycleState.paused) unawaited(CusBeacons.current?.flush() ?? Future.value());
+      // Insights v1.0: the screen time pauses, the queue is sent once and kept on the phone; no timer in the background.
+      if (state == AppLifecycleState.paused) unawaited(Insights.i.onBackground());
     }
     if (state == AppLifecycleState.resumed && _resumedFromBackground) {
       _resumedFromBackground = false;
       // Customer Step 16: the flags, banner and min_version again on resume.
       unawaited(ClientFlags.refresh());
+      Insights.i.onForeground();
       unawaited(CusBeacons.current?.loadFlags() ?? Future.value());
       WidgetsBinding.instance.addPostFrameCallback((_) {
         resumePendingVippsLoginIfNeeded();
