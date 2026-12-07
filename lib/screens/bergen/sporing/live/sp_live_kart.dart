@@ -327,6 +327,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   // The floor is learnt: a zoom-out pinch that no longer moves the camera for 200 ms. Wiped when the camera goes lower.
   double? _gulv;
   double? _utZoom;
+
+  /// The camera's zoom when this pinch's second finger came down; null once the camera zoomed in it (a pinch that
+  /// moves the map is not one at the floor) or once it has been judged.
+  double? _knipZ0;
   double _utT = 0;
 
   /// Min zoom as the globe and the world map see it: `map_min_zoom`, or the map's own higher floor once learnt.
@@ -1416,6 +1420,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     if (_pekere.length == 2) {
       _pinchD0 = (_pekere.values.first - _pekere.values.last).distance;
       _utZoom = null; // each pinch judges the floor from its own start
+      _knipZ0 = (_cam ?? _startKamera)?.zoom;
     }
     // A touch: the map's clock now (the ticker may rest), and frames again.
     final naa = _naaT();
@@ -1446,9 +1451,19 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       } else if (d1 / d0 < .92) {
         final zoom = (_cam ?? _startKamera)?.zoom ?? 20;
         _laerGulv(zoom);
-        if (_klode.vedMin(t: _naaT(), zoom: zoom, minZoom: _gulvZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
+        final z0 = _knipZ0;
+        if (z0 != null && zoom < z0 - .02) _knipZ0 = null; // the map zooms: not at the floor
+        // The first new pinch out the map no longer follows opens it; [vedMin] stays for a floor reached at
+        // `map_min_zoom` itself (and the design's wheel-like rule).
+        final vedGulv = z0 != null && _knipZ0 != null && _klode.knipUtVedGulv(t: _naaT(), z0: z0, zoom: zoom, forhold: d1 / d0, minZoom: _minZoom, kanApne: _kanApne && _verdensZoom);
+        if (vedGulv) {
+          _knipZ0 = null;
+          _gulv = zoom;
+        }
+        if (vedGulv || _klode.vedMin(t: _naaT(), zoom: zoom, minZoom: _gulvZoom, zoomerUt: true, kanApne: _kanApne && _verdensZoom)) {
           widget.onHendelse?.call('tracking_globe_opened', {'order_id': _s.orderId, 'source': 'zoom'});
           _sett(() {});
+          _vekk();
         }
       }
     }

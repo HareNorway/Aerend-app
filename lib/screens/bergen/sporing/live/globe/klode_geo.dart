@@ -115,6 +115,17 @@ class KlodeStyring {
     return false;
   }
 
+  /// A new pinch out while the camera no longer zooms out: the map stands at its floor, so the globe opens — on the
+  /// first such pinch (live map fix 2026-12-07; it took three: [vedMin] needs the floor learnt mid-pinch from a 200 ms
+  /// stall, then a second gesture). [z0]: the camera's zoom when the second finger came down; [zoom]: now;
+  /// [forhold]: the fingers' distance against their start. Past a 15 % squeeze the camera would have zoomed out
+  /// ≥ 0.23 levels if it could; it moved less than 0.02 — the floor. Within [minZoom] + 3 only (Google's floor depends
+  /// on the map view's size; higher is a camera that is simply not answering), and not in the 1.5 s after a close.
+  bool knipUtVedGulv({required double t, required double z0, required double zoom, required double forhold, required double minZoom, required bool kanApne}) {
+    if (apen || laast(t) || forhold > .85 || z0 > minZoom + 3 || zoom < z0 - .02) return false;
+    return kanApne && apne(t, 'zoom');
+  }
+
   bool apne(double t, String fra) {
     if (apen) return false;
     apen = true;

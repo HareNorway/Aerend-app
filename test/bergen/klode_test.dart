@@ -51,6 +51,20 @@ void main() {
     expect(ikke.vedMin(t: .8, zoom: 2, minZoom: 2, zoomerUt: true, kanApne: false), isFalse, reason: 'not at the door, not for self-delivery');
   });
 
+  test('opens on the first new pinch out the camera no longer follows (live map fix 2026-12-07; it took three)', () {
+    final k = KlodeStyring();
+    // Google's own floor above map_min_zoom (2): the camera stands at 3.4 while the fingers squeeze.
+    expect(k.knipUtVedGulv(t: 1, z0: 3.4, zoom: 3.4, forhold: .9, minZoom: 2, kanApne: true), isFalse, reason: 'under 15 %: could still be noise');
+    expect(k.knipUtVedGulv(t: 1, z0: 3.4, zoom: 3.25, forhold: .8, minZoom: 2, kanApne: true), isFalse, reason: 'the camera zooms: not the floor');
+    expect(k.knipUtVedGulv(t: 1, z0: 9, zoom: 9, forhold: .8, minZoom: 2, kanApne: true), isFalse, reason: 'far above any floor');
+    expect(k.knipUtVedGulv(t: 1, z0: 3.4, zoom: 3.4, forhold: .8, minZoom: 2, kanApne: false), isFalse, reason: 'not at the door, not for self-delivery');
+    expect(k.knipUtVedGulv(t: 1, z0: 3.4, zoom: 3.39, forhold: .8, minZoom: 2, kanApne: true), isTrue);
+    expect((k.apen, k.kilde), (true, 'zoom'));
+    expect(k.lukk(2, 'zoom'), 'zoom');
+    expect(k.knipUtVedGulv(t: 3, z0: 3.4, zoom: 3.4, forhold: .8, minZoom: 2, kanApne: true), isFalse, reason: 'locked 1.5 s after a close');
+    expect(k.knipUtVedGulv(t: 3.6, z0: 3.4, zoom: 3.4, forhold: .8, minZoom: 2, kanApne: true), isTrue);
+  });
+
   test('closes: idle globe_idle_s, a pinch past 18 %, a tap outside Ægil; a tap on him rings; touches locked 1.5 s', () {
     final k = KlodeStyring(idleS: 8)..apne(0, 'zoom');
     expect(k.tikk(7.9), isNull);

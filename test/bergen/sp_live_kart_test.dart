@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show GoogleMap;
+import 'package:google_maps_flutter/google_maps_flutter.dart' show CameraPosition, GoogleMap, LatLng;
 
 import 'package:aerend_customer/data/ops/tracking_models.dart';
 import 'package:aerend_customer/data/ops/tracking_snapshot.dart';
@@ -191,6 +191,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(k.currentState!.klodeApen, isFalse);
     expect(hendelser, contains('tracking_globe_closed'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  });
+
+  testWidgets('at the floor the first new pinch out opens the globe; a pinch that still zooms the map does not', (tester) async {
+    // Live map fix 2026-12-07: it took three pinches at the floor (the floor learnt mid-pinch, then a new gesture).
+    final hendelser = <String>[];
+    final k = await pump(tester, snap(flags: {'world_zoom': true, 'globe': true}), hendelser: hendelser);
+    final c = tester.getCenter(find.byType(SpLiveKart));
+    CameraPosition cam(double z) => CameraPosition(target: const LatLng(60.39, 5.32), zoom: z);
+    Future<void> knip({double? fra, double? til}) async {
+      final a = await tester.startGesture(c - const Offset(60, 0), pointer: 21);
+      final b = await tester.startGesture(c + const Offset(60, 0), pointer: 22);
+      await tester.pump(const Duration(milliseconds: 30));
+      for (var i = 1; i <= 5; i++) {
+        await a.moveBy(const Offset(6, 0));
+        await b.moveBy(const Offset(-6, 0));
+        // The map answers the squeeze (it zooms out) or stands at its floor.
+        if (fra != null && til != null) k.currentState!.debugKamera(cam(fra + (til - fra) * i / 5));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await a.up();
+      await b.up();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // A pinch that zooms the map (4.0 → 3.4, reaching Google's floor): no globe yet.
+    k.currentState!.debugKamera(cam(4));
+    await knip(fra: 4, til: 3.4);
+    expect(k.currentState!.klodeApen, isFalse, reason: 'the map moved in this pinch');
+    // The next pinch out: the camera stands at 3.4 — the globe opens.
+    await knip();
+    expect(k.currentState!.klodeApen, isTrue);
+    expect(hendelser.where((h) => h == 'tracking_globe_opened'), hasLength(1));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
