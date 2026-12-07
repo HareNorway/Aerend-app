@@ -104,7 +104,7 @@ void main() {
       return rammer - r0;
     }
 
-    testWidgets('riding: 20 frames a second (was 30 on every vsync), the shader at 20 fps and half the pixel budget', (tester) async {
+    testWidgets('riding: 20 frames a second (was 30 on every vsync), the shader at 20 fps, 2 px a dp in the card', (tester) async {
       await vis(tester, fart: 1);
       await kjor(tester, 1);
       final st = key.currentState!;
@@ -118,7 +118,11 @@ void main() {
       expect(st.psi - psi0, closeTo(3 * 5, .2), reason: 'the globe rolls 3° a second at cruise, as before');
       expect(st.hviler, isFalse);
       final gl = tester.widget<SpGl>(find.byKey(const Key('sp-klode-gl')));
-      expect((gl.fullMs, gl.liteMs, gl.budsjett, gl.pause), (50.0, 50.0, 150000.0, false));
+      expect((gl.fullMs, gl.liteMs, gl.budsjett, gl.pause), (50.0, 50.0, 620000.0, false));
+      // Live map fix 2026-12-07: 150 000 was 1 px a dp in the card (blurry on a 3× screen); the land mask is sampled
+      // bilinear, as the design's LINEAR — nearest showed the coast's texels as steps.
+      expect(gl.budsjett / (362 * 420), greaterThanOrEqualTo(4), reason: '2 px a dp in the 362 × 420 card');
+      expect(gl.tex.single.filter, FilterQuality.low);
     });
 
     testWidgets('standing: no ticks, no rebuilds, the shader paused — until he moves, the pin moves or the bell rings', (tester) async {

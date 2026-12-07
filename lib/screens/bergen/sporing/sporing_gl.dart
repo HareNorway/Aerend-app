@@ -65,17 +65,23 @@ class SpPal {
 /// prototype samples it at (its mip level), or nothing (a store without a
 /// logo) — then the slot gets a clear pixel and the scene's «ok» flag is 0.
 class SpGlTex {
-  const SpGlTex(this.provider);
+  const SpGlTex(this.provider, {this.filter = FilterQuality.none});
 
   /// An asset decoded at exactly [w] × [h] (the prototype stretches its
   /// sprites into a 512² canvas; ours are square too).
-  SpGlTex.asset(String path, int w, int h) : provider = ResizeImage(AssetImage(path), width: w, height: h, policy: ResizeImagePolicy.exact);
+  SpGlTex.asset(String path, int w, int h) : provider = ResizeImage(AssetImage(path), width: w, height: h, policy: ResizeImagePolicy.exact), filter = FilterQuality.none;
 
   /// A network image (the store's logo) decoded at [size]², read through the disk cache ([BergenBilde.kilde]).
   SpGlTex.net(String? url, int size)
-    : provider = url == null || url.isEmpty ? null : ResizeImage(BergenBilde.kilde(url), width: size, height: size, policy: ResizeImagePolicy.exact);
+    : provider = url == null || url.isEmpty ? null : ResizeImage(BergenBilde.kilde(url), width: size, height: size, policy: ResizeImagePolicy.exact),
+      filter = FilterQuality.none;
 
   final ImageProvider? provider;
+
+  /// How the shader samples it: [FilterQuality.none] (nearest, Flutter's own default) keeps the sprite scenes as they
+  /// are; a mask the shader thresholds — the globe's land — needs [FilterQuality.low] (bilinear) or its edges show
+  /// the texels as steps (live map fix, 2026-12-07; the design samples it LINEAR).
+  final FilterQuality filter;
 }
 
 /// Writes a scene's uniforms after `uRes`, `uDpr` and `uT`: [f] sets the next
@@ -598,6 +604,8 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
     return bk.ferdig ? _dlLiv : null;
   }
 
+  FilterQuality _filter(int k) => k < widget.tex.length ? widget.tex[k].filter : FilterQuality.none;
+
   void _render() {
     final sh = _shader;
     if (sh == null || !mounted) return;
@@ -627,7 +635,7 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
       widget.uniforms(f, _t, _age ?? _sw.elapsedMicroseconds / 1e6, (k) => k < _img.length && _img[k] != null);
       if (dl == null) {
         for (var k = 0; k < _img.length; k++) {
-          sh.setImageSampler(k, _img[k] ?? _blank());
+          sh.setImageSampler(k, _img[k] ?? _blank(), filterQuality: _filter(k));
         }
       } else {
         final b = _dlBake!.bilder, sm = widget.deling!.samplere;
@@ -671,7 +679,7 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
     final full = Rect.fromLTWH(0, 0, pw.toDouble(), ph.toDouble());
     void tex(ui.FragmentShader s) {
       for (var k = 0; k < _img.length; k++) {
-        s.setImageSampler(k, _img[k] ?? _blank());
+        s.setImageSampler(k, _img[k] ?? _blank(), filterQuality: _filter(k));
       }
     }
 

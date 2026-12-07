@@ -18,7 +18,7 @@ import 'klode_geo.dart';
 /// foot down when standing; 50 % when old; the home pin on the rim at 27° + 63° × left/3000 m (rate 3); the bell on a
 /// tap on him. Northern lights in Kveld, the rain cloud over Bergen in Regn.
 ///
-/// Heat review 2026-12-01 (fix H): 20 fps (it was 30), the shader at half the pixel budget (150 000), and nothing at
+/// Heat review 2026-12-01 (fix H): 20 fps (it was 30), and nothing at
 /// all while Ægil stands — no ticks, no rebuilds, the shader's clock paused (the clouds wait with him) — until he
 /// moves, the pin has somewhere to go, the bell rings or a finger comes down.
 class SpKlode extends StatefulWidget {
@@ -56,7 +56,8 @@ class SpKlode extends StatefulWidget {
 
   /// The land mask baked from the design's Natural Earth file (`tool/bake_globe_land.py`).
   static const String landmaske = 'assets/images/sporing/klode_land.png';
-  static final List<SpGlTex> _tex = [const SpGlTex(AssetImage(landmaske))];
+  /// Sampled bilinear (the design's LINEAR): nearest showed every texel of the coast as a step.
+  static final List<SpGlTex> _tex = [const SpGlTex(AssetImage(landmaske), filter: FilterQuality.low)];
 
   @override
   State<SpKlode> createState() => SpKlodeState();
@@ -67,8 +68,11 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
   /// 20 frames a second (heat review 2026-12-01; the shader takes the same step).
   static const double steg = 1 / 20;
 
-  /// The shader's pixel budget in the `full` tier.
-  static const double budsjett = 150000;
+  /// The shader's pixel budget in the `full` tier: 2 px a dp in the card (362 × 420 × 4 ≈ 608 000; fullscreen gets
+  /// ≈ 1.3). 150 000 (heat review fix H) was 1 px a dp, stretched three times on a 3× screen — the blur of the device
+  /// report 2026-12-07. The globe is short-lived (it closes after `globe_idle_s` untouched, and draws nothing while
+  /// Ægil stands), so its pixels are not the map's standing heat; `lite` still takes 55 % ([BergenPerf.shaderBudget]).
+  static const double budsjett = 620000;
 
   late final Ticker _ticker;
   late final SpTakt _takt;
