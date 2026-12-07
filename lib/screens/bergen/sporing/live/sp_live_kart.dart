@@ -1495,6 +1495,12 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   Set<Circle> get sirkler => _sirkler;
   @visibleForTesting
   KameraFolger get folger => _folger;
+
+  /// Tests: whether the globe is open, and opening it the way the design's tweak does (no map controller in tests).
+  @visibleForTesting
+  bool get klodeApen => _klode.apen;
+  @visibleForTesting
+  void debugApneKlode() => _klodeApne('tweak');
   @visibleForTesting
   MotionFrame? get ramme => _f;
 
@@ -1584,7 +1590,16 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
             Positioned.fill(
               child: IgnorePointer(
                 ignoring: !_klode.apen,
-                child: Opacity(
+                // The open globe wins the hit test over the map, so the map's Listener never saw a finger on it and a
+                // pinch could not close it (device report 2026-12-07: «the globe feels stuck»). The same handlers
+                // here: a pinch out past 18 % closes it ([KlodeStyring.knip]), every touch keeps it open
+                // ([KlodeStyring.rort]); the globe's own Listener still takes the taps (the bell, a tap to close).
+                child: Listener(
+                  onPointerDown: _ned,
+                  onPointerMove: _flytt,
+                  onPointerUp: _opp,
+                  onPointerCancel: _opp,
+                  child: Opacity(
                   opacity: _klodeA * _klodeA * (3 - 2 * _klodeA),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(SpLiveTokens.kortRadius * (1 - fs)),
@@ -1605,6 +1620,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
                       ),
                     ),
                   ),
+                ),
                 ),
               ),
             ),

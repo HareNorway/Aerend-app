@@ -154,6 +154,48 @@ void main() {
     expect(hendelser, contains('tracking_recenter'));
   });
 
+  testWidgets('the open globe takes a pinch: past 18 % it closes (tracking_globe_closed), a touch keeps it open', (tester) async {
+    // Live map fix 2026-12-07: the globe won the hit test, the map's Listener never saw the fingers, the pinch did
+    // nothing and only a tap or the idle close ended it («the globe feels stuck»).
+    final hendelser = <String>[];
+    final k = await pump(tester, snap(flags: {'world_zoom': true, 'globe': true}), hendelser: hendelser);
+    k.currentState!.debugApneKlode();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(k.currentState!.klodeApen, isTrue);
+    expect(hendelser, contains('tracking_globe_opened'));
+    final c = tester.getCenter(find.byKey(const Key('sp-klode-gl')));
+    // A small pinch (10 %) keeps it open.
+    var a = await tester.startGesture(c - const Offset(40, 0), pointer: 11);
+    var b = await tester.startGesture(c + const Offset(40, 0), pointer: 12);
+    await tester.pump(const Duration(milliseconds: 50));
+    await a.moveBy(const Offset(-4, 0));
+    await b.moveBy(const Offset(4, 0));
+    await tester.pump(const Duration(milliseconds: 50));
+    await a.up();
+    await b.up();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(k.currentState!.klodeApen, isTrue, reason: 'under 18 %');
+    // Out past 18 %: closed.
+    a = await tester.startGesture(c - const Offset(40, 0), pointer: 13);
+    b = await tester.startGesture(c + const Offset(40, 0), pointer: 14);
+    await tester.pump(const Duration(milliseconds: 50));
+    for (var i = 0; i < 4; i++) {
+      await a.moveBy(const Offset(-5, 0));
+      await b.moveBy(const Offset(5, 0));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await a.up();
+    await b.up();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(k.currentState!.klodeApen, isFalse);
+    expect(hendelser, contains('tracking_globe_closed'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  });
+
   testWidgets('Step 17: at the door — no box, no wedge; the card «Budet er her!» with the button; the rings', (tester) async {
     var signal = 0;
     final k = await pump(tester, snap(status: 'at_door', state: 'arrived_customer', arrival: {'by': 'geofence', 'distance_m': 12}, sM: lengde - 5), signal: () => signal++, kommerNed: () async => true);
