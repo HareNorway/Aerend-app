@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aerend_customer/screens/bergen/kit/bergen_perf.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/globe/klode_geo.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/globe/sp_klode.dart';
 import 'package:aerend_customer/screens/bergen/sporing/live/tracking_motion.dart' show Kjoretoy;
@@ -118,21 +119,23 @@ void main() {
       return rammer - r0;
     }
 
-    testWidgets('riding: 20 frames a second (was 30 on every vsync), the shader at 20 fps, 2 px a dp in the card', (tester) async {
+    testWidgets('riding: 30 frames a second, never on the vsyncs between; the shader at 30 fps, 2 px a dp in the card', (tester) async {
       await vis(tester, fart: 1);
       await kjor(tester, 1);
       final st = key.currentState!;
       final t0 = st.tikk, r0 = st.rammer, psi0 = st.psi;
       final n = await kjor(tester, 5);
-      expect(st.rammer - r0, inInclusiveRange(97, 102), reason: '20 a second (was 150 in 5 s)');
-      expect(st.tikk - t0, inInclusiveRange(97, 104), reason: 'no callback on the vsyncs between (was 300)');
+      // Live map fix 2026-12-07: 30 a second on a cool phone (fix H had 20 everywhere: the roll read as stutter).
+      expect(st.rammer - r0, inInclusiveRange(147, 152), reason: '30 a second');
+      expect(st.tikk - t0, inInclusiveRange(147, 154), reason: 'no callback on the vsyncs between (300 at 60 Hz)');
       debugPrint('PERF_KLODE_TEST riding 5 s at 60 Hz: frames $n · ticks ${st.tikk - t0} · rebuilds ${st.rammer - r0}');
       // (No bound on the frames here: the test's software renderer takes longer than a step to draw the shader, so
       // its host never gets to sleep between two steps. On a phone it does.)
       expect(st.psi - psi0, closeTo(3 * 5, .2), reason: 'the globe rolls 3° a second at cruise, as before');
       expect(st.hviler, isFalse);
       final gl = tester.widget<SpGl>(find.byKey(const Key('sp-klode-gl')));
-      expect((gl.fullMs, gl.liteMs, gl.budsjett, gl.pause), (50.0, 50.0, 620000.0, false));
+      expect(gl.fullMs, closeTo(1000 / 30, 1e-9));
+      expect((gl.liteMs, gl.budsjett, gl.pause), (50.0, 620000.0, false));
       // Live map fix 2026-12-07: 150 000 was 1 px a dp in the card (blurry on a 3× screen); the land mask is sampled
       // bilinear, as the design's LINEAR — nearest showed the coast's texels as steps.
       expect(gl.budsjett / (362 * 420), greaterThanOrEqualTo(4), reason: '2 px a dp in the 362 × 420 card');
@@ -160,7 +163,7 @@ void main() {
       final r1 = st.rammer;
       st.ring();
       await kjor(tester, 2);
-      expect(st.rammer - r1, inInclusiveRange(15, 20), reason: '0.8 s at 20 a second');
+      expect(st.rammer - r1, inInclusiveRange(22, 30), reason: '0.8 s at 30 a second');
       expect(st.hviler, isTrue);
 
       // An old position: he stands (50 %), whatever the speed says.
@@ -175,6 +178,18 @@ void main() {
       expect(st.hviler, isFalse);
       expect(st.psi, greaterThan(psi1 + 2));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a warm phone keeps 20 a second while he rides, and the shader takes the same step', (tester) async {
+      BergenPerf.varme.value = 1;
+      addTearDown(() => BergenPerf.varme.value = 0);
+      await vis(tester, fart: 1);
+      await kjor(tester, 1);
+      final st = key.currentState!;
+      final r0 = st.rammer;
+      await kjor(tester, 5);
+      expect(st.rammer - r0, inInclusiveRange(97, 102), reason: '20 a second');
+      expect(tester.widget<SpGl>(find.byKey(const Key('sp-klode-gl'))).fullMs, 50.0);
     });
 
     testWidgets('a tap on him while he stands still reaches the map; a long press does not', (tester) async {

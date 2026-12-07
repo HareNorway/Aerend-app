@@ -18,8 +18,7 @@ import 'klode_geo.dart';
 /// foot down when standing; 50 % when old; the home pin on the rim at 27° + 63° × left/3000 m (rate 3); the bell on a
 /// tap on him. Northern lights in Kveld, the rain cloud over Bergen in Regn.
 ///
-/// Heat review 2026-12-01 (fix H): 20 fps (it was 30), and nothing at
-/// all while Ægil stands — no ticks, no rebuilds, the shader's clock paused (the clouds wait with him) — until he
+/// Heat review 2026-12-01 (fix H): nothing at all while Ægil stands — no ticks, no rebuilds, the shader's clock paused (the clouds wait with him) — until he
 /// moves, the pin has somewhere to go, the bell rings or a finger comes down.
 class SpKlode extends StatefulWidget {
   const SpKlode({
@@ -65,8 +64,12 @@ class SpKlode extends StatefulWidget {
 
 @visibleForTesting
 class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
-  /// 20 frames a second (heat review 2026-12-01; the shader takes the same step).
-  static const double steg = 1 / 20;
+  /// 30 frames a second while he rides (the shader takes the same step); 20 in `lite` or on a warm phone. Fix H made
+  /// it 20 everywhere — next to the 60/120 Hz screen the roll and his wheels read as stutter (device report
+  /// 2026-12-07); the globe is short-lived (it closes after `globe_idle_s` untouched) and rests while he stands, so
+  /// the cool phone gets the design's pace back. Standing stays still: the clouds drift 0.01 a second in the shader,
+  /// too slow to see, so drawing them would be heat for nothing.
+  static const double steg = 1 / 30, stegSparsom = 1 / 20;
 
   /// The shader's pixel budget in the `full` tier: 2 px a dp in the card (362 × 420 × 4 ≈ 608 000; fullscreen gets
   /// ≈ 1.3). 150 000 (heat review fix H) was 1 px a dp, stretched three times on a 3× screen — the blur of the device
@@ -96,6 +99,10 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
   bool get hviler => _hviler;
 
   bool get _iFart => !widget.gammel && widget.fart > .12;
+
+  /// `lite`, or a warm phone (the live map's rule): the slower pace. Read in build, used by the ticker.
+  bool _sparsom = false;
+  Duration get _stegD => Duration(microseconds: (1e6 * (_sparsom ? stegSparsom : steg)).round());
 
   @override
   void initState() {
@@ -129,7 +136,8 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
     tikk++;
     _hviler = false;
     final t = e.inMicroseconds / 1e6;
-    const stegD = Duration(microseconds: 50000), slakk = Duration(milliseconds: 2);
+    final stegD = _stegD;
+    const slakk = Duration(milliseconds: 2);
     // The pace first: nothing on a vsync between two frames, and the ticker muted until the next one (the tracking
     // screen's shared pace, [SpPulje]).
     if (e - _sistE < stegD - slakk) {
@@ -182,6 +190,7 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    _sparsom = BergenPerf.of(context) == BergenTier.lite || BergenPerf.varme.value >= 1;
     final w = widget.bredde, h = widget.hoyde;
     final g = KlodeGeo.for_(bredde: w, hoyde: h, psi: _psi, snu: widget.venstre ? 1 : -1, th: _th ?? 90);
     final (px, py, prot) = g.pinSkjerm();
@@ -222,8 +231,8 @@ class SpKlodeState extends State<SpKlode> with SingleTickerProviderStateMixin {
                 w: w,
                 h: h,
                 tex: SpKlode._tex,
-                fullMs: 1000 * steg,
-                liteMs: 1000 * steg,
+                fullMs: 1000 * (_sparsom ? stegSparsom : steg),
+                liteMs: 1000 * stegSparsom,
                 budsjett: budsjett,
                 // While he stands the clouds wait with him: no shader frames (one is drawn when the picture changes).
                 pause: !iFart,

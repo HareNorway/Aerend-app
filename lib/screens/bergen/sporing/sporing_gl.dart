@@ -442,6 +442,10 @@ class _SpGlState extends State<SpGl> with SingleTickerProviderStateMixin {
       _load();
     }
     if (old.budsjett != widget.budsjett) _budget = BergenPerf.shaderBudget(context, widget.budsjett);
+    // A new pace (the globe: 30 → 20 when the phone warms up) is read by the next tick.
+    if (old.fullMs != widget.fullMs || old.liteMs != widget.liteMs) {
+      _step = BergenPerf.shaderStep(context, fullMs: widget.fullMs, liteMs: widget.liteMs) ?? (_calm ? const Duration(microseconds: 33333) : null);
+    }
     if (old.pause != widget.pause) {
       _sync();
       return;
