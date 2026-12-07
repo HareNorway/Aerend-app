@@ -41,6 +41,13 @@ abstract final class SpKartTakt {
   /// icon included, and decoded twice on Android.
   static const double push = 1 / 15, pushSparsom = 1 / 8;
 
+  /// While a finger is on the map (and 0.35 s after the last one lifts, Google's zoom glides on): at most 6 marker
+  /// updates a second, no ring updates. Each changed marker is decoded on the platform's main thread — the thread that
+  /// moves Google's camera under the pinch — and a pinch changes every marker placed in dp (the box, the chip, the
+  /// wedge, Ægil in the swing-in) on every frame (live map fix 2026-12-07: 29 → 36–45 markers a second while
+  /// pinching on the simulator). The ring is a circle on the ground: it scales with the map meanwhile.
+  static const double pushGest = 1 / 6, gestHale = .35;
+
   /// The home ring: 5 updates a second (2 in `lite` / hot).
   static const double ring = 1 / 5, ringSparsom = 1 / 2;
 
@@ -303,6 +310,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
 
   // Touch (MSA §8.4).
   final Map<int, Offset> _pekere = {};
+  double _oppT = -9;
+
+  /// A finger on the map, or its glide after ([SpKartTakt.pushGest]).
+  bool get _gest => _pekere.isNotEmpty || _naaT() - _oppT < SpKartTakt.gestHale;
   double? _sistNed;
   Offset? _sistNedPos;
 
@@ -914,7 +925,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final stille = _stille, sparsom = _sparsom;
     // Fix B: marker updates go to the platform at most 15 × a second (8 in `lite` / hot); the frames between only
     // work out where things are.
-    final kanPushe = stille || _markers.isEmpty || _t - _sistPush >= _pushHvert - .004;
+    final gest = _gest;
+    if (gest && _pekere.isEmpty) due(SpKartTakt.gestHale - (_naaT() - _oppT) + .01);
+    final pushHvert = gest ? math.max(_pushHvert, SpKartTakt.pushGest) : _pushHvert;
+    final kanPushe = stille || _markers.isEmpty || _t - _sistPush >= pushHvert - .004;
     final markers = <Marker>[];
 
     final rute = _m.rute;
@@ -1051,7 +1065,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
       if (stille) {
         final c = _ring(v, hjem, ruteA, 0);
         if (_sirkler.length != 1 || _sirkler.first != c) nyRing = {c};
-      } else if (_sirkler.isEmpty || _t - _ringOppdatert >= _ringHvert - .004) {
+      } else if (_sirkler.isEmpty || (!gest && _t - _ringOppdatert >= _ringHvert - .004)) {
         _ringOppdatert = _t;
         nyRing = {_ring(v, hjem, ruteA, _t)};
       }
@@ -1193,7 +1207,8 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final skala = SpSkala.forMeterPerDp(v.meterPerDp);
     final gs = _skala;
     final skalaNy = skala?.etikett != gs?.etikett || ((skala?.bredde ?? 0) - (gs?.bredde ?? 0)).abs() > .25;
-    final spissNy = _spiss == null || (_spiss! - spiss).distance > .25;
+    // The door rings' tip: read only at the door (a rebuild per pinch frame for nothing on the way).
+    final spissNy = _spiss == null || (_vedDora && (_spiss! - spiss).distance > .25);
     final bygg = _byggNokkelNaa();
     final byggNy = bygg != _byggNokkel;
     // A change keeps the ticker going for a moment (the eases' tails) — also one that waits for its turn.
@@ -1472,6 +1487,11 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
   void _opp(PointerEvent e) {
     _pekere.remove(e.pointer);
     if (_pekere.length < 2) _pinchD0 = null;
+    if (_pekere.isEmpty) {
+      // The gesture's end: everything placed in dp is sent again once its glide is over.
+      _oppT = _naaT();
+      _vekk();
+    }
   }
 
   void _rort() {

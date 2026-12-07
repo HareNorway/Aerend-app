@@ -168,6 +168,33 @@ void main() {
     expect(k.st.hviler, isTrue);
   });
 
+  testWidgets('a pinch while he rides: at most 6 marker messages a second and no ring update; all sent again after', (tester) async {
+    // Live map fix 2026-12-07: a pinch changes every marker placed in dp (box, chip, wedge) on every frame, and each
+    // changed marker is decoded on the platform's main thread — the one that moves Google's camera under the fingers.
+    final k = start(tester);
+    await k.sett();
+    k.naer();
+    await k.kjor(2, posHvert: 1);
+    final c = tester.getCenter(find.byType(SpLiveKart));
+    final a = await tester.startGesture(c - const Offset(80, 0), pointer: 31);
+    final b = await tester.startGesture(c + const Offset(80, 0), pointer: 32);
+    // The camera zooms out under the fingers: 17 → 14.5 over the 3 s (onCameraMove every frame).
+    var z = 17.0;
+    final p = k.st.ramme?.punkt ?? k.punkter[1];
+    final m = await k.kjor(3, posHvert: 1, hverRamme: () {
+      z -= 2.5 / (3 * k.hz);
+      k.st.debugKamera(CameraPosition(target: LatLng(p.$1, p.$2), zoom: z));
+    });
+    debugPrint('PERF_KART_TEST pinch 3 s: $m');
+    expect(m.meldinger, inInclusiveRange(12, 20), reason: 'about 6 a second (15 without the gesture rule: 45)');
+    expect(m.ring, 0, reason: 'the ring scales with the map meanwhile');
+    await a.up();
+    await b.up();
+    final etter = await k.kjor(1, posHvert: 1);
+    expect(etter.meldinger, greaterThanOrEqualTo(8), reason: 'the full pace again after the glide');
+    expect(etter.ring, greaterThanOrEqualTo(2));
+  });
+
   testWidgets('resting after a drag: following comes back after follow_resume_s from a timer, «Sentrer» goes', (tester) async {
     final k = start(tester, fart: 0);
     await k.sett();
