@@ -1132,7 +1132,7 @@ void main() {
         expect(rammer, greaterThan(150), reason: 'the dots still pulse');
         expect(t.tikk - t0.tikk, lessThanOrEqualTo(3), reason: 'was ${(10 * hz).round()}');
         expect(t.markorPush - t0.markorPush, 0, reason: 'was 100');
-        expect(t.setStates - t0.setStates, lessThanOrEqualTo(vedDora ? 2 : 52), reason: 'the ring, 5 × a second (none at the door)');
+        expect(t.setStates - t0.setStates, lessThanOrEqualTo(vedDora ? 2 : 152), reason: 'the ring, 15 × a second in the loop frames (none at the door; 5 stuttered, 2026-12-08)');
       });
     }
   }

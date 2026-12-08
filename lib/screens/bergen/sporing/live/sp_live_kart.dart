@@ -48,8 +48,10 @@ abstract final class SpKartTakt {
   /// pinching on the simulator). The ring is a circle on the ground: it scales with the map meanwhile.
   static const double pushGest = 1 / 6, gestHale = .35;
 
-  /// The home ring: 5 updates a second (2 in `lite` / hot).
-  static const double ring = 1 / 5, ringSparsom = 1 / 2;
+  /// The home ring: 15 updates a second (8 in `lite` / hot), as the markers. Phone test 2026-12-08: at 5 a second the
+  /// 3.2-s pulse was drawn in 16 steps and stuttered. It is a plain circle (no bitmap to decode on the platform), so
+  /// the marker rate costs little; during a pinch it still pauses ([pushGest]).
+  static const double ring = 1 / 15, ringSparsom = 1 / 8;
 
   /// Without continuous animation the ring is drawn once: the pulse's frame where it is 32 dp wide.
   static const double ringStilleU = .27;
@@ -121,7 +123,7 @@ class SpKartTeller {
 /// ticker, 30 frames a second on any screen ([SpTakt]) while something moves and none at all while nothing does — a
 /// position, a snapshot, a touch, the camera or a timer for the next thing that is due wakes it ([_vekk], [_hvil]).
 /// A marker is sent only when it would look different (half a device pixel, half a degree, a hundredth of alpha,
-/// [_flett]), at most 15 times a second; the route when its split has moved; the ring 5 times a second, from a timer
+/// [_flett]), at most 15 times a second; the route when its split has moved; the ring 15 times a second, from a timer
 /// while the ticker rests. In the app's `lite` tier or on a hot phone: 8 marker updates a second, no bob, no motion
 /// lines; in `still` (reduced motion): a frame per change. Debug and profile builds print `PERF_KART` every 5 s.
 class SpLiveKart extends StatefulWidget {
@@ -874,7 +876,7 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     );
   }
 
-  /// The ring's pulse while the ticker rests (fix G): from a timer, 5 × a second (2 in `lite` / hot), never a vsync.
+  /// The ring's pulse while the ticker rests (fix G): from a timer, 15 × a second (8 in `lite` / hot), never a vsync.
   void _ringTikk() {
     // In the frame the screen's small loops draw anyway, when one is on its way ([SpPulje]): not a frame of its own.
     SpPulje.iNeste(() {

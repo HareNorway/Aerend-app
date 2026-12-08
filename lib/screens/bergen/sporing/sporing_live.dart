@@ -13,10 +13,16 @@ import 'sporing_tid.dart';
 /// snapshot, the server's clock ([naa]) and the calm clock; nothing here keeps a timer or a state of its own beyond
 /// [SpRoligKlokke].
 class SpLive {
-  SpLive({required this.t, required this.s, required this.naa, required this.rolig, this.ingen});
+  SpLive({required this.t, required this.s, required this.naa, required this.rolig, this.ingen, this.sisteFix});
 
   final OpsTracking t;
   final TrackingSnapshot s;
+
+  /// The newest live position's fix (`tracking.position` on the socket), when one came after the snapshot's. Phone
+  /// test 2026-12-08: a snapshot is applied only when its `seq` rises, and on the way it does not (seq 72 for the whole
+  /// ride of order 783), so its `position` stayed the one from the pickup — 20 s later Ægil was dimmed and the time
+  /// read «ca.» for the rest of the ride while the positions kept coming and he kept moving.
+  final DateTime? sisteFix;
 
   /// Dispatch v3 Step 7: no courier by step 12 (the new window, the card, «Ny tid»); null = as v1.1.
   final SpIngenBud? ingen;
@@ -45,7 +51,9 @@ class SpLive {
   /// How old the newest position is: from its fix, or from the pickup when none has come (MSA §4).
   Duration? get alder {
     if (!paaVei || !s.isLive) return null;
-    final fra = s.position?.fixTs ?? s.times.pickedUpAt;
+    final snapFix = s.position?.fixTs;
+    final nyeste = sisteFix != null && (snapFix == null || sisteFix!.isAfter(snapFix)) ? sisteFix : snapFix;
+    final fra = nyeste ?? s.times.pickedUpAt;
     if (fra == null) return null;
     final a = naa.difference(fra);
     return a.isNegative ? Duration.zero : a;

@@ -290,7 +290,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       ..hevGulv(s.dispatch?.promisedFrom)
       // Dispatch v3 Step 7 (guide §11): the new window raises the floor too.
       ..hevGulv(ingen.vindu?.fra);
-    return SpLive(t: t, s: s, naa: _naa, rolig: _rolig, ingen: ingen);
+    return SpLive(t: t, s: s, naa: _naa, rolig: _rolig, ingen: ingen, sisteFix: _posisjon?.fixTs);
   }
 
   /// Dispatch v3 Step 7 (CONTRACT-V3 §3.2): no courier yet / «Jeg henter selv» for this order, from the snapshot when there

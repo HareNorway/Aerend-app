@@ -96,7 +96,7 @@ void main() {
       // whole route in view he moves a dp and a half a second, so mostly Ægil alone (his bob).
       expect(m.markorer, inInclusiveRange(150, flest), reason: 'changed markers (was 1500)');
       expect(t.setStates - t0.setStates, lessThanOrEqualTo(215), reason: 'setState: 15 marker sets and 5 rings a second (was 30)');
-      expect(m.ring, inInclusiveRange(45, 52), reason: 'the ring 5 × a second (was 10)');
+      expect(m.ring, inInclusiveRange(140, 152), reason: 'the ring 15 × a second, as the markers (5 stuttered, 2026-12-08)');
       expect(m.linjer, lessThanOrEqualTo(6), reason: 'the route every 10 m, as before');
     });
   }
@@ -129,8 +129,8 @@ void main() {
       expect(m.markorer, 0);
       expect(t.markorPush - t0.markorPush, 0);
       expect(t.tikk - t0.tikk, lessThanOrEqualTo(12), reason: 'five position messages woke it for a frame each (was ${(10 * hz).round()} callbacks)');
-      expect(m.ring, inInclusiveRange(45, 52), reason: 'the ring pulses 5 × a second, from a timer');
-      expect(m.rammer, lessThanOrEqualTo(70), reason: 'frames: the ring\'s five a second and the position messages (was ${(10 * hz).round()})');
+      expect(m.ring, inInclusiveRange(140, 152), reason: 'the ring pulses 15 × a second, from a timer (5 stuttered, 2026-12-08)');
+      expect(m.rammer, lessThanOrEqualTo(170), reason: 'frames: the ring\'s 15 a second and the position messages (was ${(10 * hz).round()})');
       expect(m.linjer, 0);
       expect(k.st.hviler, isTrue, reason: 'the ticker rests');
     });
@@ -283,7 +283,7 @@ void main() {
     ('the lite tier', () => BergenPerf.tier.value = BergenTier.lite),
     ('a hot phone (heat level 1)', () => BergenPerf.varme.value = 1),
   ]) {
-    testWidgets('$navn: at most 8 marker messages a second, no lines, no bob, the ring twice a second', (tester) async {
+    testWidgets('$navn: at most 8 marker messages a second, no lines, no bob, the ring 8 × a second', (tester) async {
       final k = start(tester, perfScope: true);
       sett();
       await k.sett();
@@ -296,7 +296,7 @@ void main() {
       debugPrint('PERF_KART_TEST $navn: $m · ticks ${t.tikk - t0.tikk} · model frames ${t.rammer - t0.rammer} · setState ${t.setStates - t0.setStates}');
       expect(m.meldinger, inInclusiveRange(60, 82), reason: 'at most 8 a second');
       expect(t.rammer - t0.rammer, inInclusiveRange(140, 155), reason: 'the model at 15 a second');
-      expect(m.ring, inInclusiveRange(18, 22), reason: 'the ring twice a second');
+      expect(m.ring, inInclusiveRange(72, 82), reason: 'the ring 8 × a second on a hot phone / lite (2 stuttered, 2026-12-08)');
       expect(ankre, hasLength(1), reason: 'no bob: the anchor stands');
       expect(k.ids, isNot(contains('linjer')));
       expect(k.ids, containsAll(['aegil', 'skygge', 'kile', 'boks']));
@@ -340,7 +340,7 @@ void main() {
     expect(tall, isNotNull, reason: linjer.last);
     expect(double.parse(tall!.group(1)!), closeTo(30, 1.5));
     expect(double.parse(tall.group(4)!), closeTo(15, 1));
-    expect(double.parse(tall.group(7)!), closeTo(5, .5));
+    expect(double.parse(tall.group(7)!), closeTo(15, 1), reason: 'the ring as the markers since 2026-12-08 (5 a second stuttered)');
   });
 
   // ── the model is a function of time, not of its calls ──────────────────────────────────────────────────────────

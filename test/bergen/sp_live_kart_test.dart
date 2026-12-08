@@ -137,6 +137,17 @@ void main() {
     expect(ids(k), isNot(contains('linjer')), reason: 'old: no lines');
   });
 
+  test('a fresh live position keeps him lit although the snapshot\'s own is old (phone test 2026-12-08)', () {
+    final j = snap(fixAgeS: 60); // the snapshot's position, from the pickup: its seq did not rise on the way
+    final t = OpsTracking.fromJson(j), s = TrackingSnapshot.fromJson(j), naa = DateTime.now().toUtc();
+    expect(SpLive(t: t, s: s, naa: naa, rolig: SpRoligKlokke()).gammel, isTrue, reason: 'only the snapshot: old');
+    final fersk = naa.subtract(const Duration(seconds: 3));
+    expect(SpLive(t: t, s: s, naa: naa, rolig: SpRoligKlokke(), sisteFix: fersk).gammel, isFalse, reason: 'the socket\'s newest position counts');
+    // An older message never makes the snapshot's newer fix look older.
+    final sNy = TrackingSnapshot.fromJson(snap(fixAgeS: 2));
+    expect(SpLive(t: t, s: sNy, naa: naa, rolig: SpRoligKlokke(), sisteFix: naa.subtract(const Duration(seconds: 50))).gammel, isFalse);
+  });
+
   testWidgets('Step 15: a drag stops following and «Sentrer» pops in; «Sentrer» resumes and reports tracking_recenter', (tester) async {
     final hendelser = <String>[];
     final k = await pump(tester, snap(), hendelser: hendelser);
