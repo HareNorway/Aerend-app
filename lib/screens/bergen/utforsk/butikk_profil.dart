@@ -32,6 +32,7 @@ import '../kit/laster_dra.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../kit/del_trygt.dart';
+import '../kit/del_lenker.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
 
@@ -139,7 +140,7 @@ class _ButikkProfilScreenState extends State<ButikkProfilScreen> {
     final p = _profil;
     if (p == null) return;
     // iOS 26 refuses a share sheet without an anchor inside the screen (`delTrygt`).
-    delTrygt(anker, 'https://aerend.no/${p.slug}', emne: p.name);
+    delTrygt(anker, '${p.name} på Ærend\n${DelLenker.butikk(p.slug)}', emne: p.name);
   }
 
   void _meny() => BergenRoutes.push<dynamic>(context, '/bergen/butikk/$_id', arguments: {'name': _profil?.name ?? '', 'from': 'feed'});
@@ -1285,7 +1286,7 @@ class _PostViserState extends State<_PostViser> {
     await BergenRoutes.push<dynamic>(context, '/bergen/butikk/$butikk', arguments: {'name': widget.profil.name, 'from': 'feed'});
   }
 
-  void _del(BuildContext anker, FeedPost p) => delTrygt(anker, 'https://aerend.no/${widget.profil.slug}', emne: widget.profil.name);
+  void _del(BuildContext anker, FeedPost p) => delTrygt(anker, '${widget.profil.name} på Ærend\n${DelLenker.innlegg(p.id)}', emne: widget.profil.name);
 
   @override
   Widget build(BuildContext context) {

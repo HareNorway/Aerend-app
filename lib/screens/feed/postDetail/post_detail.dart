@@ -16,6 +16,7 @@ import '../storeProfile/store_profile.dart';
 import 'post_detail_bloc.dart';
 import 'post_detail_event.dart';
 import '../../bergen/kit/del_trygt.dart';
+import '../../bergen/kit/del_lenker.dart';
 import 'post_detail_state.dart';
 
 /// The logged-in customer wrote [comment]: the feed sends the monolith user
@@ -152,7 +153,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   /// TestFlight 6: anchored on the tapped share key (iOS 26 refuses an anchor outside the screen).
   void _share(BuildContext anker, FeedPost post) {
     final item = feedInnleggItem(post);
-    delTrygt(anker, UtforskCopy.a1_feed_share_text(item.title, item.publisherName));
+    delTrygt(anker, UtforskCopy.a1_feed_share_text(item.title, item.publisherName, DelLenker.innlegg(item.id)));
   }
 
   Widget _loaded(FeedPost post, {List<FeedComment> comments = const [], bool sending = false, bool rateLimited = false, bool commentsOn = true, bool likeCounts = true, bool sharing = true}) {

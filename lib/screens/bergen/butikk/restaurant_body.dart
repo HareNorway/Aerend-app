@@ -14,12 +14,13 @@ import '../../../data/ops/kasse_models.dart';
 import '../../../networking/ops/ops_butikk_api.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../networking/ops/ops_kasse_api.dart';
-import '../../../utils/utils.dart';
 import '../../common/auth/onboarding_kit.dart';
 import '../../common/home/bergen/bergen_kit.dart';
 import '../aegil/aegil_entry.dart';
 import '../hjem/hjem_harness.dart';
 import '../kit/bergen_css.dart';
+import '../kit/del_lenker.dart';
+import '../kit/del_trygt.dart';
 import '../kit/bergen_lagring.dart' show BergenLagringLive;
 import '../kit/bergen_kit.dart';
 import '../kit/bergen_motion.dart';
@@ -397,9 +398,10 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
 
   void _askAegil() => BergenRoutes.push<void>(context, kAegilRoute, arguments: {'intent': 'store', 'store_id': '${store.id}', 'store': store.name});
 
+  /// v4 test: the share sheet with the store's public page (before: an `aerend://` link copied, which only the app
+  /// opens). The platform refusing the sheet still copies it ([delTrygt]).
   Future<void> _share() async {
-    await Clipboard.setData(ClipboardData(text: '$appUrlScheme://bergen/butikk/${store.id}'));
-    if (mounted) showBergenToast(context, ButikkCopy.a1_butikk_info_kopiert);
+    await delTrygt(context, '${store.name} på Ærend\n${DelLenker.butikk('${store.id}')}', emne: store.name, kopiert: ButikkCopy.a1_butikk_info_kopiert);
   }
 
   // ── the menu ────────────────────────────────────────────────────────────

@@ -36,6 +36,7 @@ import 'utforsk_copy.dart';
 import '../kit/bergen_motion.dart' show BergenOnce;
 import '../../../theme/lys/lys_palett.dart';
 import '../kit/del_trygt.dart';
+import '../kit/del_lenker.dart';
 import '../../../theme/lys/modus_scope.dart';
 
 /// The Feed segment of Utforsk (`utfFeed`, L5466–5590 in `Ærend Kunde
@@ -380,7 +381,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
   }
 
   /// TestFlight 6: anchored on the tapped share key (the whole tab, taller than the screen, made iOS 26 refuse it).
-  void _share(BuildContext anker, FeedTabItem item) => delTrygt(anker, UtforskCopy.a1_feed_share_text(item.title, item.publisherName));
+  void _share(BuildContext anker, FeedTabItem item) => delTrygt(anker, UtforskCopy.a1_feed_share_text(item.title, item.publisherName, DelLenker.innlegg(item.id)));
 
   void _cta(FeedTabItem item) {
     final store = item.store;

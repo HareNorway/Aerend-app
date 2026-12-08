@@ -64,6 +64,7 @@ import '../../common/homeMainV1/home_main_v1.dart';
 import '../../../ui/kit/ae_haptic.dart';
 import '../onboarding/onb_tips.dart';
 import '../kit/del_trygt.dart';
+import '../meg/meg_copy_a4.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 
 /// `sporing` (Launch L6400–7277) at `/bergen/sporing/{id}`.
@@ -148,6 +149,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   bool _fersk = false;
   bool _vervLukket = false;
   String? _vervKode;
+  String? _vervLenke;
   // Gullbilletten's points from points/me/referral (the card said «Gi 100 kr, få 100 kr»; T3 PTS-D01).
   int _vervGi = 200;
   int _vervFaa = 200;
@@ -584,6 +586,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (code.isNotEmpty) {
       setState(() {
         _vervKode = code;
+        final lenke = '${referral['link'] ?? ''}';
+        _vervLenke = lenke.isEmpty ? null : lenke;
         _vervGi = (referral['points_for_them'] as num?)?.toInt() ?? _vervGi;
         _vervFaa = (referral['points_for_me'] as num?)?.toInt() ?? _vervFaa;
       });
@@ -882,7 +886,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final code = _vervKode;
     if (code == null) return;
     // TestFlight 6: the whole screen as the anchor; iOS 26 wants it inside the screen (`delTrygt` keeps it there).
-    await delTrygt(context, code);
+    // v4 test: the same message as Meg's Gullbillett (code + `/verv` link), not the bare code.
+    await delTrygt(context, A4MegCopy.a4_meg_del_tekst(_vervGi, code, _vervLenke), emne: A4MegCopy.a4_meg_gullbilletten);
   }
 
   Future<void> _kopierBillett() async {
