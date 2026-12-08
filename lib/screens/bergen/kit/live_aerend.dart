@@ -78,9 +78,16 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
     final ut = <LiveDel>[];
     for (final (k, del) in [(_kTid, LiveDelType.tid), (_kNavn, LiveDelType.navn), (_kSeg, LiveDelType.seg), (_kAv, LiveDelType.av), (_kPil, LiveDelType.pil)]) {
       final ro = k.currentContext?.findRenderObject();
-      if (ro is! RenderRepaintBoundary || !ro.hasSize || ro.debugNeedsPaint) continue;
+      // `debugNeedsPaint` exists only with asserts on: in release it reads an unset `late` local and throws
+      // (Sentry AEREND-KUNDE-1, 2026-12-08 — the card's tap threw, so it never opened Sporing). Release takes the
+      // picture and skips a piece that has no layer yet.
+      if (ro is! RenderRepaintBoundary || !ro.hasSize || (kDebugMode && ro.debugNeedsPaint)) continue;
       final rect = MatrixUtils.transformRect(ro.getTransformTo(null), Offset.zero & ro.size);
-      ut.add(LiveDel(del, ro.toImageSync(pixelRatio: dpr * rect.width / ro.size.width), rect));
+      try {
+        ut.add(LiveDel(del, ro.toImageSync(pixelRatio: dpr * rect.width / ro.size.width), rect));
+      } catch (_) {
+        // Not painted yet: Sporing opens without this piece flying in.
+      }
     }
     return ut;
   }
