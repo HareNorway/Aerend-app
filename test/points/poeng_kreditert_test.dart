@@ -121,6 +121,11 @@ void main() {
     expect((glod.top - kort.top).abs(), lessThan(2));
     expect((kort.right - glod.right).abs(), lessThan(2));
     expect((kort.bottom - glod.bottom).abs(), lessThan(2));
+    // Ægil leans out from behind the card, as the design (`data-kr-aeg` before `data-kr-kort`): painted first.
+    final alle = tester.allElements.toList();
+    final aeg = alle.indexOf(find.byKey(const Key('kr_aegil')).evaluate().single);
+    final kortEl = alle.indexOf(find.byKey(const Key('kr_saldo_kort')).evaluate().single);
+    expect(aeg, lessThan(kortEl), reason: "the card covers the bottom of Ægil's window frame");
   });
 
   testWidgets('without points/me the card is left out; the rows and the keys stay', (tester) async {

@@ -625,6 +625,32 @@ class _PoengKreditertState extends State<PoengKreditert> with TickerProviderStat
           ],
         ),
       ),
+      // Ægil hops in — behind the card, as the design (`data-kr-aeg` comes before `data-kr-kort`): the card covers the
+      // bottom of his window frame, so he leans out from behind it (phone test 2026-12-10).
+      if (K.medKort)
+        Positioned(
+          key: const Key('kr_aegil'),
+          left: 26 * s,
+          bottom: 212 * s + mq.padding.bottom * .5,
+          width: 92 * s,
+          height: 92 * s,
+          child: IgnorePointer(
+            child: Builder(builder: (context) {
+              final u = _seg(t, K.tEnd + 120, 640);
+              final h = _seg(t, K.tEnd + 900, 520, const Cubic(.3, 1.4, .5, 1));
+              final ty = _kf(u, const [0, .62, 1], [74, -9, 0]) + _kf(h, const [0, .4, 1], [0, -14, 0]);
+              final rot = _kf(u, const [0, .62, 1], [0, -3, 0]) + _kf(h, const [0, .4, 1], [0, 4, 0]);
+              return Opacity(
+                opacity: _kf(u, const [0, .62, 1], [0, 1, 1]),
+                child: Transform(
+                  alignment: Alignment.bottomCenter,
+                  transform: Matrix4.translationValues(0, ty * s, 0)..rotateZ(rot * math.pi / 180),
+                  child: Image.asset('assets/images/dashboard/popup.png', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                ),
+              );
+            }),
+          ),
+        ),
       // The balance card.
       if (K.medKort)
         Positioned(
@@ -653,30 +679,6 @@ class _PoengKreditertState extends State<PoengKreditert> with TickerProviderStat
               tupp: _seg(t, K.tEnd + 900, 700),
               ferdig: _ferdig,
             ),
-          ),
-        ),
-      // Ægil hops in.
-      if (K.medKort)
-        Positioned(
-          left: 26 * s,
-          bottom: 212 * s + mq.padding.bottom * .5,
-          width: 92 * s,
-          height: 92 * s,
-          child: IgnorePointer(
-            child: Builder(builder: (context) {
-              final u = _seg(t, K.tEnd + 120, 640);
-              final h = _seg(t, K.tEnd + 900, 520, const Cubic(.3, 1.4, .5, 1));
-              final ty = _kf(u, const [0, .62, 1], [74, -9, 0]) + _kf(h, const [0, .4, 1], [0, -14, 0]);
-              final rot = _kf(u, const [0, .62, 1], [0, -3, 0]) + _kf(h, const [0, .4, 1], [0, 4, 0]);
-              return Opacity(
-                opacity: _kf(u, const [0, .62, 1], [0, 1, 1]),
-                child: Transform(
-                  alignment: Alignment.bottomCenter,
-                  transform: Matrix4.translationValues(0, ty * s, 0)..rotateZ(rot * math.pi / 180),
-                  child: Image.asset('assets/images/dashboard/popup.png', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-                ),
-              );
-            }),
           ),
         ),
       // «Fortsett» and «Se poengene dine».
