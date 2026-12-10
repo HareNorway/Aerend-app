@@ -818,11 +818,14 @@ class _Kort extends StatelessWidget {
     final pS = _kf(const Cubic(.3, 1.3, .5, 1).transform(plussU), const [0, .6, 1], [.3, 1.2, 1]);
     final tS = _kf(tupp, const [0, .5, 1], [.3, 1.9, 1]);
     final metall = nivNavn.split('·').last.trim();
+    // The card's padding: the top highlight, the landing glow and the sheen reach back over it to the card's edge
+    // (drawn inside it they made a second, smaller outline — phone test 2026-12-10).
+    final pad = EdgeInsets.fromLTRB(16 * s, 14 * s, 16 * s, 15 * s);
     return ClipRRect(
       borderRadius: BorderRadius.circular(24 * s),
       child: Container(
         key: const Key('kr_saldo_kort'),
-        padding: EdgeInsets.fromLTRB(16 * s, 14 * s, 16 * s, 15 * s),
+        padding: pad,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24 * s),
           gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF235C6A), Color(0xFF173F4A)]),
@@ -832,7 +835,7 @@ class _Kort extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            bergenInsetTop(radius: 24 * s, height: 1.5 * s, alpha: .16),
+            bergenInsetTop(radius: 24 * s, height: 1.5 * s, alpha: .16, pad: pad),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -940,8 +943,13 @@ class _Kort extends StatelessWidget {
               ],
             ),
             // The landing glow and the sheen.
-            Positioned.fill(
+            Positioned(
+              left: -pad.left,
+              top: -pad.top,
+              right: -pad.right,
+              bottom: -pad.bottom,
               child: IgnorePointer(
+                key: const Key('kr_saldo_glod'),
                 child: Opacity(
                   opacity: glod.clamp(0.0, 1.0),
                   child: DecoratedBox(
@@ -955,7 +963,11 @@ class _Kort extends StatelessWidget {
               ),
             ),
             if (glans > 0 && glans < 1)
-              Positioned.fill(
+              Positioned(
+                left: -pad.left,
+                top: -pad.top,
+                right: -pad.right,
+                bottom: -pad.bottom,
                 child: IgnorePointer(
                   child: LayoutBuilder(builder: (context, box) {
                     final bw = box.maxWidth * .38;

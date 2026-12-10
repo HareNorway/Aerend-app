@@ -108,6 +108,21 @@ void main() {
     expect(find.text('1 243'), findsOneWidget);
   });
 
+  testWidgets("the balance card's highlight and glow follow the card's edge, not its padding (phone test 2026-12-10)", (tester) async {
+    _phone(tester);
+    final d = KrData.fra([const KrRad(tittel: 'Bøye 1 nådd', under: 'Beste seilas · 236 m', poeng: 3)], _b(available: 1243, earned: 3603));
+    await tester.pumpWidget(_host(PoengKreditert(data: d), rolig: true));
+    await tester.pump();
+    await tester.pump();
+    final kort = tester.getRect(find.byKey(const Key('kr_saldo_kort')));
+    final glod = tester.getRect(find.byKey(const Key('kr_saldo_glod')));
+    // Inside the 1 px border, never the 14–16 px padding.
+    expect((glod.left - kort.left).abs(), lessThan(2));
+    expect((glod.top - kort.top).abs(), lessThan(2));
+    expect((kort.right - glod.right).abs(), lessThan(2));
+    expect((kort.bottom - glod.bottom).abs(), lessThan(2));
+  });
+
   testWidgets('without points/me the card is left out; the rows and the keys stay', (tester) async {
     _phone(tester);
     final d = KrData.fra([const KrRad(tittel: 'Bøye 1 nådd', under: '', poeng: 3)], null);
