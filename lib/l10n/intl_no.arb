@@ -3068,5 +3068,10 @@
   "ops_dispatch_collect_aegil": "Du henter selv hos {store}. Du betaler ikke for levering.",
   "ops_pay_reserved_with": "Reservert med {provider}",
   "ops_pay_reserved_at": "Reservert {time}",
-  "ops_pay_not_charged": "Ikke belastet"
+  "ops_pay_not_charged": "Ikke belastet",
+  "ops_dispatch_store_closing_title": "Butikken stenger snart",
+  "ops_dispatch_store_closing_line": "Den stenger før maten ville vært klar",
+  "ops_dispatch_store_opens": "Åpner {time}",
+  "ops_dispatch_store_opens_tomorrow": "Åpner {time} i morgen",
+  "ops_dispatch_not_charged": "Du er ikke belastet."
 }

@@ -31,7 +31,7 @@ import '../layout/reduced_motion_harness.dart';
 final DateTime _fra = DateTime.utc(2026, 12, 2, 17, 12);
 final DateTime _til = DateTime.utc(2026, 12, 2, 17, 22);
 
-Map<String, dynamic> _quoteJson(String status, {int? id = 77, DateTime? fra, DateTime? til}) => {
+Map<String, dynamic> _quoteJson(String status, {int? id = 77, DateTime? fra, DateTime? til, String? reason, DateTime? opensAt}) => {
   'commit_mode': 'courier_first',
   'status': status,
   'window_from': status == 'closed' ? null : (fra ?? _fra).toIso8601String(),
@@ -39,7 +39,8 @@ Map<String, dynamic> _quoteJson(String status, {int? id = 77, DateTime? fra, Dat
   'kitchen_start_at': status == 'closed' ? null : _fra.subtract(const Duration(minutes: 20)).toIso8601String(),
   'quote_id': status == 'closed' ? null : id,
   'busy': status == 'later',
-  'reason': status == 'closed' ? 'min_couriers' : null,
+  'reason': status == 'closed' ? (reason ?? 'min_couriers') : null,
+  'store_opens_at': opensAt?.toIso8601String(),
   'valid_until': _fra.toIso8601String(),
 };
 
@@ -199,6 +200,26 @@ void main() {
       expect(DispatchTid.klokke(DateTime.utc(2026, 12, 2, 17, 12)), '18:12');
     });
 
+    test('quote reasons (2026-12-10): the store as the cause, its opening time, the texts', () {
+      final kl = DateTime.now().toUtc();
+      final stengt = DispatchQuote.fromJson(_quoteJson('closed', reason: 'store_not_live', opensAt: kl))!;
+      expect(stengt.storeIsReason, isTrue);
+      expect(stengt.storeOpensAt, isNotNull);
+      expect(KasseCopy.dsp_stengt_tittel(stengt), 'Stengt nå');
+      expect(KasseCopy.dsp_stengt_linje(stengt), 'Åpner ${DispatchTid.klokke(kl)}');
+      final iMorgen = DispatchQuote.fromJson(_quoteJson('closed', reason: 'store_not_live', opensAt: kl.add(const Duration(days: 1))))!;
+      expect(KasseCopy.dsp_stengt_linje(iMorgen), 'Åpner ${DispatchTid.klokke(kl)} i morgen');
+      final pause = DispatchQuote.fromJson(_quoteJson('closed', reason: 'store_not_live'))!;
+      expect(KasseCopy.dsp_stengt_linje(pause), 'Butikken tar ikke imot bestillinger nå');
+      expect(KasseCopy.dsp_utilgjengelig(pause), 'Butikken tar ikke imot bestillinger nå. Du er ikke belastet.');
+      final stenger = DispatchQuote.fromJson(_quoteJson('closed', reason: 'store_closing'))!;
+      expect([KasseCopy.dsp_stengt_tittel(stenger), KasseCopy.dsp_stengt_linje(stenger)], ['Butikken stenger snart', 'Den stenger før maten ville vært klar']);
+      final bud = DispatchQuote.fromJson(_quoteJson('closed'))!;
+      expect(bud.storeIsReason, isFalse);
+      expect([KasseCopy.dsp_stengt_tittel(bud), KasseCopy.dsp_stengt_linje(bud), KasseCopy.dsp_utilgjengelig(bud)],
+          ['Ingen ledige bud akkurat nå', 'Prøv igjen om litt, eller hent selv.', 'Det siste ledige budet ble opptatt. Du er ikke belastet.']);
+    });
+
     test('commit_mode null keeps today: no gate, «open», no window', () {
       final q = DispatchQuote.fromJson({'commit_mode': null, 'status': 'open', 'window_from': null, 'window_to': null, 'quote_id': null})!;
       expect(q.isCourierFirst, isFalse);
@@ -295,6 +316,42 @@ void main() {
       await tester.tap(find.byKey(const Key('a1_kasse_levering')));
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('quote reasons: a store closed by its hours says «Stengt nå» and when it opens, never the couriers; no «Hent selv»', (tester) async {
+      _frame(tester);
+      final kl = DateTime.now().toUtc();
+      final api = _Kasse(gate: DispatchQuote.fromJson(_quoteJson('closed', reason: 'store_not_live', opensAt: kl)));
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      expect(find.text('Ingen ledige bud akkurat nå'), findsNothing);
+      expect(find.text('Stengt nå'), findsWidgets);
+      expect(find.text('Åpner ${DispatchTid.klokke(kl)}'), findsOneWidget);
+      expect(find.byKey(const Key('dsp_kasse_betal_laast')), findsOneWidget);
+      await _dragToPay(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(api.places, isEmpty);
+      await _openTid(tester);
+      expect(find.text('Åpner ${DispatchTid.klokke(kl)}'), findsWidgets, reason: "the Levering sheet's line names the store too");
+      expect(find.text('Ingen ledige bud akkurat nå.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets("quote reasons: 422 DELIVERY_UNAVAILABLE for a closed store — the store's line, not charged, no «Hent selv»", (tester) async {
+      _frame(tester);
+      final api = _Kasse(
+        gate: DispatchQuote.fromJson(_quoteJson('open')),
+        placeResponses: [
+          {'status': 0, 'error': 'DELIVERY_UNAVAILABLE', 'http_status': 422, 'quote': _quoteJson('closed', reason: 'store_closing')},
+        ],
+      );
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+      await _dragToPay(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Butikken stenger snart'), findsWidgets);
+      expect(find.text('Den stenger før maten ville vært klar. Du er ikke belastet.'), findsOneWidget);
+      expect(find.text('Hent selv'), findsNothing);
+      expect(find.text('Lukk'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

@@ -61,6 +61,7 @@ class DispatchQuote {
     this.quoteId,
     this.busy = false,
     this.reason,
+    this.storeOpensAt,
     this.validUntil,
     this.courierDelivered = true,
     this.scheduledSlots,
@@ -82,8 +83,18 @@ class DispatchQuote {
   final int? quoteId;
   final bool busy;
 
-  /// closed: `min_couriers` · `no_plan` · `store_not_live`.
+  /// closed: `min_couriers` · `no_plan` (the couriers) · `store_not_live` (the store is closed, paused or off) ·
+  /// `store_closing` (it closes before the food would be ready; 2026-12-10).
   final String? reason;
+
+  /// `store_not_live` by the store's hours only: when it opens next (today or tomorrow); null otherwise.
+  final DateTime? storeOpensAt;
+
+  static const String reasonStoreNotLive = 'store_not_live';
+  static const String reasonStoreClosing = 'store_closing';
+
+  /// Closed because of the store, not the couriers: the cart names the store and offers no «Hent selv».
+  bool get storeIsReason => isClosed && (reason == reasonStoreNotLive || reason == reasonStoreClosing);
   final DateTime? validUntil;
 
   /// v1.1: false for a courier_first store that delivers every order itself — it is never booked and has no courier
@@ -121,6 +132,7 @@ class DispatchQuote {
       quoteId: id is num ? id.toInt() : int.tryParse('${id ?? ''}'),
       busy: j['busy'] == true,
       reason: j['reason']?.toString(),
+      storeOpensAt: DispatchTid.parse(j['store_opens_at']),
       validUntil: DispatchTid.parse(j['valid_until']),
       courierDelivered: j['courier_delivered'] != false,
       scheduledSlots: slots is List ? [for (final s in slots) ?DispatchSlot.fromJson(s)] : null,

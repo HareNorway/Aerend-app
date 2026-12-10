@@ -9613,4 +9613,24 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get ops_pay_not_charged => 'Not charged';
+
+  @override
+  String get ops_dispatch_store_closing_title => 'The store closes soon';
+
+  @override
+  String get ops_dispatch_store_closing_line =>
+      'It closes before the food would be ready';
+
+  @override
+  String ops_dispatch_store_opens(String time) {
+    return 'Opens $time';
+  }
+
+  @override
+  String ops_dispatch_store_opens_tomorrow(String time) {
+    return 'Opens $time tomorrow';
+  }
+
+  @override
+  String get ops_dispatch_not_charged => 'You have not been charged.';
 }

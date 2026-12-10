@@ -16837,6 +16837,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not charged'**
   String get ops_pay_not_charged;
+
+  /// No description provided for @ops_dispatch_store_closing_title.
+  ///
+  /// In en, this message translates to:
+  /// **'The store closes soon'**
+  String get ops_dispatch_store_closing_title;
+
+  /// No description provided for @ops_dispatch_store_closing_line.
+  ///
+  /// In en, this message translates to:
+  /// **'It closes before the food would be ready'**
+  String get ops_dispatch_store_closing_line;
+
+  /// No description provided for @ops_dispatch_store_opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {time}'**
+  String ops_dispatch_store_opens(String time);
+
+  /// No description provided for @ops_dispatch_store_opens_tomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {time} tomorrow'**
+  String ops_dispatch_store_opens_tomorrow(String time);
+
+  /// No description provided for @ops_dispatch_not_charged.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not been charged.'**
+  String get ops_dispatch_not_charged;
 }
 
 class _AppLocalizationsDelegate

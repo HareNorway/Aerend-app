@@ -9618,4 +9618,24 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String get ops_pay_not_charged => 'Ikke belastet';
+
+  @override
+  String get ops_dispatch_store_closing_title => 'Butikken stenger snart';
+
+  @override
+  String get ops_dispatch_store_closing_line =>
+      'Den stenger før maten ville vært klar';
+
+  @override
+  String ops_dispatch_store_opens(String time) {
+    return 'Åpner $time';
+  }
+
+  @override
+  String ops_dispatch_store_opens_tomorrow(String time) {
+    return 'Åpner $time i morgen';
+  }
+
+  @override
+  String get ops_dispatch_not_charged => 'Du er ikke belastet.';
 }

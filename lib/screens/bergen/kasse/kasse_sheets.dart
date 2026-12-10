@@ -254,6 +254,7 @@ Future<KasseSlot?> showLeveringSheet(
   required ValueChanged<bool> onModeChanged,
   String? leveringMerknad,
   bool leveringStengt = false,
+  String? stengtLinje,
 }) {
   var mode = pickup;
   final snarest = slots.where((x) => x.id == 'asap').firstOrNull;
@@ -288,7 +289,7 @@ Future<KasseSlot?> showLeveringSheet(
               linje: mode
                   ? KasseCopy.a1_kasse_lev_sub_hent
                   : leveringStengt
-                  ? KasseCopy.dsp_closed_sheet_line
+                  ? (stengtLinje ?? KasseCopy.dsp_closed_sheet_line)
                   : KasseCopy.a1_kasse_lev_sub_lev,
             ),
             if (!mode && leveringMerknad != null) ...[

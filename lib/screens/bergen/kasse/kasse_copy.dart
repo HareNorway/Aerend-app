@@ -2,6 +2,7 @@
 
 import '../../../main.dart' show languages;
 import '../../../utils/utils.dart';
+import '../../../data/ops/dispatch_v1.dart';
 
 /// Copy for the Kasse group (`kurv` ≈L4973–5250, the Adresse / Ny adresse /
 /// Levering / Betaling sheets ≈L6913–7142, `kjopSteg2–4` ≈L5249,
@@ -308,6 +309,33 @@ abstract final class KasseCopy {
   // Dispatch v1.1 (design pass, Step 2; customer guide §3, §4).
   /// The sheet's sub-line in delivery when the gate is closed: «Ingen ledige bud akkurat nå.»
   static String get dsp_closed_sheet_line => languages.ops_dispatch_closed_sheet_line;
+
+  // Quote reasons (2026-12-10): a closed gate names its cause — the store (closed, or closing before the food is
+  // ready) or the couriers. [q] null or a courier reason → the courier texts above.
+  /// The time row, the pay slider and the sheets' title: «Stengt nå» · «Butikken stenger snart» · «Ingen ledige bud …».
+  static String dsp_stengt_tittel(DispatchQuote? q) => q?.reason == DispatchQuote.reasonStoreNotLive
+      ? a1_kasse_stengt
+      : q?.reason == DispatchQuote.reasonStoreClosing
+          ? languages.ops_dispatch_store_closing_title
+          : dsp_closed_title;
+
+  /// The line under it: «Åpner 10:00» / «Åpner 10:00 i morgen» / «Butikken tar ikke imot bestillinger nå» · the closing
+  /// line · the courier line ([ark]: the Levering sheet's own courier line).
+  static String dsp_stengt_linje(DispatchQuote? q, {bool ark = false}) {
+    if (q?.reason == DispatchQuote.reasonStoreClosing) return languages.ops_dispatch_store_closing_line;
+    if (q?.reason != DispatchQuote.reasonStoreNotLive) return ark ? dsp_closed_sheet_line : dsp_closed_line;
+    final at = q!.storeOpensAt;
+    if (at == null) return a1_kasse_stengt_line(null);
+    final idag = DispatchTid.oslo(DateTime.now());
+    final dag = DispatchTid.oslo(at);
+    final iMorgen = DateTime(dag.year, dag.month, dag.day).difference(DateTime(idag.year, idag.month, idag.day)).inDays >= 1;
+    final kl = DispatchTid.klokke(at);
+    return iMorgen ? languages.ops_dispatch_store_opens_tomorrow(kl) : languages.ops_dispatch_store_opens(kl);
+  }
+
+  /// The pay-time sheet (422 `DELIVERY_UNAVAILABLE`): the store's line and «Du er ikke belastet.», or the courier line.
+  static String dsp_utilgjengelig(DispatchQuote? q) =>
+      q != null && q.storeIsReason ? '${dsp_stengt_linje(q)}. ${languages.ops_dispatch_not_charged}' : dsp_unavailable;
 
   /// D9: the payment row where the order will be authorised: «Reserveres nå · trekkes når maten hentes».
   static String get dsp_pay_reserved_line => languages.ops_dispatch_pay_reserved_line;

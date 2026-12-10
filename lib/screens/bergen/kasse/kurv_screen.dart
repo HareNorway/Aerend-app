@@ -681,9 +681,10 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   Future<void> _stengtArk() async {
     await showBergenArk<void>(
       context,
-      title: KasseCopy.dsp_closed_title,
-      subtitle: KasseCopy.dsp_closed_line,
-      primary: _hentMulig
+      title: KasseCopy.dsp_stengt_tittel(_gate),
+      subtitle: KasseCopy.dsp_stengt_linje(_gate),
+      // Quote reasons (2026-12-10): a closed store has no «Hent selv» either.
+      primary: _hentMulig && !(_gate?.storeIsReason ?? false)
           ? BergenArkAction(
               label: KasseCopy.dsp_hent_selv,
               onTap: () {
@@ -723,9 +724,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     await showBergenArk<void>(
       context,
-      title: KasseCopy.dsp_closed_title,
-      subtitle: KasseCopy.dsp_unavailable,
-      primary: _hentMulig
+      title: KasseCopy.dsp_stengt_tittel(_gate),
+      subtitle: KasseCopy.dsp_utilgjengelig(_gate),
+      primary: _hentMulig && !(_gate?.storeIsReason ?? false)
           ? BergenArkAction(
               label: KasseCopy.dsp_hent_selv,
               onTap: () {
@@ -758,11 +759,11 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     return [
       KasseSlot(
         id: 'asap',
-        label: g.isClosed ? KasseCopy.dsp_closed_title : KasseCopy.a1_kasse_tid_asap,
+        label: g.isClosed ? KasseCopy.dsp_stengt_tittel(g) : KasseCopy.a1_kasse_tid_asap,
         // Dispatch v1.1: the prototype's closed line «Velg et senere tidspunkt, eller hent selv.» is not used — the
         // server's gate refuses every courier delivery of the store while closed (flex too; scheduled is v3, D6/D37),
         // so v1's «Prøv igjen om litt, eller hent selv.» stays (see the step report).
-        line: g.isClosed ? KasseCopy.dsp_closed_line : KasseCopy.dsp_hos_deg(g.vindu!),
+        line: g.isClosed ? KasseCopy.dsp_stengt_linje(g) : KasseCopy.dsp_hos_deg(g.vindu!),
       ),
       if (ClientFlags.on('pricing.flex_window') && !g.isClosed)
         KasseSlot(
@@ -1020,6 +1021,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       // sub-line reads «Ingen ledige bud akkurat nå.» (Levering stays selectable).
       leveringMerknad: gate && _gateSenere ? KasseCopy.dsp_busy : null,
       leveringStengt: gate && _gateStengt,
+      stengtLinje: gate && _gateStengt ? KasseCopy.dsp_stengt_linje(_gate, ark: true) : null,
     );
     if (chosen != null && mounted) {
       aegilGuideFerdig(const [kAeTipKurvEndre]);
@@ -1636,7 +1638,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 left: 16 * s,
                 right: 16 * s,
                 bottom: bottom,
-                child: OnbMaal(id: 'betspor', radius: 30, child: InsightsTap(element: 'checkout.pay', withPosition: true, child: KurvBetal(key: _betalKey, total: _total(cart), busy: _placing, onPay: _pay, laastTekst: _betalingLaast ? KasseCopy.dsp_closed_title : null))),
+                child: OnbMaal(id: 'betspor', radius: 30, child: InsightsTap(element: 'checkout.pay', withPosition: true, child: KurvBetal(key: _betalKey, total: _total(cart), busy: _placing, onPay: _pay, laastTekst: _betalingLaast ? KasseCopy.dsp_stengt_tittel(_gate) : null))),
               ),
             // The Ægil-guide (L9495): what is missing to free delivery.
             if (cart != null)

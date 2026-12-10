@@ -5778,5 +5778,15 @@
   "ops_pay_reserved_at": "Reserved {time}",
   "@ops_pay_reserved_at": {"placeholders": {"time": {"type": "String"}}},
   "ops_pay_not_charged": "Not charged",
-  "@ops_pay_not_charged": {}
+  "@ops_pay_not_charged": {},
+  "ops_dispatch_store_closing_title": "The store closes soon",
+  "@ops_dispatch_store_closing_title": {},
+  "ops_dispatch_store_closing_line": "It closes before the food would be ready",
+  "@ops_dispatch_store_closing_line": {},
+  "ops_dispatch_store_opens": "Opens {time}",
+  "@ops_dispatch_store_opens": {"placeholders": {"time": {"type": "String"}}},
+  "ops_dispatch_store_opens_tomorrow": "Opens {time} tomorrow",
+  "@ops_dispatch_store_opens_tomorrow": {"placeholders": {"time": {"type": "String"}}},
+  "ops_dispatch_not_charged": "You have not been charged.",
+  "@ops_dispatch_not_charged": {}
 }
