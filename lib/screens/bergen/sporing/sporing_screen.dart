@@ -537,9 +537,12 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       if (_lastStage == null && next.stage == 3) _etterLevert(next);
       // Design 21 Nov plan Step 6 (D4): «Poeng kreditert», once per order, when the delivered order's runs earned
       // points — only while this screen is on top, never from a push in the background.
-      if (next.isDelivered && !_krSjekket && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      // Phone test 2026-12-10: the first delivered snapshot can come before the grant is written (`credited_at` null) —
+      // then the next snapshot asks again, instead of never.
+      final game = next.raw['game'] is Map ? next.raw['game'] as Map : null;
+      if (next.isDelivered && !_krSjekket && !PoengKreditert.venter(game) && (ModalRoute.of(context)?.isCurrent ?? true)) {
         _krSjekket = true;
-        unawaited(PoengKreditert.kanskje(context, _id, next.raw['game'] is Map ? next.raw['game'] as Map : null));
+        unawaited(PoengKreditert.kanskje(context, _id, game));
       }
       // Notifications plan Step 7 (D-10): the marketing question, once, after a delivered order.
       if (next.isDelivered && mounted) unawaited(NtfSamtykke.kanskje(context));

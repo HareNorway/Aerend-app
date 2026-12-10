@@ -59,6 +59,11 @@ class PoengKreditert extends StatefulWidget {
 
   static String prefNokkel(int orderId) => 'lop_kreditert_$orderId';
 
+  /// The order's runs earned points but the grant is not written yet (`credited_at` null): Sporing asks again on its
+  /// next snapshot (the delivered snapshot and the grant can cross — phone test 2026-12-10).
+  static bool venter(Map? game) =>
+      game != null && game.containsKey('credited_at') && game['credited_at'] == null && KrData.raderFra(game).isNotEmpty;
+
   static Future<void> vis(BuildContext context, KrData data) => Navigator.of(context, rootNavigator: true).push<void>(
     PageRouteBuilder<void>(
       opaque: false,

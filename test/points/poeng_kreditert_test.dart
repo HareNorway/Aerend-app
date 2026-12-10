@@ -159,4 +159,13 @@ void main() {
     expect(await PoengKreditert.kanskje(ctx, 734, {..._game([{'reason': 'milestone', 'gate': 0, 'points': 3}]), 'credited_at': null}), isFalse, reason: 'not credited yet');
     expect(visninger, 1);
   });
+
+  test("venter: a delivered order whose points are not written yet waits for the next snapshot (phone test 2026-12-10)", () {
+    final rader = _game([{'reason': 'milestone', 'gate': 0, 'points': 3}]);
+    expect(PoengKreditert.venter({...rader, 'credited_at': null}), isTrue, reason: 'Sporing asks again on the next snapshot');
+    expect(PoengKreditert.venter({...rader, 'credited_at': '2026-12-10T10:17:06+00:00'}), isFalse, reason: 'credited: show it now');
+    expect(PoengKreditert.venter(rader), isFalse, reason: 'an older server without credited_at: as before');
+    expect(PoengKreditert.venter({'best_m': 100, 'gate': null, 'points': 0, 'rows': const [], 'credited_at': null}), isFalse, reason: 'nothing earned: nothing to wait for');
+    expect(PoengKreditert.venter(null), isFalse);
+  });
 }
