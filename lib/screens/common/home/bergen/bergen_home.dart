@@ -196,6 +196,11 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// shows as a jump.
   bool _heroLiv = true, _kaienLiv = true;
 
+  /// The «Dra ned for å spørre Ægil» handle is hidden for now: its tap opened
+  /// the window (`vindu`) and its pull opened Ægil, both not ready yet. Set
+  /// to true to bring the handle (and both ways in) back.
+  static const bool _visAegilHandtak = false;
+
   /// `dragY` / `drar` — pull handle state.
   double _dragY = 0;
   bool _dragging = false;
@@ -2388,15 +2393,18 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PullHandle(
-                dragging: _dragging,
-                dragY: _dragY,
-                onDragStart: _dragStart,
-                onDragUpdate: _dragUpdate,
-                onDragEnd: _dragEnd,
-                onTap: _handleTap,
-              ),
-              SizedBox(height: 6 * s),
+              if (_visAegilHandtak) ...[
+                _PullHandle(
+                  dragging: _dragging,
+                  dragY: _dragY,
+                  onDragStart: _dragStart,
+                  onDragUpdate: _dragUpdate,
+                  onDragEnd: _dragEnd,
+                  onTap: _handleTap,
+                ),
+                SizedBox(height: 6 * s),
+              ] else
+                SizedBox(height: 16 * s),
             ],
           ),
         ),
