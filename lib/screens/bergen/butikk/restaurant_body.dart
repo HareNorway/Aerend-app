@@ -679,6 +679,19 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
 
 // ── shared ──────────────────────────────────────────────────────────────────
 
+/// The hero's and the hours tile's time: «Åpent til 22:30» only while the
+/// store is open (the design's open store); closed, it says when it opens —
+/// the kitchen pill's words — so the page never reads «Åpner 15:00» and
+/// «Åpent til 22:00» at once.
+@visibleForTesting
+String? restaurantTidLinje(BergenStoreInfo store) {
+  if (store.paused) return ButikkCopy.a1_butikk_apner_igjen(store.reopensAt);
+  if (!store.open) {
+    return store.openTime != null ? ButikkCopy.a1_butikk_apner(store.openTime!) : ButikkCopy.a1_butikk_stengt;
+  }
+  return store.closeTime != null ? ButikkCopy.a1_butikk_open_til(store.closeTime!) : null;
+}
+
 /// CSS `radial-gradient(<rx>% <ry>% at <cx>% <cy>%, …)` for a [RadialGradient]
 /// with `radius: 1` and its centre at (cx, cy): stretches Flutter's circle
 /// (radius = the box's shortest side) into the CSS ellipse.
@@ -945,10 +958,7 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
     final meta = <String>[
       if (address.isNotEmpty) address,
       if (store.distanceKm != null) ButikkCopy.a1_butikk_km(store.distanceKm!),
-      if (store.paused)
-        ButikkCopy.a1_butikk_apner_igjen(store.reopensAt)
-      else if (store.closeTime != null)
-        ButikkCopy.a1_butikk_open_til(store.closeTime!),
+      ?restaurantTidLinje(store),
       // Dispatch v1.1 (guide §8): «Åpent til 22:30 · Bare henting nå» — the hero's line carries no ETA or fee today,
       // so only the closed state adds to it ([DeliveryLine.deler]; v1's chip beside the kitchen pill is gone).
       ...DeliveryLine.deler(bareHenting: widget.bareHenting),
@@ -1478,11 +1488,7 @@ class _CreamCard extends StatelessWidget {
                 SizedBox(width: 8 * s),
                 _Tile(
                   key: const Key('a1_butikk_info_t'),
-                  label: store.paused
-                      ? ButikkCopy.a1_butikk_apner_igjen(store.reopensAt)
-                      : store.closeTime != null
-                      ? ButikkCopy.a1_butikk_open_til(store.closeTime!)
-                      : ButikkCopy.a1_butikk_apningstider,
+                  label: restaurantTidLinje(store) ?? ButikkCopy.a1_butikk_apningstider,
                   colors: const [Color(0xFF7FF0CB), Color(0xFF2FB893)],
                   edge: const Color(0xFF1F8F6E),
                   glow: rgba(47, 184, 147, .9),

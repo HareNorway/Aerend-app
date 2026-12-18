@@ -14,6 +14,7 @@ import 'package:aerend_customer/screens/bergen/butikk/kategori_screen.dart';
 import 'package:aerend_customer/screens/bergen/butikk/kategori_utstilling.dart';
 import 'package:aerend_customer/screens/bergen/butikk/klede_sheet.dart';
 import 'package:aerend_customer/screens/bergen/butikk/produkt_sheet.dart';
+import 'package:aerend_customer/screens/bergen/butikk/restaurant_body.dart' show restaurantTidLinje;
 import 'package:aerend_customer/screens/bergen/kit/drape_route.dart';
 import 'package:aerend_customer/screens/common/home/home_dl.dart';
 import 'package:aerend_customer/screens/deliveryService/home/ds_home_store_list_pojo.dart';
@@ -420,6 +421,17 @@ void main() {
   });
 
   group('Butikk (restaurant)', () {
+    test('V1-BUT-01: a closed store says when it opens, never «Åpent til»', () {
+      const apen = BergenStoreInfo(id: 1, name: 'Red Sun', kind: BergenStoreKind.restaurant, openTime: '15:00', closeTime: '22:00');
+      expect(restaurantTidLinje(apen), 'Åpent til 22:00');
+      const stengt = BergenStoreInfo(id: 1, name: 'Red Sun', kind: BergenStoreKind.restaurant, open: false, openTime: '15:00', closeTime: '22:00');
+      expect(restaurantTidLinje(stengt), 'Åpner 15:00');
+      const utenTid = BergenStoreInfo(id: 1, name: 'Red Sun', kind: BergenStoreKind.restaurant, open: false, closeTime: '22:00');
+      expect(restaurantTidLinje(utenTid), 'Stengt nå');
+      const pauset = BergenStoreInfo(id: 1, name: 'Red Sun', kind: BergenStoreKind.restaurant, open: false, paused: true, reopensAt: '16:30', closeTime: '22:00');
+      expect(restaurantTidLinje(pauset), ButikkCopy.a1_butikk_apner_igjen('16:30'));
+    });
+
     String plain(WidgetTester t, String key) => t
         .widget<RichText>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(RichText)))
         .text
