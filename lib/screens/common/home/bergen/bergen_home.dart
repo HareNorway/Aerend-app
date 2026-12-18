@@ -1103,7 +1103,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     if (d > 110) {
       _openAegil();
     } else if (d < -110) {
-      _toExplore();
+      // 2 Dec design `dragSlipp`: a pull up past 110 opens the Ark
+      // («Alle butikker og varer»), not Utforsk.
+      _openArk();
     }
   }
 
@@ -1749,6 +1751,11 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       arguments: {'id': '${cat.id}', 'name': cat.name, 'fane': ?fane},
       orElse: () => openScreen(context, const DSHome()),
     );
+  }
+
+  void _openArk() {
+    HapticFeedback.selectionClick();
+    setState(() => _arkOpen = true);
   }
 
   void _closeArk() => setState(() => _arkOpen = false);

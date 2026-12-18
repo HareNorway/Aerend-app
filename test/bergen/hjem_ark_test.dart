@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -140,5 +142,15 @@ void main() {
         onAdd: (_) {},
       ),
     );
+  });
+  test('V1-HJ-06: a pull up on the Hjem handle opens the Ark, not Utforsk', () {
+    // 2 Dec design `dragSlipp`: `sone === 'butikk' && d < -110` → `ark: true`.
+    // The handle is hidden for now (`_visAegilHandtak`); this keeps its way in right.
+    final kilde = File('lib/screens/common/home/bergen/bergen_home.dart').readAsStringSync();
+    final slipp = kilde.substring(kilde.indexOf('void _dragEnd('), kilde.indexOf('void _handleTap('));
+    expect(slipp, contains('} else if (d < -110) {'));
+    expect(slipp, contains('_openArk();'));
+    expect(slipp, isNot(contains('_toExplore()')));
+    expect(kilde, contains('setState(() => _arkOpen = true);'));
   });
 }
