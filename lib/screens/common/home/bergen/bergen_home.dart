@@ -20,6 +20,7 @@ import '../../../../networking/ops/ops_customer_api.dart';
 import '../../../bergen/sporing/hjelp_sheet.dart';
 import '../../../bergen/utforsk/utforsk_screen.dart';
 import '../../../bergen/kasse/kjop_sekvens.dart' show KjopBekreftetScreen;
+import '../../../bergen/kasse/kasse_copy.dart' show KasseCopy;
 import '../../../bergen/kit/bergen_perf.dart';
 import '../../../bergen/kit/delivery_line.dart';
 import '../../../bergen/kit/drape_route.dart' show DrapePek;
@@ -776,7 +777,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       _underKaien = BergenUnderQuayOffer(
         id: '${f['id'] ?? ''}',
         title: '${f['title'] ?? f['product_name'] ?? f['name'] ?? ''}',
-        price: ore != null ? '${ore ~/ 100} kr' : '${f['price_text'] ?? ''}',
+        price: ore != null ? _oreKr(ore) : '${f['price_text'] ?? ''}',
         store: '${f['store_name'] ?? f['store'] ?? ''}',
         sub: '${f['reason'] ?? ''}',
       );
@@ -887,12 +888,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   HjemKaienFunn? _kaienPose() {
     if (_poser.isEmpty) return null;
     final bag = _poser.first;
-    final kr = ((bag['price_ore'] as num?)?.toInt() ?? 0) ~/ 100;
+    final ore = (bag['price_ore'] as num?)?.toInt() ?? 0;
+    // «Verdi minst» rounds down: still true with øre.
     final verdi = ((bag['value_ore'] as num?)?.toInt() ?? 0) ~/ 100;
     return HjemKaienFunn(
       tittel: BergenCopy.poseTittel,
       under: verdi > 0 ? 'Verdi minst $verdi kr' : '${bag['store_name'] ?? ''}',
-      pris: '$kr kr',
+      pris: _oreKr(ore),
       merke: BergenCopy.poseIgjen(_poser.length),
       onTap: _trykkPose,
     );
@@ -909,7 +911,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       return HjemKaienFunn(
         tittel: '${kampanje['title'] ?? 'Gratis levering'}',
         under: [kampanje['sub'], store?['name']].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
-        pris: now == null || now == 0 ? '0 kr' : '${now ~/ 100} kr',
+        pris: now == null || now == 0 ? '0 kr' : _oreKr(now),
         merke: kampanje['badge'] as String?,
         onTap: () => _medFersk(HjemSeksjon.katalog, () => _aapneKatalogTilbud(frakt: true)),
       );
@@ -920,7 +922,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     if (f == null || id == null || ore <= 0) return null;
     return HjemKaienFunn(
       tittel: 'Gratis levering',
-      under: 'Over ${ore ~/ 100} kr · ${f['name'] ?? ''}',
+      under: 'Over ${_oreKr(ore)} · ${f['name'] ?? ''}',
       pris: '0 kr',
       // The store's own threshold, open now — not a tonight-only campaign.
       merke: 'Åpen nå',
@@ -932,7 +934,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   /// the count is the bags themselves (no stock is tracked, Step 3).
   Widget _hjemPoseKort() {
     final bag = _poser.isEmpty ? null : _poser.first;
-    final kr = bag == null ? 0 : ((bag['price_ore'] as num?)?.toInt() ?? 0) ~/ 100;
+    final ore = bag == null ? 0 : (bag['price_ore'] as num?)?.toInt() ?? 0;
     final verdi = bag == null ? 0 : ((bag['value_ore'] as num?)?.toInt() ?? 0) ~/ 100;
     return InsightsTap(
       element: 'home.bag_card',
@@ -941,7 +943,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
         tittel: BergenCopy.poseKortTittel,
         igjen: BergenCopy.poseIgjen(_poser.length),
         verdi: verdi > 0 ? BergenCopy.poseVerdi(verdi) : '',
-        kr: '$kr',
+        kr: KasseCopy.tall(ore / 100),
         onTap: _trykkPose,
       ),
     );
@@ -1428,7 +1430,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     final rows = _katalog?['featured'];
     if (rows is! List) return const [];
     const farger = {'oransje': HjemStub.oransje, 'rosa': HjemStub.oransje, 'gronn': HjemStub.mint, 'bla': HjemStub.teal, 'lilla': HjemStub.teal};
-    String kr(int ore) => ore == 0 ? 'Gratis' : '${(ore / 100).round()} kr';
+    String kr(int ore) => ore == 0 ? 'Gratis' : _oreKr(ore);
     return [
       for (final (plass, o) in rows.whereType<Map<String, dynamic>>().take(4).indexed)
         () {
@@ -1583,8 +1585,10 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   }
 
   /// Norwegian kroner: "149 kr", "139,30 kr".
-  static String _kr(double v) =>
-      '${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2).replaceAll('.', ',')} kr';
+  static String _kr(double v) => KasseCopy.kr(v);
+
+  /// V1-HJ-05: øre → «149,50 kr» / «1 299 kr» (was `~/ 100`, which dropped the øre).
+  static String _oreKr(int ore) => KasseCopy.kr(ore / 100);
 
   static String? _vurdering(Object? raw) {
     final v = double.tryParse('${raw ?? ''}'.replaceAll(',', '.'));
