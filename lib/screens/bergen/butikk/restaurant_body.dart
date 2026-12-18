@@ -1871,6 +1871,11 @@ class _Seilas extends StatelessWidget {
                   ),
                 ),
               ),
+              // NESTE FORDEL needs a mark: a store with no minimum order and no
+              // free-delivery threshold has nothing to unlock, and «Båten er i
+              // havn» over an empty basket (the boat still at the kitchen) was
+              // false — the band shows only when there is a goal.
+              if (goal != null)
               ClipRect(
                 child: BackdropFilter(
                   enabled: BergenPerf.blurOn(context, secondary: true),
@@ -1953,7 +1958,7 @@ class _Seilas extends StatelessWidget {
                                 children: [
                                   TextSpan(text: '${subtotal.round()}'),
                                   TextSpan(
-                                    text: goal == null ? ' kr' : ButikkCopy.a1_butikk_av_mal('${goal.round()}'),
+                                    text: ButikkCopy.a1_butikk_av_mal('${goal.round()}'),
                                     style: TextStyle(color: rgba(255, 255, 255, .5)),
                                   ),
                                 ],

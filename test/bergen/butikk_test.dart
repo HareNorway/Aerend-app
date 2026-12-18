@@ -142,7 +142,7 @@ BergenMenuItem _item(int id, String name, double price, {double? was, String? ca
   description: 'Beskrivelse',
 );
 
-BergenStoreInfo _restaurant({bool paused = false, String? reopensAt}) => BergenStoreInfo(
+BergenStoreInfo _restaurant({bool paused = false, String? reopensAt, bool terskler = true}) => BergenStoreInfo(
   id: 7,
   name: 'Burger King',
   kind: BergenStoreKind.restaurant,
@@ -152,8 +152,8 @@ BergenStoreInfo _restaurant({bool paused = false, String? reopensAt}) => BergenS
   closeTime: '22:30',
   deliveryMinutes: 30,
   deliveryChargeKr: 39,
-  minOrderKr: 150,
-  offerMinAmountKr: 300,
+  minOrderKr: terskler ? 150 : null,
+  offerMinAmountKr: terskler ? 300 : null,
   rating: '4,6',
   address: 'Strømgaten 8, Bergen',
   distanceKm: 1.2,
@@ -436,6 +436,28 @@ void main() {
         .widget<RichText>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(RichText)))
         .text
         .toPlainText();
+
+    testWidgets('V1-BUT-02: a store with nothing to unlock has no NESTE FORDEL band', (tester) async {
+      _frame(tester);
+      await tester.pumpWidget(
+        _app(
+          ButikkScreen(
+            storeId: 7,
+            preloaded: _restaurant(terskler: false),
+            api: _FakeButikk(),
+            customerApi: _FakeCustomer(),
+            kasseApi: _FakeKasse(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(const Key('a1_butikk_seilas')), findsOneWidget);
+      // No minimum, no free-delivery mark: no «Båten er i havn» over an empty basket.
+      expect(find.byKey(const Key('a1_butikk_neste')), findsNothing);
+      expect(find.text(ButikkCopy.a1_butikk_havn), findsNothing);
+    });
 
     testWidgets('hero, voyage, the Tilbud orb, menu and info tiles', (tester) async {
       _frame(tester);
