@@ -343,6 +343,9 @@ abstract final class AeCopy {
   static String get gKurv => _t('Kurven', 'The basket');
   static String get gKurvTom => _t('Kurven er tom ennå. Skal jeg finne noe godt til deg?', 'The basket is still empty. Shall I find something nice for you?');
   static String gKurvIgjen(int kr) => _t('Du er $kr kr fra gratis levering. Legg til litt, så slipper du frakten.', 'You’re $kr kr from free delivery. Add a little and skip the fee.');
+  // V1-KAS-12 (L19334 `gSi('Gratis levering', …)`): the basket just crossed the store's free-delivery level.
+  static String get gGratisTittel => _t('Gratis levering', 'Free delivery');
+  static String gGratisKrysset(int kr) => _t('Nå er du over $kr kr. Leveringen er gratis.', 'You’re over $kr kr now. Delivery is free.');
   static String get gKurvGratis => _t('Gratis levering er låst opp. Betal, så ror jeg av gårde med en gang.', 'Free delivery is unlocked. Pay and I’ll row off right away.');
   static String get gKurv2 => _t('Du kan endre adresse og leveringstid før du betaler.', 'You can change address and delivery time before you pay.');
   static String get gLiga => _t('Bergen-ligaen', 'Bergen-ligaen');

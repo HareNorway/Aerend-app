@@ -17,8 +17,11 @@ import '../kit/ae_primitiver.dart' show aeSkriver;
 
 /// One tip (`gTips(sk).tips[i]`).
 class AeGTip {
-  const AeGTip(this.tx, {this.pose = 'front', this.handling, this.mal = false, this.id});
+  const AeGTip(this.tx, {this.pose = 'front', this.handling, this.mal = false, this.id, this.tittel});
   final String tx;
+
+  /// The bubble's kicker in place of the screen's (`gSi(tittel, …)`).
+  final String? tittel;
 
   /// The tip's key in [aegilGuideFerdig]: once dismissed or done, it is not offered again.
   final String? id;
@@ -115,10 +118,15 @@ String aegilGuideTittel(String skjerm) => switch (skjerm) {
 /// open 16 s after (`gIdle`). Lay it over the screen with
 /// `Positioned.fill`; it is design px inside its own [LfFrame].
 class AegilGuide extends StatefulWidget {
-  const AegilGuide({super.key, required this.skjerm, required this.tips, this.nav = true, this.mal});
+  const AegilGuide({super.key, required this.skjerm, required this.tips, this.nav = true, this.mal, this.sum, this.gratisOver});
 
   final String skjerm;
   final List<AeGTip> tips;
+
+  /// V1-KAS-12 (`gSi('Gratis levering', …)`, L19334): the basket sum and the store's free-delivery level — when the
+  /// sum crosses the level while the screen is open, Ægil walks in with «Nå er du over N kr. Leveringen er gratis.»
+  final double? sum;
+  final double? gratisOver;
 
   /// The screen shows the bottom nav (Ægil stands lower beside it).
   final bool nav;
@@ -154,6 +162,10 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
   int _animN = 0;
   Timer? _t1, _t2, _t3, _auto, _idleT;
 
+  /// A one-off line (`_gAd`, design `gSi`): shown alone in place of the screen's tips until Ægil leaves.
+  AeGTip? _ad;
+  List<AeGTip> get _tips => _ad == null ? widget.tips : [_ad!];
+
   /// The walk (`gX`): 170 → 0 in, 0 → 180 out.
   late final AnimationController _gang;
   double _fra = 170, _til = 0;
@@ -170,12 +182,12 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
       _t1 = Timer(const Duration(milliseconds: 600), () => _inn(HjemHarness.guideIdx ?? 0));
       return;
     }
-    if (AegilGuide._sett.contains(sk) || widget.tips.isEmpty) {
+    if (AegilGuide._sett.contains(sk) || _tips.isEmpty) {
       _planIdle();
       return;
     }
     _t1 = Timer(const Duration(milliseconds: 1500), () {
-      if (!mounted || widget.tips.isEmpty) return;
+      if (!mounted || _tips.isEmpty) return;
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return _planIdle();
       final i = _apen(0);
       if (i == null) return;
@@ -186,6 +198,26 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
 
   void _rundeEndret() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(AegilGuide old) {
+    super.didUpdateWidget(old);
+    final niva = widget.gratisOver, fra = old.sum, til = widget.sum;
+    if (niva != null && niva > 0 && fra != null && til != null && fra < niva && til >= niva) {
+      _si(AeGTip(AeCopy.gGratisKrysset(niva.round()), pose: 'voucher', tittel: AeCopy.gGratisTittel));
+    }
+  }
+
+  /// `gSi`: Ægil walks in afresh with [tip] alone — not over a sheet, the tour or a field being typed in.
+  void _si(AeGTip tip) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (OnbRunde.instance.aktiv || OnbTips.instance.naa != null) return;
+    for (final t in [_t1, _t2, _t3, _auto, _idleT]) {
+      t?.cancel();
+    }
+    _ad = tip;
+    _inn(0);
   }
 
   @override
@@ -203,14 +235,14 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
     _idleT?.cancel();
     if (AegilGuide._idle.contains(widget.skjerm)) return;
     _idleT = Timer(const Duration(seconds: 16), () {
-      if (!mounted || _fase != _Fase.borte || widget.tips.isEmpty) return;
+      if (!mounted || _fase != _Fase.borte || _tips.isEmpty) return;
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       // Design 21 Nov (`skriver()`): typing postpones the idle tip.
       if (aeSkriver()) {
         _planIdle();
         return;
       }
-      final i = _apen(math.min(1, widget.tips.length - 1));
+      final i = _apen(math.min(1, _tips.length - 1));
       if (i == null) return;
       AegilGuide._idle.add(widget.skjerm);
       _inn(i);
@@ -220,9 +252,9 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
   /// The first tip from [fra] not dismissed since the list was built (the screen may not have rebuilt).
   int? _apen(int fra) {
     final ferdig = _aeTipsFerdig();
-    for (var k = 0; k < widget.tips.length; k++) {
-      final i = (fra + k) % widget.tips.length;
-      final id = widget.tips[i].id;
+    for (var k = 0; k < _tips.length; k++) {
+      final i = (fra + k) % _tips.length;
+      final id = _tips[i].id;
       if (id == null || !ferdig.contains(id)) return i;
     }
     return null;
@@ -256,8 +288,8 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
   }
 
   void _vis(int i, bool land) {
-    if (!mounted || widget.tips.isEmpty) return;
-    final t = widget.tips[i % widget.tips.length];
+    if (!mounted || _tips.isEmpty) return;
+    final t = _tips[i % _tips.length];
     setState(() {
       _fase = _Fase.her;
       _i = i;
@@ -271,13 +303,13 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
 
   /// The tips shown up to [i] are dismissed for good.
   void _ferdigTil(int i) {
-    if (widget.tips.isEmpty) return;
-    aegilGuideFerdig([for (var k = 0; k <= math.min(i, widget.tips.length - 1); k++) widget.tips[k].id]);
+    if (_tips.isEmpty) return;
+    aegilGuideFerdig([for (var k = 0; k <= math.min(i, _tips.length - 1); k++) _tips[k].id]);
   }
 
   void _neste() {
     final i = _i + 1;
-    if (i >= widget.tips.length) {
+    if (i >= _tips.length) {
       // «Skjønner».
       _ferdigTil(_i);
       return _ut();
@@ -289,7 +321,7 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
   void _trykk() {
     if (_fase != _Fase.her) return;
     setState(() => _boble = false);
-    _t3 = Timer(const Duration(milliseconds: 120), () => _vis((_i + 1) % widget.tips.length, false));
+    _t3 = Timer(const Duration(milliseconds: 120), () => _vis((_i + 1) % _tips.length, false));
   }
 
   void _ut({bool fort = false}) {
@@ -307,15 +339,18 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
       ..forward(from: 0);
     _t3 = Timer(Duration(milliseconds: fort ? 580 : 1140), () {
       if (!mounted) return;
-      setState(() => _fase = _Fase.borte);
+      setState(() {
+        _fase = _Fase.borte;
+        _ad = null;
+      });
       _planIdle();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_fase == _Fase.borte || widget.tips.isEmpty || OnbRunde.instance.aktiv || OnbTips.instance.naa != null) return const SizedBox.shrink();
-    final tip = widget.tips[_i % widget.tips.length];
+    if (_fase == _Fase.borte || _tips.isEmpty || OnbRunde.instance.aktiv || OnbTips.instance.naa != null) return const SizedBox.shrink();
+    final tip = _tips[_i % _tips.length];
     return Material(
       type: MaterialType.transparency,
       child: _ramme(context, tip),
@@ -364,10 +399,10 @@ class _AegilGuideState extends State<AegilGuide> with TickerProviderStateMixin {
                     curve: const Cubic(.25, 1.25, .45, 1),
                     alignment: Alignment.bottomRight,
                     child: _Boble(
-                      tittel: aegilGuideTittel(widget.skjerm),
+                      tittel: tip.tittel ?? aegilGuideTittel(widget.skjerm),
                       tip: tip,
-                      neste: _i + 1 < widget.tips.length ? AeCopy.gNeste : AeCopy.gSkjonner,
-                      teller: widget.tips.length > 1 ? '${_i + 1}/${widget.tips.length}' : '',
+                      neste: _i + 1 < _tips.length ? AeCopy.gNeste : AeCopy.gSkjonner,
+                      teller: _tips.length > 1 ? '${_i + 1}/${_tips.length}' : '',
                       onNeste: _neste,
                       onLukk: () {
                         _ferdigTil(_i);

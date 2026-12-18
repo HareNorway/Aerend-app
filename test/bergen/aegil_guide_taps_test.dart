@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aerend_customer/screens/bergen/aegil/aegil_guide.dart';
+import 'package:aerend_customer/screens/bergen/aegil/aegil_launch_copy.dart';
 
 import '../layout/reduced_motion_harness.dart';
 
@@ -55,6 +56,38 @@ void main() {
 
     expect(under(), 0);
     expect(find.text('2/3'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('V1-KAS-12: the basket crosses the free-delivery level → Ægil walks in with «Nå er du over 300 kr»', (tester) async {
+    tester.view.physicalSize = const Size(1280, 2856);
+    tester.view.devicePixelRatio = 3.11;
+    addTearDown(tester.view.reset);
+    AegilGuide.reset();
+    Widget guide(double sum) => MaterialApp(
+      home: Scaffold(
+        body: Stack(children: [
+          // No screen tips (seen this session), so only the crossing can bring Ægil in.
+          Positioned.fill(child: AegilGuide(skjerm: 'kurv', tips: const [], sum: sum, gratisOver: 300)),
+        ]),
+      ),
+    );
+    await tester.pumpWidget(guide(268));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byKey(const Key('a1_guide_boble')), findsNothing);
+
+    await tester.pumpWidget(guide(417));
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text(AeCopy.gGratisKrysset(300)), findsOneWidget);
+    expect(find.textContaining(AeCopy.gGratisTittel.toUpperCase(), findRichText: true), findsOneWidget);
+
+    // Above the level already: another «+» says nothing new.
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpWidget(guide(566));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text(AeCopy.gGratisKrysset(300)), findsNothing);
     await tester.pump(const Duration(seconds: 30));
   });
 }

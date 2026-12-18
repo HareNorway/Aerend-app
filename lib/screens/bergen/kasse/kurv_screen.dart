@@ -1721,6 +1721,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 child: AegilGuide(
                   skjerm: 'kurv',
                   tips: aegilGuideTips('kurv', sum: cart.subtotal, gratisOver: _gratisOver > 0 ? _gratisOver : null),
+                  sum: cart.subtotal,
+                  gratisOver: _gratisOver > 0 ? _gratisOver : null,
                   nav: widget.embedded && !hasCart,
                 ),
               ),
