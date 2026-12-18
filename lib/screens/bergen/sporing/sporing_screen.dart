@@ -1761,7 +1761,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
               key: const Key('cus-sporing-varsel'),
               storeName: t.store?.name ?? '',
               tittel: n.title,
-              linje: t.isPartner ? SporingCopy.cus_varsel_butikk_linje(t.store?.name ?? SporingCopy.a1_sporing_Butikken) : n.body,
+              // V1-SPO-02: the body's window on the phone's clock, as «Vent · …» under it.
+              linje: t.isPartner ? SporingCopy.cus_varsel_butikk_linje(t.store?.name ?? SporingCopy.a1_sporing_Butikken) : n.bodyLocal,
               ventLabel: (n.wait?.window ?? '').isEmpty ? null : SporingCopy.cus_varsel_vent_vindu(n.wait!.window),
               avbestill: n.cancel != null,
               onWait: () => _noticeWait(n),

@@ -310,6 +310,15 @@ class OpsNotice {
   OpsNoticeOption? get wait => options.where((o) => o.key == 'wait').firstOrNull;
   OpsNoticeOption? get cancel => options.where((o) => o.key == 'cancel').firstOrNull;
 
+  /// V1-SPO-02: the body on the phone's clock. The server writes «ny tid 08:24–08:40» in Oslo time
+  /// (`CustomerNotices::delay`), while «Vent · …» is the wait option's ISO window read on the phone — on a phone in
+  /// another zone the card showed two different windows. The body's first «HH:MM–HH:MM» becomes the option's window.
+  String get bodyLocal {
+    final w = wait?.window ?? '';
+    if (w.isEmpty) return body;
+    return body.replaceFirst(RegExp(r'\b\d{1,2}[:.]\d{2}\s?[–-]\s?\d{1,2}[:.]\d{2}\b'), w);
+  }
+
   factory OpsNotice.fromJson(Map<String, dynamic> j) => OpsNotice(
     key: '${j['key'] ?? ''}',
     kind: '${j['kind'] ?? ''}',

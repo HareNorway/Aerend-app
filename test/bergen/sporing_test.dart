@@ -1210,5 +1210,32 @@ void main() {
       });
       expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, 'om 7 min');
     });
+
+    testWidgets('V1-SPO-02: the delay card\'s «ny tid» is on the phone\'s clock, the same window as «Vent · …»', (tester) async {
+      // The server formats the body in its own zone (Oslo); this phone is 4 h 30 min behind it (IST vs Oslo in winter,
+      // whatever zone the test machine has).
+      final fra = DateTime.now().toUtc().add(const Duration(minutes: 30));
+      final til = fra.add(const Duration(minutes: 16));
+      final server = DateTime.now().timeZoneOffset + const Duration(hours: 4, minutes: 30);
+      final serverVindu = '${OpsTracking.hhmm(fra.add(server))}–${OpsTracking.hhmm(til.add(server))}';
+      final lokalt = '${OpsTracking.hhmm(fra.toLocal())}–${OpsTracking.hhmm(til.toLocal())}';
+      await _pumpSporing(tester, {
+        ...payload(state: 'seen', stage: 1, label: 'Tilberedes'),
+        'notice': {
+          'key': 'n:2246',
+          'kind': 'delay_notice',
+          'title': 'Bestillingen din er forsinket',
+          'body': 'Red Sun (Test) har ikke bekreftet bestillingen Æ-2CA ennå. Vil du vente (ny tid $serverVindu) eller avbestille?',
+          'options': [
+            {'key': 'wait', 'label': 'Vent', 'window_start': fra.toIso8601String(), 'window_end': til.toIso8601String()},
+            {'key': 'cancel', 'label': 'Avbestill', 'policy': 'full_refund'},
+          ],
+        },
+      });
+      expect(find.byKey(const Key('cus-sporing-varsel')), findsOneWidget);
+      expect(find.text('Vent · $lokalt'), findsOneWidget);
+      expect(find.textContaining('(ny tid $lokalt)'), findsOneWidget);
+      expect(find.textContaining(serverVindu), findsNothing);
+    });
   });
 }
