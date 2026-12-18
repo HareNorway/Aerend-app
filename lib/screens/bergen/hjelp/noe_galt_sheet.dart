@@ -9,6 +9,7 @@ import '../../../utils/utils.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../aegil/aegil_bits.dart';
 import '../aegil/aegil_chat.dart' show AeTenker;
+import '../kasse/kasse_copy.dart';
 import '../kit/bergen_kit.dart';
 import '../hjem/hjem_harness.dart';
 import '../meg/a3_services.dart';
@@ -191,7 +192,8 @@ class NoeGaltRad extends StatelessWidget {
 }
 
 /// A line of the order for step 2: count, name, price in kr.
-typedef NoeGaltLinje = (int n, String navn, int kr);
+/// V1-HIS-01: `kr` keeps its øre (149,50), shown with `KasseCopy.kr`.
+typedef NoeGaltLinje = (int n, String navn, num kr);
 
 /// `kArk noeGalt` (L19022): 1) what went wrong, 2) which line, 3) «Vi har
 /// mottatt saken.» with the case reference; «Ferdig» files it through
@@ -256,7 +258,7 @@ Future<void> visNoeGalt(BuildContext context, {required SupportOrdre ordre, requ
                     MegArkRow(
                       key: Key('noe-galt-linje-$i'),
                       title: l.$2,
-                      sub: '${l.$3} kr',
+                      sub: KasseCopy.kr(l.$3),
                       leading: _TallFlis(n: l.$1),
                       onTap: () => setState(() {
                         linje = l;

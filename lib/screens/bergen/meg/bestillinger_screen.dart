@@ -179,7 +179,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
       api: _cus,
       status: status,
       linjer: [
-        for (final l in o.linjer) (((l['quantity'] ?? l['qty'] ?? 1) as num).toInt(), '${l['name'] ?? ''}', (((l['unit_price'] as num?) ?? 0) * ((l['quantity'] ?? 1) as num)).round()),
+        for (final l in o.linjer) (((l['quantity'] ?? l['qty'] ?? 1) as num).toInt(), '${l['name'] ?? ''}', ((l['unit_price'] as num?) ?? 0) * ((l['quantity'] ?? 1) as num)),
       ],
     );
     if (issue != null && mounted) SupportStore.instance.settSak(issue);
@@ -233,7 +233,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
           const SizedBox(height: 10),
           _Tall(
             fliser: [
-              (OhCopy.kr(o.sum.round()), o.betalt ? OhCopy.betalt : OhCopy.totalt.toLowerCase(), 0),
+              (OhCopy.kr(o.sum), o.betalt ? OhCopy.betalt : OhCopy.totalt.toLowerCase(), 0),
               if (kr != null) ('+$kr', OhCopy.kronerNavn, 1),
               (status.tekst, OhCopy.dag(o.naar), 2),
             ],
@@ -272,7 +272,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
       ),
       primary: MegArkButton(
         key: const Key('oh-ordre-igjen'),
-        label: OhCopy.bestillIgjenSum(o.sum.round()),
+        label: OhCopy.bestillIgjenSum(o.sum),
         onTap: () {
           Navigator.of(context).pop();
           _igjen(o);
@@ -440,7 +440,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
                                           Flexible(
                                             flex: 3,
                                             child: Text(
-                                              '${OhCopy.antBestillinger(g.value.length)} · ${OhCopy.kr(g.value.fold<num>(0, (a, o) => a + o.sum).round())}',
+                                              '${OhCopy.antBestillinger(g.value.length)} · ${OhCopy.kr(g.value.fold<num>(0, (a, o) => a + o.sum))}',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               softWrap: false,
@@ -590,7 +590,11 @@ class _Igjen extends StatelessWidget {
         children: [
           const AeIkon(_ikIgjen, size: 14, stroke: 2.6),
           const SizedBox(width: 6),
-          Text(tekst, style: aeTab(inter(fontPx, weight: FontWeight.w800))),
+          // V1-HIS-01: a sum with øre is longer («1 249,50 kr»); in the 168 card it shrinks to fit, never overflows.
+          if (full)
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tekst, maxLines: 1, softWrap: false, style: aeTab(inter(fontPx, weight: FontWeight.w800)))))
+          else
+            Text(tekst, style: aeTab(inter(fontPx, weight: FontWeight.w800))),
         ],
       ),
     ),
@@ -690,7 +694,7 @@ class _Fast extends StatelessWidget {
                           child: Text(o.varer, maxLines: 2, overflow: TextOverflow.clip, style: inter(11.5, weight: FontWeight.w600, height: 1.35, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .7))),
                         ),
                         const Spacer(),
-                        _Igjen(key: Key('oh-fast-${o.storeId}'), tekst: OhCopy.kr(o.sum.round()), onTap: onIgjen, hoyde: 40, fontPx: 13.5, full: true),
+                        _Igjen(key: Key('oh-fast-${o.storeId}'), tekst: OhCopy.kr(o.sum), onTap: onIgjen, hoyde: 40, fontPx: 13.5, full: true),
                       ],
                     ),
                   ),
@@ -799,7 +803,7 @@ class _OrdreKort extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(OhCopy.kr(o.sum.round()), style: aeTab(inter(17, weight: FontWeight.w800, em: -.02, color: lys ? LysPalett.brod : Colors.white))),
+                      Text(OhCopy.kr(o.sum), style: aeTab(inter(17, weight: FontWeight.w800, em: -.02, color: lys ? LysPalett.brod : Colors.white))),
                       if (kroner != null) ...[
                         const SizedBox(height: 4),
                         Container(
@@ -1162,7 +1166,7 @@ class _Kvittering extends StatelessWidget {
           children: [
             const SizedBox(width: 40),
             Expanded(child: Text(label, style: inter(13.5, weight: FontWeight.w600, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .75)))),
-            Text(OhCopy.kr(kr.round()), style: aeTab(inter(13.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .8)))),
+            Text(OhCopy.kr(kr), style: aeTab(inter(13.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .8)))),
           ],
         ),
       );
@@ -1225,7 +1229,7 @@ class _Kvittering extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(child: Text('${l['name'] ?? ''}', style: inter(14, weight: FontWeight.w700, height: 1.3, color: lys ? LysPalett.tittel : Colors.white))),
                   const SizedBox(width: 10),
-                  Text(OhCopy.kr((((l['unit_price'] ?? 0) as num) * ((l['quantity'] ?? 1) as num)).round()), style: aeTab(inter(14, weight: FontWeight.w800, color: brod))),
+                  Text(OhCopy.kr(((l['unit_price'] ?? 0) as num) * ((l['quantity'] ?? 1) as num)), style: aeTab(inter(14, weight: FontWeight.w800, color: brod))),
                 ],
               ),
             ),
@@ -1254,13 +1258,13 @@ class _Kvittering extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(child: Text(o.premieLevering > 0 ? OhCopy.leveringPremie : OhCopy.levering, style: inter(13.5, weight: FontWeight.w600, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .75)))),
                   if (o.premieLevering > 0) ...[
-                    Text(OhCopy.kr((o.levering + o.premieLevering).round()),
+                    Text(OhCopy.kr(o.levering + o.premieLevering),
                         key: const Key('oh-levering-strek'),
                         style: aeTab(inter(13.5, weight: FontWeight.w600, color: lys ? LysPalett.dempet : const Color.fromRGBO(255, 255, 255, .5)))
                             .copyWith(decoration: TextDecoration.lineThrough)),
                     const SizedBox(width: 8),
                   ],
-                  Text(OhCopy.kr(o.levering.round()), style: aeTab(inter(13.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .8)))),
+                  Text(OhCopy.kr(o.levering), style: aeTab(inter(13.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .8)))),
                 ],
               ),
             ),
@@ -1280,7 +1284,7 @@ class _Kvittering extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Expanded(child: Text(OhCopy.totalt, style: inter(14, weight: FontWeight.w800, color: brod))),
-              Text(OhCopy.kr((o.sum > varer ? o.sum : varer).round()), style: aeTab(inter(26, weight: FontWeight.w800, em: -.02, color: brod))),
+              Text(OhCopy.kr(o.sum > varer ? o.sum : varer), style: aeTab(inter(26, weight: FontWeight.w800, em: -.02, color: brod))),
             ],
           ),
         ],
@@ -1355,11 +1359,16 @@ abstract final class OhCopy {
   static const String tomSub = 'Når du har bestilt, ligger alt her, klart til å bestilles igjen.';
   static const String bestillIgjen = 'Bestill igjen';
   static const String dineFaste = 'Dine faste';
-  static String bestillIgjenSum(int kr) => 'Bestill igjen · ${_nf(kr)} kr';
+  static String bestillIgjenSum(num kr) => 'Bestill igjen · ${OhCopy.kr(kr)}';
   static String antBestillinger(int n) => '$n ${n == 1 ? 'bestilling' : 'bestillinger'}';
   static String antVarer(int n) => '$n ${n == 1 ? 'vare' : 'varer'}';
   static String antFra(int n, String butikk) => '${antVarer(n)} fra $butikk';
-  static String kr(int n) => '${_nf(n)} kr';
+  /// V1-HIS-01: money as the receipt shows it (`KasseCopy.kr`): «150 kr», «149,50 kr»;
+  /// no rounding to whole kroner. Snapped to øre first so float noise reads «10 kr», not «10,00 kr».
+  static String kr(num n) {
+    final ore = (n * 100).round() / 100;
+    return ore < 0 ? '-${KasseCopy.kr(-ore)}' : KasseCopy.kr(ore);
+  }
   static String kroner(int n) => '+$n poeng';
   static const String kronerNavn = 'Ærend-poeng';
   static const String betalt = 'betalt';
