@@ -603,6 +603,10 @@ class ProductListItem {
   int? _rateSum;
   int? _rateCount;
   List<CustomizeItem>? _customizeList;
+  String? _availableAgainAt;
+
+  /// V1-BUT-06: when a dish the store marked sold out is back (`available_again_at`, null = orderable now).
+  DateTime? get availableAgainAt => DateTime.tryParse(_availableAgainAt ?? '')?.toLocal();
 
   int get productId => _productId ?? 0;
 
@@ -734,6 +738,7 @@ class ProductListItem {
     _allergens = json["allergens"]?.toString();
     _rateSum = json["rate_sum"];
     _rateCount = json["rate_count"];
+    _availableAgainAt = json["available_again_at"]?.toString();
     if (json["customize_list"] != null) {
       _customizeList = [];
       json["customize_list"].forEach((v) {
@@ -758,6 +763,7 @@ class ProductListItem {
     map["description"] = _description;
     map["rate_sum"] = _rateSum;
     map["rate_count"] = _rateCount;
+    map["available_again_at"] = _availableAgainAt;
     if (_customizeList != null) {
       map["customize_list"] = _customizeList?.map((v) => v.toJson()).toList();
     }

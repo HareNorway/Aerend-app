@@ -240,7 +240,12 @@ class BergenMenuItem {
     this.hasColours = false,
     this.rating,
     this.allergens = const [],
+    this.utsolgtTil,
   });
+
+  /// V1-BUT-06: sold out until then (the store's «utsolgt»); the card says «Utsolgt» and takes no +.
+  final DateTime? utsolgtTil;
+  bool get utsolgt => utsolgtTil?.isAfter(DateTime.now()) ?? false;
 
   final int id;
   final String name;
@@ -295,6 +300,7 @@ class BergenMenuItem {
       // sizes (the old getter defaults to 0, which made every item "sized").
       hasSizes: p.sizeOptionalRaw == 0,
       hasColours: p.colorOptionalRaw == 0,
+      utsolgtTil: p.availableAgainAt,
       rating: p.rateCount > 0
           ? (p.rateSum / p.rateCount).toStringAsFixed(1).replaceAll('.', ',')
           : null,

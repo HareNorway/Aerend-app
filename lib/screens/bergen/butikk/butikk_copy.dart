@@ -174,6 +174,8 @@ abstract final class ButikkCopy {
   static String get a1_butikk_klede_storrelse => languages.ops_butikk_klede_storrelse;
   static String get a1_butikk_klede_paa_lager => languages.ops_butikk_klede_paa_lager;
   static String get a1_butikk_klede_utsolgt => languages.ops_butikk_klede_utsolgt;
+  /// V1-BUT-06: a + on a dish the store marked sold out.
+  static String get a1_butikk_utsolgt_naa => languages.item_sold_out;
   static String get a1_butikk_klede_prov => languages.ops_butikk_klede_prov;
   static String a1_butikk_klede_legg(String pris) => languages.ops_butikk_klede_legg(pris);
   static String get a1_butikk_klede_velg_str => languages.ops_butikk_klede_velg_str;

@@ -247,6 +247,10 @@ class _ProduktSheetState extends State<ProduktSheet> {
   }
 
   Future<void> _addMed(BergenMenuItem m) async {
+    if (m.utsolgt) {
+      showBergenToast(context, ButikkCopy.a1_butikk_utsolgt_naa);
+      return;
+    }
     final ok = await BergenCart.add(
       context,
       storeId: m.storeId,
@@ -376,6 +380,11 @@ class _ProduktSheetState extends State<ProduktSheet> {
     // a required choice could be skipped. Refuse until they are in.
     if (_options == null) {
       if (_failed) showBergenToast(context, ButikkCopy.a1_butikk_scr_feil);
+      return;
+    }
+    // V1-BUT-06: the store marked it sold out — checkout would refuse it (V1-BUT-05).
+    if (widget.item.utsolgt) {
+      showBergenToast(context, ButikkCopy.a1_butikk_utsolgt_naa);
       return;
     }
     // `min` / required: the first group still short is named in a toast.

@@ -78,6 +78,20 @@ void main() {
       expect(row({'color_optional': 0}).hasColours, isTrue);
     });
 
+    test('V1-BUT-06: available_again_at makes a dish sold out until then', () {
+      BergenMenuItem row(Map<String, dynamic> extra) => BergenMenuItem.fromPojo(
+        ProductListItem.fromJson({'product_id': 1, 'product_name': 'X', 'product_amount': 10, ...extra}),
+        storeId: 1,
+        storeName: 'S',
+      );
+      expect(row({}).utsolgt, isFalse);
+      expect(row({'available_again_at': null}).utsolgt, isFalse);
+      final imorgen = DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String();
+      expect(row({'available_again_at': imorgen}).utsolgt, isTrue);
+      final forbi = DateTime.now().subtract(const Duration(minutes: 1)).toUtc().toIso8601String();
+      expect(row({'available_again_at': forbi}).utsolgt, isFalse);
+    });
+
     test('a variant without stock is unknown, not in stock', () {
       final o = BergenProductOptions.fromJson({
         'status': 1,

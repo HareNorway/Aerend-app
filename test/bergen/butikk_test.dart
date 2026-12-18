@@ -132,7 +132,7 @@ class _FakeKasse extends OpsKasseApi {
   }
 }
 
-BergenMenuItem _item(int id, String name, double price, {double? was, String? cat}) => BergenMenuItem(
+BergenMenuItem _item(int id, String name, double price, {double? was, String? cat, DateTime? utsolgtTil}) => BergenMenuItem(
   id: id,
   name: name,
   storeId: 7,
@@ -141,9 +141,10 @@ BergenMenuItem _item(int id, String name, double price, {double? was, String? ca
   wasPrice: was,
   categoryName: cat,
   description: 'Beskrivelse',
+  utsolgtTil: utsolgtTil,
 );
 
-BergenStoreInfo _restaurant({bool paused = false, String? reopensAt, bool terskler = true}) => BergenStoreInfo(
+BergenStoreInfo _restaurant({bool paused = false, String? reopensAt, bool terskler = true, DateTime? utsolgtTil}) => BergenStoreInfo(
   id: 7,
   name: 'Burger King',
   kind: BergenStoreKind.restaurant,
@@ -165,7 +166,7 @@ BergenStoreInfo _restaurant({bool paused = false, String? reopensAt, bool terskl
       name: 'Burgere',
       items: [_item(1, 'Dobbel cheeseburger', 149, was: 179), _item(2, 'Crispy chicken', 129)],
     ),
-    BergenMenuCategory(id: 2, name: 'Tilbehør', items: [_item(3, 'Pommes frites, stor', 59)]),
+    BergenMenuCategory(id: 2, name: 'Tilbehør', items: [_item(3, 'Pommes frites, stor', 59, utsolgtTil: utsolgtTil)]),
   ],
 );
 
@@ -437,6 +438,32 @@ void main() {
         .widget<RichText>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(RichText)))
         .text
         .toPlainText();
+
+    testWidgets('V1-BUT-06: a sold-out dish says «Utsolgt» and takes no +', (tester) async {
+      _frame(tester);
+      final kasse = _FakeKasse();
+      await tester.pumpWidget(
+        _app(
+          ButikkScreen(
+            storeId: 7,
+            preloaded: _restaurant(utsolgtTil: DateTime.now().add(const Duration(hours: 12))),
+            api: _FakeButikk(),
+            customerApi: _FakeCustomer(),
+            kasseApi: kasse,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      final merke = find.byKey(const Key('a1_butikk_utsolgt_3'));
+      await tester.scrollUntilVisible(merke, 300, scrollable: find.byType(Scrollable).first);
+      expect(merke, findsOneWidget);
+      expect(find.descendant(of: merke, matching: find.text(ButikkCopy.a1_butikk_klede_utsolgt)), findsOneWidget);
+      expect(find.byKey(const Key('a1_butikk_legg_3')), findsNothing);
+      // The other dishes keep their +.
+      expect(find.byKey(const Key('a1_butikk_legg_1')), findsOneWidget);
+    });
 
     testWidgets('V1-BUT-02: a store with nothing to unlock has no NESTE FORDEL band', (tester) async {
       _frame(tester);

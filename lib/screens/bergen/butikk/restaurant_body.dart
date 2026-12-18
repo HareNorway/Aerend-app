@@ -321,6 +321,12 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
   int _qtyOf(int productId) => _lines.where((l) => l.productId == productId).fold(0, (a, l) => a + l.quantity);
 
   Future<void> _plus(BergenMenuItem item) async {
+    // V1-BUT-06: the store marked it sold out — checkout would refuse it (V1-BUT-05).
+    if (item.utsolgt) {
+      AeHaptikk.feil();
+      showBergenToast(context, ButikkCopy.a1_butikk_utsolgt_naa);
+      return;
+    }
     // Bug-10: already in the basket — one more at once (the stepper's +), no round trip before the number moves.
     final linje = _lines.where((l) => l.productId == item.id).lastOrNull;
     if (linje != null) return _plusLine(linje);
@@ -3458,7 +3464,7 @@ class _MenuCard extends StatelessWidget {
                       child: GestureDetector(
                         onTap: onOpen,
                         // TestFlight 6: the picture `flyTilKurv` copies.
-                        child: KurvFlyKilde(url: item.imageUrl, child: _MenuBilde(item: item, mostOrdered: mostOrdered)),
+                        child: KurvFlyKilde(url: item.imageUrl, child: item.utsolgt ? ColorFiltered(colorFilter: _kGraa, child: _MenuBilde(item: item, mostOrdered: mostOrdered)) : _MenuBilde(item: item, mostOrdered: mostOrdered)),
                       ),
                     ),
                   ],
@@ -3513,7 +3519,9 @@ class _MenuCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: 8 * s),
-                  if (qty == 0)
+                  if (item.utsolgt)
+                    _UtsolgtMerke(key: Key('a1_butikk_utsolgt_${item.id}'))
+                  else if (qty == 0)
                     _SvevKnapp(key: Key('a1_butikk_legg_${item.id}'), size: 44, ikonPx: 17, fase: fase, onTap: () => _pluss(context))
                   else
                     _GridStepper(id: item.id, qty: qty, onMinus: onMinus, onPlus: () => _pluss(context)),
@@ -3681,6 +3689,38 @@ Path _starPath(double k) => Path()
   ..lineTo(2.5 * k, 8.9 * k)
   ..lineTo(9.4 * k, 8.4 * k)
   ..close();
+
+/// V1-BUT-06: a sold-out dish's photo in grey (opaque — the photo rises over the card's edge, which a fade would show).
+const ColorFilter _kGraa = ColorFilter.matrix(<double>[
+  .2126, .7152, .0722, 0, 0,
+  .2126, .7152, .0722, 0, 0,
+  .2126, .7152, .0722, 0, 0,
+  0, 0, 0, 1, 0,
+]);
+
+/// V1-BUT-06: in place of the + on a dish the store marked sold out — the Partner app tells the store «kunden ser
+/// «Utsolgt»». The calm chip of an optional group (`.mk` Valgfritt), no new look.
+class _UtsolgtMerke extends StatelessWidget {
+  const _UtsolgtMerke({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.bs;
+    final lys = context.lys;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10 * s, vertical: 6 * s),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: lys ? LysPalett.disUll : rgba(255, 255, 255, .08),
+        border: Border.all(color: lys ? LysPalett.kantFarge : rgba(255, 255, 255, .16)),
+      ),
+      child: Text(
+        ButikkCopy.a1_butikk_klede_utsolgt,
+        style: bText(context, 11, weight: FontWeight.w800, color: lys ? LysPalett.sekundar : rgba(255, 255, 255, .62)),
+      ),
+    );
+  }
+}
 
 /// The orange round key that floats (`aeKnSvev 3.4s`: up 5px and back) over
 /// its shadow (`aeKnSkygge`: the ellipse narrows and fades as it rises).
