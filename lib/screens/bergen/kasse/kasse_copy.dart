@@ -63,6 +63,8 @@ abstract final class KasseCopy {
   static String get a1_kasse_reservert => languages.ops_kasse_reservert;
   static String get a1_kasse_gjor_klar => languages.ops_kasse_gjor_klar;
   static String get a1_kasse_tom_status => _t('Kurven er tom', 'Your basket is empty');
+  // V1-KAS-11: the receipt's delivery stamp while the quote is missing (no design).
+  static String get a1_kasse_frakt_ukjent => _t('Beregnes', 'Calculating');
   // V1-KAS-10: the basket could not be read (no design: the empty state's card and CTA, other words).
   static String get a1_kasse_feil_title => _t('Fikk ikke hentet kurven', 'Could not load your basket');
   static String get a1_kasse_feil_text => _t('Varene ligger trygt i kurven. Sjekk nettet og prøv igjen.', 'Your items are still in the basket. Check your connection and try again.');

@@ -33,7 +33,7 @@ class _FakeKasse extends OpsKasseApi {
   _FakeKasse({this.state = const KurvState(), this.previewPojo, this.addressList = const [], this.placeResponse, this.placeResponses, this.flexPojo});
 
   KurvState state;
-  final OrderPreviewPojo? previewPojo;
+  OrderPreviewPojo? previewPojo;
   final List<AddressListItem> addressList;
   final Map<String, dynamic>? placeResponse;
   // Customer v2 Step 1: answers in turn (a re-quote retries), the flex preview, and what was sent.
@@ -707,6 +707,39 @@ void main() {
     expect(find.text('Burger'), findsOneWidget);
     expect(find.byKey(const Key('a1_kasse_tom')), findsNothing);
     expect(find.text(BergenRoutes.provIgjen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('V1-KAS-11: no quote — the receipt never says «Gratis», and nothing is paid before the real total', (tester) async {
+    _frame(tester);
+    final api = _FakeKasse(
+      state: KurvState(lines: [_line(1, 'Burger', 200)], storeId: 7),
+      addressList: [_address(5)],
+    );
+    await tester.pumpWidget(_app(KurvScreen(embedded: false, api: api, customerApi: _FakeCustomer())));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('a1_kasse_frakt_ukjent'), skipOffstage: false), findsOneWidget);
+    expect(find.text(KasseCopy.a1_kasse_frakt_fri, skipOffstage: false), findsNothing);
+
+    // The quote still fails at payment: «Prøv igjen», nothing placed.
+    await _dragToPay(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(BergenRoutes.provIgjen), findsOneWidget);
+    expect(api.places, isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+
+    // The quote answers at payment: the real total is confirmed before anything is placed.
+    api.previewPojo = _preview();
+    await _dragToPay(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.textContaining(languages.fee_requote_title('')), findsOneWidget);
+    expect(api.places, isEmpty);
+    await tester.tap(find.textContaining(languages.fee_requote_confirm('')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(api.places, hasLength(1));
     await tester.pump(const Duration(seconds: 4));
   });
 

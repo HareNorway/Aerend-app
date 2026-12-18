@@ -1235,6 +1235,27 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       showBergenToast(context, KasseCopy.a1_kasse_velg_adresse_forst);
       return false;
     }
+    // V1-KAS-11: no quote (`order-preview` failed) — the slider's total has no fee or avgifter, the server's charge
+    // would. Read it again; no answer → nothing is placed; an answer → the real total is confirmed first.
+    if (_preview == null) {
+      await _requote();
+      if (!mounted) return false;
+      if (_preview == null && !_outOfCoverage) {
+        showBergenToast(context, BergenRoutes.provIgjen);
+        return false;
+      }
+      if (_preview != null && _quoteRetry == 0) {
+        final total = KasseCopy.kr(_total(cart));
+        final ok = await showBergenArk<bool>(
+          context,
+          title: languages.fee_requote_title(total),
+          primary: BergenArkAction(label: languages.fee_requote_confirm(total), onTap: () => Navigator.of(context).pop(true)),
+          secondary: BergenArkAction(label: languages.cancel, onTap: () => Navigator.of(context).pop(false)),
+        );
+        if (ok != true || !mounted) return false;
+        _feeSettOre = _feeNaaOre;
+      }
+    }
     // Customer v2 Step 1: the engine has no zone for this address — pickup or the waitlist, before anything is placed.
     if (!_pickup && _outOfCoverage) {
       _blokkert('zone_closed', cart);
@@ -2015,6 +2036,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                   // 422 `OUT_OF_COVERAGE`: no fee and no «gratis» — the address is outside the delivery area.
                   : _outOfCoverage
                   ? KvStempel(tekst: languages.fee_out_of_coverage_title)
+                  // V1-KAS-11: no quote yet (or it failed) — the fee is not known, so never «Gratis».
+                  : _preview == null
+                  ? KvStempel(key: const Key('a1_kasse_frakt_ukjent'), tekst: KasseCopy.a1_kasse_frakt_ukjent)
                   : delivery > 0
                   ? null
                   : KvStempel(
