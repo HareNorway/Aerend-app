@@ -107,6 +107,8 @@ abstract final class OnbCopy {
   static const tilbake = 'Tilbake';
   static const senere = 'Senere';
   static const visMeg = 'Vis meg';
+  /// V1-OB-03: `tilkurv` after `legg` kept another store's basket.
+  static const kurvBeholdt = 'Kurven din har varer fra en annen butikk, så den får ligge som den er.';
   static const bliMed = 'Bli med';
   static const neste = 'Neste';
   static const fullfor = 'Fullfør';

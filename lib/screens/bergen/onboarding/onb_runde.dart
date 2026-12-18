@@ -142,6 +142,7 @@ class OnbRunde extends ChangeNotifier {
     _rydd();
     this.auto = auto;
     _autoBrukt = false;
+    kurvBeholdt = false;
     sesjon = true;
     _startT = _naa();
     if (rolig != null) this.rolig = rolig;
@@ -638,6 +639,27 @@ class OnbRunde extends ChangeNotifier {
   /// Step 2 sets it from the store screen).
   void Function(OnbSteg s)? autoHandler;
 
+  /// V1-OB-03: an add during the `legg` mission met another store's basket.
+  /// The tour never makes the customer choose to empty it (that sheet opens
+  /// under the layer, its question hidden by the card): the basket stays as
+  /// it is and the mission counts as done. False when `legg` is not up.
+  bool leggMotAnnenKurv() {
+    if (!_aktiv || fase != OnbFase.her || naa?.id != 'legg') return false;
+    debugPrint('ONB_RUNDE legg: en annen butikks kurv får stå');
+    kurvBeholdt = true;
+    suksess(i);
+    return true;
+  }
+
+  /// V1-OB-03: `legg` ended with the other store's basket kept, so the next
+  /// step does not say the dish is in the basket.
+  bool kurvBeholdt = false;
+
+  /// The text a step shows: [tx] (default `s.tx`) with `{butikk}` filled,
+  /// and the kept-basket line on `tilkurv` (V1-OB-03).
+  String stegTekst(OnbSteg s, [String? tx]) =>
+      onbTekst(s.id == 'tilkurv' && kurvBeholdt ? OnbCopy.kurvBeholdt : (tx ?? s.tx), butikk: butikkNavn);
+
   /// «Hopp over» / the HUD's ×: `rtAvslutt`.
   void avslutt() {
     hoppet = !ferdig;
@@ -902,5 +924,6 @@ class OnbRunde extends ChangeNotifier {
     autoHandler = null;
     butikkId = null;
     butikkNavn = null;
+    kurvBeholdt = false;
   }
 }

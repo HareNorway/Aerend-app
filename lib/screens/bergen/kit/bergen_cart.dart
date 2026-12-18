@@ -78,6 +78,8 @@ abstract final class BergenCart {
       // 412: the cart holds another store's lines. Ask, empty, add again
       // (the legacy sheets did this with a dialog; Bergen asks in an Ark).
       if (response.messageCode == 412 && !etterTom) {
+        // V1-OB-03: not from inside the tour's «Trykk + på retten».
+        if (OnbRunde.instance.leggMotAnnenKurv()) return false;
         final tom = await showBergenArk<bool>(
           context,
           title: ButikkCopy.a1_butikk_kurv_annen,

@@ -157,6 +157,39 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('V1-OB-03: another store\'s basket during «legg» completes the mission without asking; other steps ignore it', (tester) async {
+    tester.view.physicalSize = const Size(1290, 2796);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(OnbRunde.instance.reset);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Stack(children: [OnbLag()]))));
+    final r = OnbRunde.instance;
+    r.start(fra: 5, rolig: true);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(r.naa?.id, 'utforsk');
+    expect(r.leggMotAnnenKurv(), isFalse, reason: 'only the «legg» mission takes it');
+    expect(r.fase, OnbFase.her);
+    r.stopp();
+    await tester.pump(const Duration(milliseconds: 400));
+    r.start(fra: r.steg.indexWhere((s) => s.id == 'legg'), rolig: true);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(r.naa?.id, 'legg');
+    expect(r.fase, OnbFase.her);
+    expect(r.leggMotAnnenKurv(), isTrue);
+    expect(r.fase, OnbFase.jubel, reason: 'the mission is done, the basket untouched');
+    final tilkurv = r.steg.firstWhere((s) => s.id == 'tilkurv');
+    expect(r.stegTekst(tilkurv), OnbCopy.kurvBeholdt, reason: 'the next step does not say the dish is in the basket');
+    r.stopp();
+    r.start(fra: 5, rolig: true);
+    expect(r.stegTekst(tilkurv), 'Godt valg! Retten ligger i kurven nå.', reason: 'a new run starts clean');
+    r.stopp();
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('the layer is empty until the run starts, then shows the intro card with «Bli med»', (tester) async {
     tester.view.physicalSize = const Size(1290, 2796);
     tester.view.devicePixelRatio = 3;
