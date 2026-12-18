@@ -359,6 +359,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
 
   final ScrollController _rull = ScrollController();
   final GlobalKey _dorKey = GlobalKey();
+  final GlobalKey _butikkKey = GlobalKey();
 
   @override
   void initState() {
@@ -978,22 +979,25 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   void _settDorAapen(bool v) {
     setState(() => _dorAapen = v);
     OnbTips.instance.sett('dorAapen', v);
-    if (!v) return;
-    // After the row's fold (`AeKollaps`, 360 ms) has opened; at once with reduced motion.
+    if (v) _naarApnet(_dorKey);
+  }
+
+  /// After a row's fold (`AeKollaps`, 360 ms) has opened — at once with reduced motion — keep it clear of the slider.
+  void _naarApnet(GlobalKey key) {
     final d = BergenTokens.motion(context, const Duration(milliseconds: 400));
     void maal() {
       // Measured on a fresh frame, so the layout is the opened one.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _visDorFelt());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _visApnetRad(key));
       WidgetsBinding.instance.scheduleFrame();
     }
     d == Duration.zero ? maal() : Future.delayed(d, () => mounted ? maal() : null);
   }
 
   /// V1-KAS-02: the opened door field can land under the pay slider (the design's shorter screen keeps it above the
-  /// dock) — then nothing seemed to happen. Scroll it up just clear of the slider.
-  void _visDorFelt() {
+  /// dock) — then nothing seemed to happen. Scroll it up just clear of the slider. V1-KAS-03: the store-note row too.
+  void _visApnetRad(GlobalKey key) {
     if (!mounted || !_rull.hasClients) return;
-    final rad = _dorKey.currentContext?.findRenderObject();
+    final rad = key.currentContext?.findRenderObject();
     final betal = _betalKey.currentContext?.findRenderObject();
     if (rad is! RenderBox || betal is! RenderBox || !rad.attached || !betal.attached) return;
     final radBunn = rad.localToGlobal(Offset(0, rad.size.height)).dy;
@@ -2073,8 +2077,12 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       kvitt = n == 0 ? null : KasseCopy.a1_kasse_lev_kvitt_n(n, navn);
     }
     return InsightsTap(element: 'checkout.store_row', withPosition: true, child: KurvButikkRad(
+      key: _butikkKey,
       aapen: _butikkAapen,
-      onAapen: (v) => setState(() => _butikkAapen = v),
+      onAapen: (v) {
+        setState(() => _butikkAapen = v);
+        if (v) _naarApnet(_butikkKey);
+      },
       hent: hent,
       butikk: navn,
       chips: chips,

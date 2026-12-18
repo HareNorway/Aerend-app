@@ -400,6 +400,35 @@ void main() {
     expect(find.byKey(const Key('a1_kasse_dor')).hitTestable(), findsOneWidget);
   });
 
+  testWidgets('V1-KAS-03: opening the store-note row just above the slider scrolls its field clear of it', (tester) async {
+    _frame(tester);
+    final api = _FakeKasse(
+      state: KurvState(lines: [_line(1, 'Burger', 200)], storeId: 7),
+      previewPojo: _preview(),
+      addressList: [_address(5)],
+    );
+    await tester.pumpWidget(_app(KurvScreen(embedded: false, api: api, customerApi: _FakeCustomer())));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    final rad = find.byKey(const Key('a1_kasse_rad_butikk'));
+    await tester.dragUntilVisible(rad, find.byType(ListView).first, const Offset(0, -200));
+    final liste = tester.getRect(find.byType(ListView).first);
+    final hoyde = tester.getRect(rad).height;
+    final sliderTopp = tester.getRect(find.byKey(const Key('a1_kasse_betal'))).top;
+    final a = (sliderTopp - liste.top - hoyde - 8) / (liste.height - hoyde);
+    await Scrollable.ensureVisible(tester.element(rad), alignment: a);
+    await tester.pump();
+    expect(tester.getRect(rad).bottom, lessThan(sliderTopp));
+
+    await tester.tap(rad);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.getRect(find.byKey(const Key('a1_kasse_bk_felt'))).bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const Key('a1_kasse_betal'))).top));
+  });
+
   testWidgets('A2: the door row — closed hint, open panel, chips write the note (the exclusive pair), Enter saves', (tester) async {
     _frame(tester);
     final api = _FakeKasse(
