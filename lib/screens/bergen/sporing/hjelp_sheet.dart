@@ -161,7 +161,6 @@ class _HjelpScreenState extends State<HjelpScreen> {
   /// while it has the order (before pickup, and partner orders), the courier once it is on its way. The door texts
   /// below stay on the one who delivers ([_navn], [_rolleStor]).
   bool get _tilButikk => t?.contactIsStore ?? false;
-  String get _rolle => _tilButikk ? SporingCopy.a1_sporing_butikken : SporingCopy.a1_sporing_bud;
   String get _rolleStor => _partner ? SporingCopy.a1_sporing_Butikken : SporingCopy.a1_sporing_Budet;
   /// «Budet finner ikke døra» — the row in Hjelp and the title of its page.
   String get _dorTittel => '$_rolleStor ${SporingCopy.a1_sporing_hjelp_dor.substring(0, 1).toLowerCase()}${SporingCopy.a1_sporing_hjelp_dor.substring(1)}';
@@ -977,7 +976,8 @@ class _HjelpScreenState extends State<HjelpScreen> {
                 children: [
                   // Lys («Melding til {{ kontaktRolle }}»): `.mkb`, `.mk33`; bubbles `hjMeld` (L20842); chips `.mkbw`;
                   // the field `.mkbx` + `.mk12`.
-                  Text(SporingCopy.a1_sporing_hjelp_melding(_rolle), style: jakarta(15, em: -.02, color: _hjT(context))),
+                  // V1-SPO-08: the 2 Dec design heads the chat with the contact's name («Jonas»), not «Melding til bud».
+                  Text(_kontaktNavn, maxLines: 1, overflow: TextOverflow.ellipsis, style: jakarta(15, em: -.02, color: _hjT(context))),
                   Row(
                     children: [
                       Container(

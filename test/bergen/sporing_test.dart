@@ -555,12 +555,9 @@ void main() {
 
         await tester.tap(find.byKey(const Key('a1_sporing_hjelp_melding')));
         await tester.pumpAndSettle();
-        expect(
-          find.text(
-            SporingCopy.a1_sporing_hjelp_melding(SporingCopy.a1_sporing_bud),
-          ),
-          findsOneWidget,
-        );
+        // V1-SPO-08: the chat is headed with the courier's name (2 Dec design), not «Melding til bud».
+        expect(find.text('Jonas'), findsOneWidget);
+        expect(find.text(SporingCopy.a1_sporing_hjelp_melding(SporingCopy.a1_sporing_bud)), findsNothing);
         await tester.enterText(
           find.byKey(const Key('a1_sporing_meld_felt')),
           'Ring på',
@@ -616,8 +613,9 @@ void main() {
 
         await tester.tap(find.byKey(const Key('a1_sporing_hjelp_melding')));
         await tester.pumpAndSettle();
-        expect(find.text(SporingCopy.a1_sporing_hjelp_melding(SporingCopy.a1_sporing_butikken)), findsOneWidget);
-        expect(find.text(SporingCopy.a1_sporing_hjelp_melding(SporingCopy.a1_sporing_bud)), findsNothing);
+        // V1-SPO-08: headed with the store's name.
+        expect(find.text('Sandviken Bakeri'), findsOneWidget);
+        expect(find.text('Jonas'), findsNothing);
         expect(find.text(SporingCopy.a1_sporing_til_butikken_linje), findsOneWidget);
         expect(find.text(SporingCopy.a1_sporing_aktiv_naa), findsNothing);
         expect(find.text(SporingCopy.a1_sporing_skriv_til('Sandviken Bakeri')), findsOneWidget);
@@ -724,14 +722,7 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('a1_sporing_hjelp_melding')));
         await tester.pumpAndSettle();
-        expect(
-          find.text(
-            SporingCopy.a1_sporing_hjelp_melding(
-              SporingCopy.a1_sporing_butikken,
-            ),
-          ),
-          findsOneWidget,
-        );
+        expect(find.text('Sandviken Bakeri'), findsOneWidget, reason: 'V1-SPO-08: the store\'s name heads the chat');
       },
     );
 
