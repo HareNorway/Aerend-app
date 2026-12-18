@@ -711,14 +711,12 @@ class _Hero extends StatelessWidget {
                     if (aapen != null)
                       Container(
                         key: const Key('a1_butikk_apen'),
-                        padding: EdgeInsets.symmetric(horizontal: 11 * s, vertical: 5 * s),
+                        // V1-BUT-07: the design's pill is light glass with navy words (`rgba(255,255,255,.7)`,
+                        // `color:#1B2A44`, padding 6 12); the dark glass + white words vanished on a white banner.
+                        padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 6 * s),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: _kGlass,
-                          ),
+                          color: rgba(255, 255, 255, .7),
                           border: Border.all(color: rgba(255, 255, 255, .9)),
                         ),
                         child: Row(
@@ -746,7 +744,7 @@ class _Hero extends StatelessWidget {
                               },
                             ),
                             SizedBox(width: 6 * s),
-                            Text(aapen, style: bText(context, 10.5, weight: FontWeight.w800)),
+                            Text(aapen, style: bText(context, 10.5, weight: FontWeight.w800, color: const Color(0xFF1B2A44))),
                           ],
                         ),
                       ),
