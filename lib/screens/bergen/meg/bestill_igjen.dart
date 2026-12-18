@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../../data/ops/kasse_models.dart' show KurvLine;
 import '../../../networking/ops/ops_kasse_api.dart';
 import '../../../ui/kit/ae_haptic.dart';
 import '../../../utils/utils.dart';
@@ -30,6 +31,17 @@ Future<bool> bestillIgjen(
       await kasse.remove(l.cartId);
     }
   }
+  // V1-HIS-04: what the basket held before, per product — the toast counts the lines that really went in (a sold-out
+  // or removed product is refused by the server), and «nothing added» no longer hides behind the store's own lines.
+  Map<int, int> antall(Iterable<KurvLine> ls) {
+    final m = <int, int>{};
+    for (final l in ls) {
+      m[l.productId] = (m[l.productId] ?? 0) + l.quantity;
+    }
+    return m;
+  }
+
+  final for0 = cart.storeId == storeId ? antall(cart.lines) : const <int, int>{};
   for (final l in linjer) {
     final pid = (l['product_id'] as num?)?.toInt();
     if (pid == null) continue;
@@ -44,11 +56,15 @@ Future<bool> bestillIgjen(
   if (!context.mounted) return false;
   prefSetInt(prefCartCount, cart.lines.length);
   BergenCart.syncBadge(context, cart.lines.length);
-  if (cart.isEmpty) {
+  final etter = antall(cart.lines);
+  final n = {
+    for (final l in linjer)
+      if ((l['product_id'] as num?)?.toInt() case final pid? when (etter[pid] ?? 0) > (for0[pid] ?? 0)) pid,
+  }.length;
+  if (cart.isEmpty || n == 0) {
     showBergenToast(context, BergenRoutes.ikkeIKurven);
     return false;
   }
-  final n = linjer.length;
   aeConfirm();
   showBergenToast(context, '$n ${n == 1 ? 'linje' : 'linjer'} fra $butikk lagt i kurven');
   final shell = HomeMainV1State.current;
