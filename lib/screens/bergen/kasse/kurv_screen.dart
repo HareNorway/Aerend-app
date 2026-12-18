@@ -1857,13 +1857,14 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 icon: KurvIcons.clock,
                 title: _pickup ? '${KasseCopy.a1_kasse_henting} · ${kasseTidNavn(slot)}' : kasseTidNavn(slot),
                 line: slot.line,
+                // Dispatch v1: later — the busy line, in the time row's text column (V1-KAS-05, design `mk33`). Dispatch
+                // v1.1 (guide §3): closed has no «Hent selv» pill any more — the row says «… eller hent selv», the
+                // slider is locked, the toggle switches.
+                merknad: _gateLevering && _gateSenere ? KasseCopy.dsp_busy : null,
+                merknadKey: const Key('dsp_kasse_travelt'),
                 action: KasseCopy.a1_kasse_endre,
                 onTap: _openLevering,
               )),
-              // Dispatch v1: later — the busy line under the time row. Dispatch v1.1 (guide §3): closed has no «Hent
-              // selv» pill any more — the row says «… eller hent selv», the slider is locked, the toggle switches.
-              if (_gateLevering && _gateSenere)
-                KurvGateLinje(key: const Key('dsp_kasse_travelt'), tekst: KasseCopy.dsp_busy),
               KurvEndreRad(
                 keyName: 'a1_kasse_rad_betaling',
                 icon: KurvIcons.card,

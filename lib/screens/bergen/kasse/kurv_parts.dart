@@ -535,26 +535,6 @@ class KurvModus extends StatelessWidget {
   }
 }
 
-/// Dispatch v1 (spec v2.2 §15 «Checkout, busy»): a line under the time row — «Mange bestiller nå. Leveringen tar
-/// litt lenger tid enn vanlig.» — set in from the row's icon tile, gull in Mørk and amber ink in Lys.
-class KurvGateLinje extends StatelessWidget {
-  const KurvGateLinje({super.key, required this.tekst});
-
-  final String tekst;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.bs;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(47 * s, 0, 0, 10 * s),
-      child: Text(
-        tekst,
-        style: bText(context, 11.5, weight: FontWeight.w700, height: 1.35, color: context.aeM(const Color(0xFFF2C14E), const Color(0xFF9A6B00))),
-      ),
-    );
-  }
-}
-
 /// Bug-11: the part of a Levering / Henting label that lies under the sliding thumb, in the label's own coordinates
 /// ([venstre] the thumb's left edge from the label's, [bredde] its width) — the white copy shows only there.
 class KasseTommelKlipp extends CustomClipper<Rect> {
@@ -1445,6 +1425,8 @@ class KurvEndreRad extends StatelessWidget {
     this.orange = false,
     this.first = false,
     this.lineMaxLines = 1,
+    this.merknad,
+    this.merknadKey,
   });
 
   final String keyName;
@@ -1457,6 +1439,10 @@ class KurvEndreRad extends StatelessWidget {
   final bool orange;
   /// Dispatch v1.1: the payment row's «Reserveres nå · trekkes når maten hentes» wraps (the design's line is not cut).
   final int lineMaxLines;
+  /// V1-KAS-05: a note in the text column under [line], 3 px down, in the line's own secondary style — the design's
+  /// «Mange bestiller nå …» under the time (`bfkSenereVis`, class `mk33`).
+  final String? merknad;
+  final Key? merknadKey;
   final bool first;
 
   @override
@@ -1488,6 +1474,15 @@ class KurvEndreRad extends StatelessWidget {
                     maxLines: lineMaxLines,
                     overflow: TextOverflow.ellipsis,
                     style: bText(context, 11, weight: FontWeight.w600, color: context.aeM(rgba(255, 255, 255, .62), LysPalett.sekundar)),
+                  ),
+                if (merknad case final m?)
+                  Padding(
+                    padding: EdgeInsets.only(top: 3 * s),
+                    child: Text(
+                      m,
+                      key: merknadKey,
+                      style: bText(context, 11, weight: FontWeight.w600, height: 1.4, color: context.aeM(rgba(255, 255, 255, .62), LysPalett.sekundar)),
+                    ),
                   ),
               ],
             ),

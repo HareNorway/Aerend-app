@@ -11,6 +11,7 @@ import 'package:aerend_customer/networking/ops/ops_kasse_api.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kasse_copy.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kjop_sekvens.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kurv_screen.dart';
+import 'package:aerend_customer/screens/bergen/kasse/kasse_sheets.dart' show KasseArkHode;
 import 'package:aerend_customer/screens/bergen/sporing/sporing_copy.dart';
 import 'package:aerend_customer/screens/bergen/hjem/hjem_harness.dart';
 import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
@@ -283,8 +284,11 @@ void main() {
       expect(find.text(KasseCopy.dsp_hos_deg('18:32–18:42')), findsOneWidget);
       expect(find.byKey(const Key('dsp_kasse_travelt')), findsOneWidget);
       expect(find.text('Mange bestiller nå. Leveringen tar litt lenger tid enn vanlig.'), findsOneWidget);
+      // V1-KAS-05: as in the design, inside the time row (its text column) and inside the sheet's head.
+      expect(find.descendant(of: find.byKey(const Key('a1_kasse_rad_tid')), matching: find.byKey(const Key('dsp_kasse_travelt'))), findsOneWidget);
       await _openTid(tester);
       expect(find.byKey(const Key('dsp_kasse_ark_merknad')), findsOneWidget);
+      expect(find.descendant(of: find.byType(KasseArkHode), matching: find.byKey(const Key('dsp_kasse_ark_merknad'))), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

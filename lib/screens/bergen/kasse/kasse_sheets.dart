@@ -291,15 +291,10 @@ Future<KasseSlot?> showLeveringSheet(
                   : leveringStengt
                   ? (stengtLinje ?? KasseCopy.dsp_closed_sheet_line)
                   : KasseCopy.a1_kasse_lev_sub_lev,
+              // V1-KAS-05: under the sub-line in its style, as the design's `mk1p` line.
+              merknad: mode ? null : leveringMerknad,
+              merknadKey: const Key('dsp_kasse_ark_merknad'),
             ),
-            if (!mode && leveringMerknad != null) ...[
-              SizedBox(height: 10 * s),
-              Text(
-                leveringMerknad,
-                key: const Key('dsp_kasse_ark_merknad'),
-                style: bText(ctx, 12.5, weight: FontWeight.w700, height: 1.35, color: ctx.aeM(const Color(0xFFF2C14E), const Color(0xFF9A6B00))),
-              ),
-            ],
             SizedBox(height: 14 * s),
             AeFanePille(
               faner: [
@@ -373,10 +368,12 @@ String kasseTidLinje(KasseSlot slot, int i, {required bool hent}) {
 
 /// The sheets' head (Design 21 Nov A3): title 21/800 −.03em, the sub-line 12.5/600 .62, and the round 44 px close key.
 class KasseArkHode extends StatelessWidget {
-  const KasseArkHode({super.key, required this.tittel, required this.linje});
+  const KasseArkHode({super.key, required this.tittel, required this.linje, this.merknad, this.merknadKey});
 
   final String tittel;
   final String linje;
+  final String? merknad;
+  final Key? merknadKey;
 
   @override
   Widget build(BuildContext context) {
@@ -392,6 +389,10 @@ class KasseArkHode extends StatelessWidget {
               Text(tittel, style: bDisplay(context, 21, letterSpacingEm: -.03, color: context.aeM(Colors.white, LysPalett.tittel)).copyWith(height: 1.15)),
               SizedBox(height: 4 * s),
               Text(linje, style: bText(context, 12.5, weight: FontWeight.w600, height: 1.35, color: context.aeM(rgba(255, 255, 255, .62), LysPalett.sekundar))),
+              if (merknad case final m?) ...[
+                SizedBox(height: 4 * s),
+                Text(m, key: merknadKey, style: bText(context, 12.5, weight: FontWeight.w600, height: 1.35, color: context.aeM(rgba(255, 255, 255, .62), LysPalett.sekundar))),
+              ],
             ],
           ),
         ),
