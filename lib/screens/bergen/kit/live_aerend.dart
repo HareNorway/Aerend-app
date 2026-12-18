@@ -133,7 +133,8 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
     final hent = d.henting;
     final start = hent ? const [960, 600, 0, 0] : const [1080, 780, 540, 0];
     final gaatt = DateTime.now().difference(_t0).inSeconds;
-    final rest = d.restSek <= 0 ? 0 : math.max(45, d.restSek - gaatt);
+    // V1-HJ-07: as the prototype's `liveData`, the count stops at 00:45 «snart!» — a late order read «00:00 snart!».
+    final rest = math.max(45, d.restSek - gaatt);
     final ferdig = s >= 3, klar = hent && s == 2, snart = !ferdig && !klar && rest <= 120;
     final navn = finner
         ? languages.ops_dispatch_finding_title

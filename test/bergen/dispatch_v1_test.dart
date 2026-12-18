@@ -718,6 +718,21 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('V1-HJ-07: a late order\'s pill stops at «00:45 snart!», never «00:00»', (tester) async {
+      _frame(tester);
+      Widget pille(HjemLiveData d) => _app(MediaQuery(data: const MediaQueryData(textScaler: TextScaler.linear(.5)), child: Scaffold(body: Center(child: HjemLiveAerend(key: UniqueKey(), data: d, onTap: (_) {})))));
+      await tester.pumpWidget(pille(const HjemLiveData(stadie: 1, restSek: 0)));
+      await tester.pump();
+      expect(find.text('00:00'), findsNothing);
+      expect(find.text('00:45'), findsOneWidget);
+      expect(find.text('snart!'), findsOneWidget);
+      await tester.pumpWidget(pille(const HjemLiveData(stadie: 1, restSek: 600)));
+      await tester.pump();
+      expect(find.text('10:00'), findsOneWidget);
+      expect(find.text('til døra'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('Betalt hands every order to Sporing (no screen of its own for «Finner bud»)', (tester) async {
       _frame(tester);
       final api = _Customer([_booking()]);
