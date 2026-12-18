@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:rxdart/rxdart.dart' show ValueStream;
 import '../../../../data/aegil/aegil_app_models.dart';
 import '../../../bergen/meg/a3_services.dart';
 
@@ -15,12 +16,43 @@ import '../../manageAddress/add_new_address_repo.dart';
 import '../../manageAddress/manage_address_dl.dart';
 import '../home_bloc.dart';
 
+/// Where the phone is: [ok] with the position and its street address, or
+/// [ingen] when there is none (no permission, location off, no fix).
+typedef AdrPosisjonFinner = void Function(void Function(LatLng p, String adresse) ok, void Function() ingen);
+
+/// `add-address` (address, type, position, flat, landmark) → the API's map.
+typedef AdrLeggTilApi = dynamic Function(String adresse, String type, LatLng p, String flat, String landmark);
+
+/// V1-S8-01: what «Bruk posisjonen min» saves. The design's button
+/// (`leggTilAdresse`, onb.html L20440) adds no named place: it closes the sheet
+/// with «Bruker posisjonen din: …». The app needs a saved place to deliver to,
+/// so the position is kept as «Annet» (`other`), never as «Hjem» (it used to
+/// say `home`, so a customer with a Hjem got a second one). A saved place with
+/// the same address is chosen again instead of being added once more.
+({int? finnes, String type}) adrPosisjonLagring(Iterable<AddressListItem> lagret, String adresse) {
+  String norm(String s) => s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  final n = norm(adresse);
+  final f = n.isEmpty ? null : lagret.where((a) => a.addressId != 0 && norm(a.address) == n).firstOrNull;
+  return (finnes: f?.addressId, type: 'other');
+}
+
 /// The address sheets' data on Hjem: the saved places and the chosen one
 /// from [HomeBloc], coverage and the waitlist from `/api/geo/*`, place search
 /// through the Google proxy, and add / edit through the address API.
 class BergenAdrKilde implements AdrKilde {
-  BergenAdrKilde(this.bloc);
+  /// [finnPosisjon] / [leggTilApi]: tests only; the app uses the phone and
+  /// the address API.
+  BergenAdrKilde(this.bloc, {AdrPosisjonFinner? finnPosisjon, AdrLeggTilApi? leggTilApi})
+      : _finnPosisjon = finnPosisjon ?? _telefonPosisjon,
+        _leggTilApi = leggTilApi ?? AddNewAddressRepo().callAddAddressApi;
   final HomeBloc bloc;
+  final AdrPosisjonFinner _finnPosisjon;
+  final AdrLeggTilApi _leggTilApi;
+
+  static void _telefonPosisjon(void Function(LatLng p, String adresse) ok, void Function() ingen) {
+    getLocationUtils.getLocationUtils((_) {}, (data, address) => ok(LatLng(data.latitude!, data.longitude!), address),
+        getForceFully: true, onIngen: ingen);
+  }
 
   @override
   Stream<List<AddressListItem>?> get liste => bloc.addressList;
@@ -164,24 +196,32 @@ class BergenAdrKilde implements AdrKilde {
   void minPosisjon(void Function(bool ok) ferdig) {
     // HomeBloc.getCurrentLocation does the same and then pops whatever route
     // is on top; here the sheet closes itself once the place is chosen.
-    getLocationUtils.getLocationUtils((_) {}, (data, address) async {
+    _finnPosisjon((p, address) async {
       try {
-        final p = LatLng(data.latitude!, data.longitude!);
         prefSetLatLng(p);
-        final r = await AddNewAddressRepo().callAddAddressApi(address, 'home', p, 'current-location', address);
-        if (r is Map && r['status'] == 1) {
-          final id = (r['address_id'] as num?)?.toInt() ?? 0;
+        // V1-S8-01: never a second «Hjem» — see [adrPosisjonLagring].
+        final s = bloc.addressList;
+        final lagret = s is ValueStream<List<AddressListItem>?> ? s.valueOrNull : null;
+        final plan = adrPosisjonLagring(lagret ?? const [], address);
+        if (plan.finnes case final id?) {
           prefSetInt(prefNewDeliveryAddressId, id);
-          await bloc.getAddressList();
           bloc.updateDeliveryAddress(addressId: id);
         } else {
-          openSimpleSnackbar((r is Map ? r['message'] : null)?.toString() ?? 'Kunne ikke lagre adressen');
+          final r = await _leggTilApi(address, plan.type, p, 'current-location', address);
+          if (r is Map && r['status'] == 1) {
+            final id = (r['address_id'] as num?)?.toInt() ?? 0;
+            prefSetInt(prefNewDeliveryAddressId, id);
+            await bloc.getAddressList();
+            bloc.updateDeliveryAddress(addressId: id);
+          } else {
+            openSimpleSnackbar((r is Map ? r['message'] : null)?.toString() ?? 'Kunne ikke lagre adressen');
+          }
         }
       } catch (e) {
         openSimpleSnackbar('Kunne ikke finne posisjonen');
       }
       ferdig(true);
-    }, getForceFully: true, onIngen: () {
+    }, () {
       // V1-L-03: a «no» from the phone used to leave the button spinning.
       openSimpleSnackbar('Uten posisjon · slå den på i Innstillinger, eller skriv inn adressen');
       ferdig(false);

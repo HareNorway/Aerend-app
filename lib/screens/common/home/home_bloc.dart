@@ -414,8 +414,9 @@ class HomeBloc extends Bloc {
       try {
         final latLng = LatLng(locationData.latitude!, locationData.longitude!);
         prefSetLatLng(latLng);
+        // V1-S8-01: a position is «Annet» (`other`), never a second «Hjem».
         final response = await AddNewAddressRepo()
-          .callAddAddressApi(address, 'home', latLng, 'current-location', address);
+          .callAddAddressApi(address, 'other', latLng, 'current-location', address);
         if (response['status'] == 1) {
           final newAddressId = response['address_id'] ?? 0;
           prefSetInt(prefNewDeliveryAddressId, newAddressId);
