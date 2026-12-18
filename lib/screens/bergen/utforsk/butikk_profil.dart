@@ -615,7 +615,14 @@ class _LogoRing extends StatelessWidget {
         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: context.aeM(const Color(0xFF1E4F5C), LysPalett.ull), width: 3)),
         clipBehavior: Clip.antiAlias,
         child: url != null && url!.isNotEmpty
-            ? CachedNetworkImage(imageUrl: url!, fit: BoxFit.cover, memCacheWidth: 240, errorWidget: (_, _, _) => Center(child: Text(init, style: jakarta(28, color: const Color(0xFF1E4F5C)))))
+            ? CachedNetworkImage(
+                imageUrl: url!,
+                fit: BoxFit.cover,
+                memCacheWidth: 240,
+                // V1-U-05: the initial while the logo loads too, not a blank white disc (a slow or dead host can take a minute).
+                placeholder: (_, _) => Center(child: Text(init, style: jakarta(28, color: const Color(0xFF1E4F5C)))),
+                errorWidget: (_, _, _) => Center(child: Text(init, style: jakarta(28, color: const Color(0xFF1E4F5C)))),
+              )
             : Center(child: Text(init, style: jakarta(28, color: const Color(0xFF1E4F5C)))),
       ),
     );
