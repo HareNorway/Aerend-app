@@ -12,6 +12,7 @@ import '../../../../services/oppstart.dart';
 import '../../../common/auth/launch/lf_css.dart';
 import '../../kit/ae_kart.dart';
 import '../../kit/bergen_perf.dart';
+import '../../kit/sveip_tilbake.dart';
 import '../sporing_bits.dart';
 import '../sporing_copy.dart';
 import '../sporing_live.dart';
@@ -1617,6 +1618,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
             ),
             ),
           ),
+          // V1-NAV-01: on iOS the left edge belongs to the back swipe, as in a
+          // native map: the eager map gesture won every edge drag.
+          if (Theme.of(context).platform == TargetPlatform.iOS && _fs == 0)
+            const Positioned(key: Key('sp-live-kant'), left: 0, top: 0, bottom: 0, width: SveipTilbake.kantBredde, child: AbsorbPointer()),
           Positioned.fromRect(
             rect: v,
             child: Stack(

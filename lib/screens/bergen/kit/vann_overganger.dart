@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 
 import 'bergen_lagring.dart';
 import 'bergen_perf.dart';
+import 'sveip_tilbake.dart';
 
 // ── Vannoverganger (Bergen 29 Oct, `Vannoverganger.dc.html`, L20229–20510) ──
 // Three transitions, one per navigation type, all under 600 ms:
@@ -354,7 +355,9 @@ class MeniskRoute<T> extends PageRoute<T> {
 
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    final Widget t = MediaQuery.disableAnimationsOf(context) ? child : MeniskBunn(secondary: secondaryAnimation, child: MeniskTopp(animation: animation, child: child));
+    // V1-NAV-01: the iOS edge swipe back (the route draws its own transition).
+    final Widget side = SveipTilbake(route: this, controller: () => controller!, child: child);
+    final Widget t = MediaQuery.disableAnimationsOf(context) ? side : MeniskBunn(secondary: secondaryAnimation, child: MeniskTopp(animation: animation, child: side));
     // Heat plan Step 8: the cache root goes around the transition layers.
     // Inside them it found, at rest, the box clip of [meniskLag] (a path
     // clip, which it would draw inside again) above it and the dim painted

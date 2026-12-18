@@ -14,6 +14,7 @@ import '../../common/auth/launch/lf_motion.dart';
 import '../hjem/hjem_harness.dart';
 import 'bergen_bakt.dart';
 import 'bergen_perf.dart';
+import 'sveip_tilbake.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 
 // ── Live-ærend (prototype L9598, `liveVals`/`liveData`) ────────────────────
@@ -835,7 +836,7 @@ class _Flipp extends StatelessWidget {
 /// `cubic-bezier(.66,0,.22,1)`): the reverse through an inset of 10 % /
 /// 15 % and `rotateX(7deg)`, fading out after 72 %. Sparks burst from the
 /// pill as it opens. Reduced motion: no animation.
-class LiveApneRoute<T> extends PageRouteBuilder<T> {
+class LiveApneRoute<T> extends PageRouteBuilder<T> with SveipTilbakeRute<T> {
   LiveApneRoute({required Rect pill, required Size screen, required RoutePageBuilder page, super.settings})
     : super(
         opaque: true,

@@ -15,6 +15,7 @@ import '../../common/auth/onboarding_kit.dart' show onbBlur;
 import '../../common/home/bergen/bergen_kit.dart';
 import '../kit/bergen_css.dart';
 import '../kit/bergen_motion.dart';
+import '../kit/sveip_tilbake.dart';
 import '../kit/bergen_kit.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import 'kasse_copy.dart';
@@ -165,7 +166,7 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
   }
 
   PageRoute<void> _sporingRute(PageRoute side, bool reduce, Widget frame) {
-    return PageRouteBuilder<void>(
+    return _SporingRute(
       settings: side.settings,
       transitionDuration: Duration(milliseconds: reduce ? 0 : 1030),
       pageBuilder: (context, a, sa) => side.buildPage(context, a, sa),
@@ -464,4 +465,10 @@ Future<void> showVervebillett(BuildContext context, {required int orderId, OpsCu
     primary: BergenArkAction(label: KasseCopy.a1_kasse_del_billett, icon: Icons.ios_share_rounded, onTap: () => Share.share(link.isEmpty ? code : '$code · $link')),
     secondary: BergenArkAction(label: KasseCopy.a1_kasse_lukk, onTap: () => Navigator.of(context).pop()),
   );
+}
+
+/// V1-NAV-01: Sporing after paying keeps its overlay transition and gets the
+/// iOS edge swipe back (to Hjem).
+class _SporingRute extends PageRouteBuilder<void> with SveipTilbakeRute<void> {
+  _SporingRute({super.settings, super.transitionDuration, required super.pageBuilder, required super.transitionsBuilder});
 }
