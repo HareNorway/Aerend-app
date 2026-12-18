@@ -577,6 +577,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('a1_sporing_hjelp_dor')));
         await tester.pumpAndSettle();
+        // V1-SPO-07: the page is titled as its row, and says what the courier sees under it.
+        expect(find.text('${SporingCopy.a1_sporing_Budet} finner ikke døra'), findsOneWidget);
+        expect(find.text(SporingCopy.a1_sporing_dor_tittel(SporingCopy.a1_sporing_Budet)), findsNothing);
+        expect(find.text(SporingCopy.a1_sporing_dette_ser('Jonas')), findsOneWidget);
         await tester.enterText(
           find.byKey(const Key('a1_sporing_dor_felt')),
           'Gul dør',

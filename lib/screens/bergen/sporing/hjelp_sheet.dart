@@ -163,6 +163,8 @@ class _HjelpScreenState extends State<HjelpScreen> {
   bool get _tilButikk => t?.contactIsStore ?? false;
   String get _rolle => _tilButikk ? SporingCopy.a1_sporing_butikken : SporingCopy.a1_sporing_bud;
   String get _rolleStor => _partner ? SporingCopy.a1_sporing_Butikken : SporingCopy.a1_sporing_Budet;
+  /// «Budet finner ikke døra» — the row in Hjelp and the title of its page.
+  String get _dorTittel => '$_rolleStor ${SporingCopy.a1_sporing_hjelp_dor.substring(0, 1).toLowerCase()}${SporingCopy.a1_sporing_hjelp_dor.substring(1)}';
   String get _navn => _partner ? (t?.store?.name ?? SporingCopy.a1_sporing_Butikken) : (t?.courier?.firstName ?? SporingCopy.a1_sporing_Budet);
 
   /// The contact's name: the store's, or the courier's first name.
@@ -754,7 +756,7 @@ class _HjelpScreenState extends State<HjelpScreen> {
         _Rad(
           key: const Key('a1_sporing_hjelp_dor'),
           ikon: kSpIkonHus2,
-          tittel: '$_rolleStor ${SporingCopy.a1_sporing_hjelp_dor.substring(0, 1).toLowerCase()}${SporingCopy.a1_sporing_hjelp_dor.substring(1)}',
+          tittel: _dorTittel,
           under: SporingCopy.a1_sporing_hjelp_dor_line,
           onTap: () => setState(() => _state = HjelpState.dor),
         ),
@@ -1155,7 +1157,8 @@ class _HjelpScreenState extends State<HjelpScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 14),
-        _Hode(onTilbake: () => setState(() => _state = HjelpState.main), tittel: SporingCopy.a1_sporing_dor_tittel(_rolleStor), under: SporingCopy.a1_sporing_dette_ser(_navn)),
+        // V1-SPO-07: the title is the row's own («Budet finner ikke døra»); it repeated the line under it.
+        _Hode(onTilbake: () => setState(() => _state = HjelpState.main), tittel: _dorTittel, under: SporingCopy.a1_sporing_dette_ser(_navn)),
         const SizedBox(height: 14),
         // Lys (`(hjDor)`): the card `.mkby`, labels `.mk2m`, the address `.mkb`, the note `.mk3w`, stroke `.mk1i`.
         CssBox(
