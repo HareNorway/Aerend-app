@@ -86,6 +86,10 @@ void main() {
 
   testWidgets('chat from Sporing\'s Kundeservice sends that order along; a closed conversation offers a new one', (tester) async {
     phone(tester);
+    // V1-TEST-01b: the chat's «svarer på sekunder» line shows only in opening
+    // hours (8–23 in the other tests), so this failed from 23:00 to 08:00.
+    SupportConfig.settFra({'hours': {'opens': 0, 'closes': 24}, 'answer_minutes': 30, 'on_call': <String>[]});
+    addTearDown(() => SupportConfig.settFra({'hours': {'opens': 8, 'closes': 23}, 'answer_minutes': 30, 'on_call': <String>[]}));
     final api = _Api();
     SupportStore.instance.reset(api: api);
     await tester.pumpWidget(MaterialApp(home: HjelpScreen(api: api, orderId: 65, initial: HjelpState.kundeservice)));
