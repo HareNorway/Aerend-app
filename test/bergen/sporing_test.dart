@@ -1250,6 +1250,25 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'Kjøkkenet lager maten');
     });
 
+    testWidgets('V1-SPO-06: the help sheet\'s courier line leaves the minutes out when late, never «0 min unna»', (tester) async {
+      final naa = DateTime.now();
+      Future<void> vis(Duration tilSlutt) async {
+        final p = payload(state: 'picked_up', stage: 2, label: 'På vei')
+          ..['promised_start'] = naa.subtract(const Duration(minutes: 30)).toIso8601String()
+          ..['promised_end'] = naa.add(tilSlutt).toIso8601String();
+        await tester.pumpWidget(_app(HjelpScreen(key: UniqueKey(), orderId: 4471, tracking: OpsTracking.fromJson(p), api: _FakeApi(payload: p), items: const ['Pizza'])));
+        await tester.pump();
+        expect(find.byKey(const Key('a1_sporing_hjelp_main')), findsOneWidget);
+      }
+
+      await vis(const Duration(minutes: -5));
+      expect(find.textContaining('0 min unna'), findsNothing);
+      expect(find.textContaining('min unna'), findsNothing);
+
+      await vis(const Duration(minutes: 4, seconds: 30));
+      expect(find.textContaining(RegExp(r'· [45] min unna')), findsOneWidget);
+    });
+
     testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {
       final p = payload(state: 'picked_up', stage: 2, label: 'På vei');
       final naa = DateTime.now();

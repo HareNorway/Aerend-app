@@ -362,6 +362,8 @@ abstract final class SporingCopy {
   static String get a1_sporing_i_disken_kode => _t('Den står i disken. Vis koden din, så får du den.', 'It is at the counter. Show your code and it is yours.');
   static String a1_sporing_i_disken_si(String navn) => _t('Den står i disken. Si «$navn» så får du den.', 'It is at the counter. Say «$navn» and it is yours.');
   static String get a1_sporing_ankommer => _t('Ankommer om', 'Arriving in');
+  /// V1-SPO-06: the help sheet's courier line («4 min unna»).
+  static String a1_sporing_min_unna(int min) => _t('$min min unna', '$min min away');
   /// V1-SPO-05: the label over «Straks» (no «om»).
   static String get a1_sporing_ankommer_straks => _t('Ankommer', 'Arriving');
   static String a1_sporing_km_igjen(String km) => _t('$km km igjen', '$km km left');
