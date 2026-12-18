@@ -228,7 +228,8 @@ class _Kjokken extends StatelessWidget {
                       SporingCopy.a1_sporing_paa_komfyren,
                       style: inter(12, weight: FontWeight.w800, height: 1.1, color: kSpInk),
                     ),
-                    if (min != null)
+                    // V1-SPO-10: a late kitchen read «0 min igjen»; past the time only «På komfyren».
+                    if (min != null && min > 0)
                       Text(
                         SporingCopy.a1_sporing_min_igjen(min),
                         style: inter(10, weight: FontWeight.w700, height: 1.1, color: const Color(0xFF6E6862)),

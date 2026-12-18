@@ -1268,6 +1268,13 @@ void main() {
       expect(find.textContaining(RegExp(r'· [45] min unna')), findsOneWidget);
     });
 
+    testWidgets('V1-SPO-10: the kitchen chip never says «0 min igjen» once the time is up', (tester) async {
+      final p = payload(state: 'seen', stage: 1, label: 'Tilberedes');
+      await _pumpSporing(tester, p);
+      expect(find.text(SporingCopy.a1_sporing_paa_komfyren), findsOneWidget);
+      expect(find.text(SporingCopy.a1_sporing_min_igjen(0)), findsNothing);
+    });
+
     testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {
       final p = payload(state: 'picked_up', stage: 2, label: 'På vei');
       final naa = DateTime.now();
