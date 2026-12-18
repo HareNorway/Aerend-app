@@ -540,6 +540,12 @@ class PushNotificationService {
     if (feedPayloadType == NotificationConstant.feedNewStory) {
       final String? storeId = nd[NotificationConstant.storeId]?.toString();
       if (storeId != null && storeId.isNotEmpty) {
+        // V1-U-03: the Bergen store profile, not the old feed one.
+        final bergen = BergenRoutes.generate(RouteSettings(name: '/bergen/butikkprofil/$storeId'));
+        if (bergen != null) {
+          navigatorKey.currentState?.push(bergen);
+          return;
+        }
         screen = StoreProfileScreen(storeId: storeId);
         if (isReplace) {
           openScreenWithClearPrevious(navigatorKey.currentContext!, screen);

@@ -189,6 +189,7 @@ class FeedInnleggInnhold extends StatefulWidget {
     this.paging,
     required this.onLike,
     this.onStore,
+    this.onProfil,
     this.onCta,
     this.onShare,
     required this.onReport,
@@ -203,6 +204,9 @@ class FeedInnleggInnhold extends StatefulWidget {
   final List<FeedComment> comments;
   final VoidCallback onLike;
   final VoidCallback? onStore;
+
+  /// The logo and name (the feed card's `onProfil`).
+  final VoidCallback? onProfil;
 
   /// The card's CTA when it differs from [onStore] (an offer's «Legg i kurven»).
   final VoidCallback? onCta;
@@ -247,6 +251,7 @@ class _FeedInnleggInnholdState extends State<FeedInnleggInnhold> {
                 onShare: widget.onShare,
                 onReport: widget.onReport,
                 onOpen: widget.onStore,
+                onProfil: widget.onProfil,
                 onCta: widget.onCta ?? widget.onStore,
                 showLikeCount: widget.showLikeCount,
                 showShare: widget.onShare != null,

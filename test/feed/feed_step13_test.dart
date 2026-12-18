@@ -361,6 +361,41 @@ void main() {
     });
   });
 
+  group('V1-U-03: a store post opens the Bergen screens', () {
+    Map<String, dynamic> butikkJson() => _storelessJson()
+      ..['store'] = {'id': '28', 'name': 'Møllaren', 'slug': 'mollaren', 'logo_url': null, 'is_following': false}
+      ..remove('publisher')
+      ..remove('headline');
+
+    Future<List<String?>> trykk(WidgetTester tester, Finder f) async {
+      final pushed = <String?>[];
+      final d = FeedPostDetail.fromJson(butikkJson());
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('no'),
+        navigatorObservers: [_Pushes(pushed)],
+        home: PostDetailScreen(postId: d.id, previewPost: d, previewComments: const []),
+      ));
+      await tester.pump();
+      pushed.clear();
+      await tester.tap(f.first, warnIfMissed: false);
+      // The route name is all this asks: take the pushed page down before it loads.
+      final names = [...pushed];
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+      return names;
+    }
+
+    testWidgets('the logo and name open /bergen/butikkprofil, not the old feed profile', (tester) async {
+      expect((await trykk(tester, find.byKey(const Key('a1_feed_profil_navn')))).single, endsWith('/bergen/butikkprofil/28'));
+    });
+
+    testWidgets('the card opens the Bergen store, as in the feed list', (tester) async {
+      expect((await trykk(tester, find.byKey(const Key('post-detail-card')))).single, endsWith('/bergen/butikk/28'));
+    });
+  });
+
   group('comments', () {
     test('a comment is reported with its reason', () async {
       final fake = _FakeFeed({
@@ -476,4 +511,12 @@ void main() {
   test('FeedPage stays empty-safe', () {
     expect(FeedPage.fromJson(const {}, FeedComment.fromJson).items, isEmpty);
   });
+}
+
+class _Pushes extends NavigatorObserver {
+  _Pushes(this.names);
+  final List<String?> names;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => names.add(route.settings.name);
 }

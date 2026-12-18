@@ -12,7 +12,7 @@ import '../../bergen/utforsk/feed_innlegg.dart';
 import '../../bergen/utforsk/feed_tilbud.dart';
 import '../../bergen/utforsk/utforsk_copy.dart';
 import '../components/feed_post_kebab_sheet.dart';
-import '../storeProfile/store_profile.dart';
+import '../../bergen/kit/bergen_routes.dart';
 import 'post_detail_bloc.dart';
 import 'post_detail_event.dart';
 import '../../bergen/kit/del_trygt.dart';
@@ -69,11 +69,16 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     super.dispose();
   }
 
-  void _openStore(String storeId) {
+  /// V1-U-03: the card opens the Bergen store, as it does in the feed list
+  /// (`feed_tab._open`), not the old feed profile.
+  void _openStore(FeedPost post) {
     // An Ærend post without a shop has no profile to open (Step 13).
-    if (storeId.isEmpty) return;
-    openScreen(context, StoreProfileScreen(storeId: storeId));
+    if (post.store.id.isEmpty) return;
+    BergenRoutes.push<dynamic>(context, '/bergen/butikk/${post.store.id}', arguments: {'name': post.store.name, 'from': 'feed'});
   }
+
+  /// V1-U-03: the logo and name open the Bergen store profile (`/bergen/butikkprofil`), as in the feed list.
+  void _openProfil(FeedPost post) => BergenRoutes.push<dynamic>(context, '/bergen/butikkprofil/${post.store.id}');
 
   /// Partner Feed Step 9: an offer post opens its product, or the store's
   /// Tilbud section — or, once the offer is over, the product / the store.
@@ -176,7 +181,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         // Ærend's own post without a shop: nothing to open (Step 13).
         onStore: post.isOffer
             ? () => _openOffer(post)
-            : (post.hasStore ? () => _openStore(post.store.id) : null),
+            : (post.hasStore ? () => _openStore(post) : null),
+        onProfil: post.hasStore ? () => _openProfil(post) : null,
         onCta: post.isOffer ? () => _offerCta(post) : null,
         onShare: sharing ? (anker) => _share(anker, post) : null,
         onReport: () => reportFeedPost(context, post.id),
