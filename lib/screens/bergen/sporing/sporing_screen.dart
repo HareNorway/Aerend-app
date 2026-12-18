@@ -1320,7 +1320,16 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         : lines[s];
     // Dispatch v3 Step 7 (guide §11): the old payload's minutes run to the new window's end while it is shown.
     final nyttVindu = hent ? null : ingen.vindu;
-    final minutes = nyttVindu != null ? math.max(0, nyttVindu.til.difference(DateTime.now()).inMinutes) : t.minutesLeft(DateTime.now());
+    // V1-SPO-01: past the end the pill says «straks» (under a minute «under 1 min»), not «om 0 min».
+    final slutt = nyttVindu?.til ?? t.promisedEnd;
+    final minutter = slutt == null ? null : SpTid.sluttMinutter(slutt, DateTime.now());
+    final minutes = minutter == null
+        ? null
+        : switch (minutter.tekst) {
+            SpMinTekst.straks => SporingCopy.live_min_straks,
+            SpMinTekst.under1 => SporingCopy.live_min_under,
+            _ => SporingCopy.a1_sporing_om_min(minutter.n),
+          };
     final klarLev = !hent && t.state == 'ready' && !t.isCancelled;
     // Live Tracking Step 6: with the snapshot every time, name and line on the screen is the snapshot's.
     final live = _live(t);
@@ -1581,7 +1590,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              SporingCopy.a1_sporing_om_min(minutes),
+                              minutes,
                               key: const Key('a1_sporing_om_min'),
                               style: inter(11, weight: FontWeight.w800, color: const Color(0xFF1B4A57)),
                             ),

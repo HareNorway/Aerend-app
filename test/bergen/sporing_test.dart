@@ -1192,4 +1192,23 @@ void main() {
     expect(api.comingDownKeys, hasLength(2));
     expect(api.comingDownKeys.toSet(), hasLength(1), reason: 'the same Idempotency-Key on the retry');
   });
+
+
+  // ── V1 polish (Sporing times) ───────────────────────────────────────────────────────────────────────────────────
+  group('V1-SPO: the times on one screen', () {
+    testWidgets('V1-SPO-01: a window that has ended says «straks», never «om 0 min»; a future one counts minutes', (tester) async {
+      // The seeded «delayed» order: the store has not confirmed and the promised window ended hours ago.
+      await _pumpSporing(tester, payload(state: 'seen', stage: 1, label: 'Tilberedes'));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, 'straks');
+      expect(find.text('om 0 min'), findsNothing);
+
+      final naa = DateTime.now().toUtc();
+      await _pumpSporing(tester, {
+        ...payload(state: 'seen', stage: 1, label: 'Tilberedes'),
+        'promised_start': naa.subtract(const Duration(minutes: 5)).toIso8601String(),
+        'promised_end': naa.add(const Duration(minutes: 7, seconds: 30)).toIso8601String(),
+      });
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_om_min'))).data, 'om 7 min');
+    });
+  });
 }

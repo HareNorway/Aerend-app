@@ -51,6 +51,15 @@ abstract final class SpTid {
     return (tekst: gammel ? SpMinTekst.omCa : SpMinTekst.om, n: m);
   }
 
+  /// V1-SPO-01: the old payload's pill (no snapshot) counts whole minutes to the window's end, as before; under a
+  /// minute it says «under 1 min» and past the end «straks» — never «om 0 min» (a late order showed it for hours).
+  static SpMinutter sluttMinutter(DateTime slutt, DateTime naa) {
+    final s = slutt.difference(naa).inSeconds;
+    if (s <= 0) return (tekst: SpMinTekst.straks, n: 0);
+    if (s < 60) return (tekst: SpMinTekst.under1, n: 0);
+    return (tekst: SpMinTekst.om, n: s ~/ 60);
+  }
+
   /// Ægil's line counts in words (MSA §5.3): «6 minutter», «1 minutt», «Under ett minutt» — the number for the copy.
   static int linjeMinutter(DateTime at, DateTime naa) {
     final s = at.difference(naa).inMilliseconds / 1000;
