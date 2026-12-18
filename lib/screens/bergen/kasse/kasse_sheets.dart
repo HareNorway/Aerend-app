@@ -322,7 +322,20 @@ Future<KasseSlot?> showLeveringSheet(
                 under: kasseTidLinje(slots[i], i, hent: mode),
                 ikon: slots[i].id == 'asap'
                     ? bergenSvg('longship3d', width: 32 * s, height: 17 * s)
-                    : Text(slots[i].label, textAlign: TextAlign.center, softWrap: false, overflow: TextOverflow.visible, style: BergenTokens.text(12 * s, weight: FontWeight.w800)),
+                    // V1-KAS-08: the design's tile time (`tidR*.tC`, 12.5 Plus Jakarta 800): white in Mørk, fjord in Lys,
+                    // mint when picked — it was the light theme's ink in Mørk too, hard to read on the dark glass.
+                    : Text(
+                        slots[i].label,
+                        textAlign: TextAlign.center,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: bDisplay(
+                          ctx,
+                          12.5,
+                          letterSpacingEm: -.02,
+                          color: valgt?.id == slots[i].id ? ctx.aeM(const Color(0xFF7FF0CB), LysPalett.mintTekst) : ctx.aeM(Colors.white, LysPalett.fjord),
+                        ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
               ),
             ],
             SizedBox(height: 16 * s),

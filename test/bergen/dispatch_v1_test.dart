@@ -313,6 +313,12 @@ void main() {
       expect(find.byKey(const Key('a1_kasse_slot_asap')), findsNothing);
       expect(find.descendant(of: middag, matching: find.text(KasseCopy.a1_kasse_lev_middag)), findsOneWidget);
       expect(find.descendant(of: middag, matching: find.text('19:30')), findsOneWidget, reason: 'the time in its tile');
+      // V1-KAS-08: the tile's time is white on the dark glass (Mørk), mint once picked — not the light theme's ink.
+      Color? farge(String t) => tester.widget<Text>(find.text(t)).style?.color;
+      expect(farge('20:30'), Colors.white);
+      await tester.tap(find.byKey(const Key('a1_kasse_slot_slot2')));
+      await tester.pump();
+      expect(farge('20:30'), const Color(0xFF7FF0CB));
       await tester.pumpWidget(const SizedBox());
     });
 
