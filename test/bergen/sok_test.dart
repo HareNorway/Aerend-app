@@ -147,7 +147,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byKey(const Key('a1_sok_onske')), findsOneWidget);
-    expect(api.searched, ['tacokveld for fire under 500 kr']);
+    // V1-SOK-04: its words, not the sentence («fire» is a number).
+    expect(api.searched, ['tacokveld']);
     expect(find.byKey(const Key('a1_sok_aegil_card')), findsNothing);
     // A wish never shows the no-hits card.
     expect(find.byKey(const Key('a1_sok_ingen')), findsNothing);
@@ -206,6 +207,31 @@ void main() {
     expect(find.text('39,90 kr'), findsOneWidget);
     expect(find.text('1 299 kr'), findsOneWidget);
     expect(find.text('39.90 kr'), findsNothing);
+  });
+
+  test('V1-SOK-04: a wish searches its words, not the whole sentence', () {
+    expect(SokScreen.nokkelord('kylling til middag under 200 kr'), ['kylling', 'middag']);
+    expect(SokScreen.nokkelord('noe billig sushi'), ['sushi']);
+    expect(SokScreen.nokkelord('noe billig til meg'), isEmpty);
+    expect(SokScreen.nokkelord('pizza med ost og skinke til fredag'), ['skinke', 'fredag']);
+  });
+
+  testWidgets('V1-SOK-04: hits under the Ægil card for a wish (design S-07)', (tester) async {
+    _frame(tester);
+    final api = _FakeApi(
+      treff: const SokTreff(
+        produkter: [SokProdukt(id: 12, name: 'Kylling Satay', storeId: 4, storeName: 'Wok', price: 139)],
+      ),
+    );
+    await tester.pumpWidget(_app(SokScreen(api: api)));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('a1_sok_field')), 'kylling til middag under 200 kr');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(api.searched, ['kylling', 'middag']);
+    expect(find.byKey(const Key('a1_sok_onske')), findsOneWidget);
+    // Both words found it; it is listed once.
+    expect(find.text('Kylling Satay'), findsOneWidget);
   });
 
   testWidgets('T1 ORD-12: a paused store reads «Stengt · åpner igjen HH:MM»', (tester) async {

@@ -58,6 +58,24 @@ class SokTreff {
 
   int get total => butikker.length + produkter.length;
   bool get isEmpty => total == 0;
+
+  /// The hits of a wish's words in one list (design `sokVals`): the first
+  /// word's hits first, each shop or product once, 4 shops and 6 products.
+  static SokTreff flett(List<SokTreff> deler) {
+    final b = <int>{}, p = <int>{};
+    return SokTreff(
+      butikker: [
+        for (final d in deler)
+          for (final x in d.butikker)
+            if (b.add(x.id)) x,
+      ].take(4).toList(),
+      produkter: [
+        for (final d in deler)
+          for (final x in d.produkter)
+            if (p.add(x.id)) x,
+      ].take(6).toList(),
+    );
+  }
 }
 
 /// One "Populært nå" row: the term and how many were ordered this week

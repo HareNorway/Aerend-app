@@ -86,6 +86,28 @@ class SokScreen extends StatefulWidget {
     ).hasMatch(ql);
   }
 
+  /// A wish's search words (design `sokVals` scores word by word): the server
+  /// matches the whole text, so «kylling til middag» found nothing. Errand
+  /// words, numbers and short words drop out; the two longest words are left.
+  static List<String> nokkelord(String q) {
+    const stopp = {
+      'for', 'under', 'over', 'til', 'noe', 'noen', 'billig', 'billigste',
+      'uten', 'med', 'kr', 'og', 'eller', 'på', 'som', 'jeg', 'vil', 'kan',
+      'meg', 'oss', 'det', 'den', 'fra', 'helst', 'litt', 'gjerne', 'skal',
+      'trenger', 'kjøpe', 'bestille', 'finn', 'finne', 'hjelp', 'ønsker',
+      'god', 'godt', 'gode', 'tre', 'fire', 'fem', 'seks', 'sju', 'syv',
+      'åtte', 'mange', 'alle', 'the', 'and', 'with', 'some', 'cheap', 'want',
+    };
+    final ord = <String>[];
+    for (final w in q.toLowerCase().split(RegExp(r'[^a-zæøå0-9]+'))) {
+      if (w.length < 3 || RegExp(r'\d').hasMatch(w) || stopp.contains(w)) continue;
+      if (!ord.contains(w)) ord.add(w);
+    }
+    final lengst = [...ord]..sort((a, b) => b.length.compareTo(a.length));
+    final valgt = lengst.take(2).toSet();
+    return [for (final w in ord) if (valgt.contains(w)) w];
+  }
+
   /// `sokNylig`, newest first: `[{ t, n }]` (older builds stored bare
   /// strings; those read as "Akkurat nå").
   static List<SokNylig> readNylig() {
@@ -249,7 +271,10 @@ class SokScreenState extends State<SokScreen> {
 
   Future<void> _search(String q) async {
     final seq = ++_seq;
-    final result = await _api.search(q);
+    final ord = SokScreen.isWish(q) ? SokScreen.nokkelord(q) : const <String>[];
+    final result = ord.isEmpty
+        ? await _api.search(q)
+        : SokTreff.flett(await Future.wait(ord.map(_api.search)));
     if (!mounted || seq != _seq) return;
     setState(() => _treff = result);
     _sist = (q.trim(), result.total);
