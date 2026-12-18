@@ -638,7 +638,8 @@ class ValgSomVenterCard extends StatelessWidget {
     key: const Key('a1_sporing_valg'),
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
     decoration: CssDecoration(
-      color: rgba(255, 255, 255, .9),
+      // V1-SPO-11: solid — the design's white .9 over its teal panel; over Ægil's card the app showed his lines through it.
+      color: const Color(0xFFEBEFF0),
       borderRadius: BorderRadius.circular(24),
       border: Border.all(color: rgba(242, 109, 61, .5), width: 1.5),
       boxShadow: [BoxShadow(color: rgba(8, 24, 32, .55), offset: const Offset(0, 24), blurRadius: 44, spreadRadius: -22)],

@@ -1275,6 +1275,30 @@ void main() {
       expect(find.text(SporingCopy.a1_sporing_min_igjen(0)), findsNothing);
     });
 
+    testWidgets('V1-SPO-11: the delay card sits solid at the panel\'s top, over Ægil\'s card — not across it', (tester) async {
+      final fra = DateTime.now().toUtc().add(const Duration(minutes: 30));
+      final til = fra.add(const Duration(minutes: 16));
+      await _pumpSporing(tester, {
+        ...payload(state: 'seen', stage: 1, label: 'Tilberedes'),
+        'notice': {
+          'key': 'n:11',
+          'kind': 'delay_notice',
+          'title': 'Bestillingen din er forsinket',
+          'body': 'Vil du vente eller avbestille?',
+          'options': [
+            {'key': 'wait', 'label': 'Vent', 'window_start': fra.toIso8601String(), 'window_end': til.toIso8601String()},
+            {'key': 'cancel', 'label': 'Avbestill', 'policy': 'full_refund'},
+          ],
+        },
+      });
+      await tester.pump(const Duration(milliseconds: 300));
+      final kort = tester.getRect(find.byKey(const Key('a1_sporing_valg')));
+      final panel = tester.getRect(find.byType(SpPanel));
+      expect(kort.top, closeTo(panel.top + 12, 1.5), reason: 'card $kort, panel $panel');
+      final deko = tester.widget<Container>(find.byKey(const Key('a1_sporing_valg'))).decoration! as BoxDecoration;
+      expect(deko.color!.a, 1.0, reason: 'solid: nothing of the panel shows through');
+    });
+
     testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {
       final p = payload(state: 'picked_up', stage: 2, label: 'På vei');
       final naa = DateTime.now();

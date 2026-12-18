@@ -1757,7 +1757,10 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
           Positioned(
             left: 16,
             right: 16,
-            bottom: 198 + math.max(bunn - 24, 0),
+            // V1-SPO-11: over Ægil's card at the panel's top, as the design — a fixed distance from the bottom put it
+            // in the middle of his card where the panel sits lower (the kitchen stage), his last lines under it.
+            top: _panelH == null ? null : rammeH - _panelH! + 12,
+            bottom: _panelH == null ? 198 + math.max(bunn - 24, 0) : null,
             child: ValgSomVenterCard(
               key: const Key('cus-sporing-varsel'),
               storeName: t.store?.name ?? '',
