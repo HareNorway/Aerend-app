@@ -2019,7 +2019,10 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 key: const Key('a1_kasse_frakt'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () => visLeveringsprisArk(context, _preview!.feeQuote!),
-                child: KvRad(label: premieDekker != null ? KasseCopy.a1_kasse_premie_frakt : languages.fee_breakdown_row, value: KasseCopy.kr(delivery)),
+                // V1-KAS-13: with the engine's quote too, the premie's row is the design's — fee struck, «0 kr» stamp.
+                child: premieDekker != null
+                    ? KvRad(label: KasseCopy.a1_kasse_premie_frakt, trailing: KvStempel(tekst: KasseCopy.kr(0), foer: KasseCopy.kr(premieDekker)))
+                    : KvRad(label: languages.fee_breakdown_row, value: KasseCopy.kr(delivery)),
               )
             else
             KvRad(
