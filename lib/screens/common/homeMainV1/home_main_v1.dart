@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../bergen/onboarding/onb_status.dart';
+import '../../../networking/ops/ops_customer_api.dart';
+import '../orderCart/order_cart_repo.dart';
 
 import '../../../services/push_deep_link.dart';
 import '../../../services/push_notification_service.dart';
@@ -114,6 +116,24 @@ class HomeMainV1State extends State<HomeMainV1> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(InnsiktSamtykke.visHvisTrengs(context));
     });
+    // V1-L-04: the badge starts from the saved count, which a log-out (or a
+    // fresh install) leaves at 0 — so a saved basket showed «Kurv» until the
+    // Kurv tab was opened. Ask the server once.
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_hentKurvAntall()));
+  }
+
+  Future<void> _hentKurvAntall() async {
+    if (!OpsCustomerApi.networkEnabled) return;
+    try {
+      final r = await OrderCartRepo().callOrderCartApi();
+      if (!mounted || r is! Map || r['status'] != 1) return;
+      final n = (r['count_order'] as num?)?.toInt();
+      if (n == null) return;
+      prefSetInt(prefCartCount, n);
+      badgeCountNotifier.value = n;
+    } catch (e) {
+      logd('HomeMainV1', 'cart count: $e');
+    }
   }
 
   void _oppdaterSjekk() {
