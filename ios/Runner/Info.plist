@@ -8,6 +8,11 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>nb</string>
+		<string>en</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Ærend</string>
 	<key>CFBundleExecutable</key>
@@ -66,17 +71,17 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>allow Camera for upload profile picture</string>
+	<string>Ærend bruker kameraet når du selv tar et bilde, for eksempel av et problem med bestillingen, eller skanner et betalingskort.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Your current location will be displayed on the map and used for directions and estimated travel times. Once you Allow location permission may decrease your battery life</string>
+	<string>Ærend bruker posisjonen din bare mens appen er åpen: til å foreslå leveringsadressen og vise veien til butikken.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>Your current location will be displayed on the map and used for directions and estimated travel times. Once you Allow location permission may decrease your battery life</string>
+	<string>Ærend bruker posisjonen din bare mens appen er åpen: til å foreslå leveringsadressen og vise veien til butikken.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your current location will be displayed on the map and used for directions and estimated travel times. Once you Allow location permission may decrease your battery life</string>
+	<string>Ærend bruker posisjonen din til å foreslå leveringsadressen og vise veien til butikken når du henter selv.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>allow Microphone Usage for calling with Driver, Store and Service Provider.</string>
+	<string>Ærend bruker ikke mikrofonen. Trenger en funksjon lyd senere, spør vi deg først.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>allow Photo Library for upload profile picture</string>
+	<string>Ærend åpner bildene dine bare når du selv velger et bilde å sende, for eksempel til en sak om bestillingen.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
@@ -101,8 +106,6 @@
 	<false/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>Scan your card to add it automatically</string>
 	<key>LSApplicationCategoryType</key>
 	<string></string>
 	<key>FlutterDeepLinkingEnabled</key>
@@ -111,9 +114,6 @@
 	<array>
 		<string>NSUserActivityTypeBrowsingWeb</string>
 	</array>
-	<key>NSCameraUsageDescription
-	&lt;string&gt;To scan cards&lt;/string&gt;</key>
-	<string>To scan cards</string>
 	<key>GOOGLE_MAPS_API_KEY</key>
 	<string>AIzaSyB_DlJOOaScC7zoeAx8vT5vXm8TrNqQ63c</string>
 </dict>

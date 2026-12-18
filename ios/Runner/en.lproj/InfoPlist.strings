@@ -1,0 +1,8 @@
+/* V1-L-02: permission texts (Info.plist purpose strings). */
+"NSCameraUsageDescription" = "Ærend uses the camera when you take a photo yourself, for example of a problem with your order, or scan a payment card.";
+"NSPhotoLibraryUsageDescription" = "Ærend only opens your photos when you choose a picture to send, for example for a problem with your order.";
+"NSLocationWhenInUseUsageDescription" = "Ærend uses your location to suggest your delivery address and show the way to the store when you pick up yourself.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Ærend only uses your location while the app is open: to suggest your delivery address and show the way to the store.";
+"NSLocationAlwaysUsageDescription" = "Ærend only uses your location while the app is open: to suggest your delivery address and show the way to the store.";
+"NSMicrophoneUsageDescription" = "Ærend does not use the microphone. If a feature needs sound later, we will ask you first.";
+"NSFaceIDUsageDescription" = "Ærend confirms an order from your assistant with Face ID before payment.";
