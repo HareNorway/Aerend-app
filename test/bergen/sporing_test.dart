@@ -1299,6 +1299,19 @@ void main() {
       expect(deko.color!.a, 1.0, reason: 'solid: nothing of the panel shows through');
     });
 
+    testWidgets('V1-SPO-12: in the kitchen the panel\'s last row (chat, ring) stays on the screen, as at «På vei»', (tester) async {
+      tester.view.physicalSize = const Size(440, 956);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
+      addTearDown(tester.view.reset);
+      final p = payload(state: 'seen', stage: 1, label: 'Tilberedes');
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 4471, api: _FakeApi(payload: p), preloaded: OpsTracking.fromJson(p), poll: false, showMap: false)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      final ring = tester.getRect(find.byKey(const Key('a1_sporing_ring')));
+      expect(ring.bottom, lessThanOrEqualTo(956), reason: 'the ring button $ring fell off the bottom');
+    });
+
     testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {
       final p = payload(state: 'picked_up', stage: 2, label: 'På vei');
       final naa = DateTime.now();

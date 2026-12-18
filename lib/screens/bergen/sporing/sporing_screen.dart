@@ -1401,7 +1401,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         ? null
         : switch (s) {
             0 => 346,
-            1 => klarLev ? 360 : 400,
+            // V1-SPO-12: the 2 Dec design's kitchen panel stands level with the map's (its scene starts 130 down: 350), not 400 —
+            // there the panel's last row (Fjordløpet / «Vis veien») fell off the bottom.
+            1 => klarLev ? 360 : 350,
             _ when hent => 360,
             _ => 365,
           };
