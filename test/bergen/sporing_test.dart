@@ -1249,5 +1249,30 @@ void main() {
       await _pumpSporing(tester, payload(state: 'seen', stage: 1, label: 'Kjøkkenet lager maten'));
       expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'Kjøkkenet lager maten');
     });
+
+    testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {
+      final p = payload(state: 'picked_up', stage: 2, label: 'På vei');
+      final naa = DateTime.now();
+      p['promised_start'] = naa.subtract(const Duration(minutes: 40)).toIso8601String();
+      p['promised_end'] = naa.subtract(const Duration(minutes: 5)).toIso8601String();
+      p['distance_metres'] = 12;
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 4471, api: _FakeApi(payload: p), preloaded: OpsTracking.fromJson(p), poll: false, showMap: false)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_nedtelling'))).data, 'Straks');
+      expect(find.text('ANKOMMER'), findsOneWidget);
+      expect(find.text('ANKOMMER OM'), findsNothing);
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_km_igjen'))).data, SporingCopy.live_box_outside);
+      expect(find.text('00:00'), findsNothing);
+
+      // A courier on the way still counts down and reads the kilometres.
+      p['promised_end'] = naa.add(const Duration(minutes: 9, seconds: 30)).toIso8601String();
+      p['distance_metres'] = 1400;
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 4471, api: _FakeApi(payload: p), preloaded: OpsTracking.fromJson(p), poll: false, showMap: false)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_nedtelling'))).data, matches(RegExp(r'^0\d:\d\d$')));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_km_igjen'))).data, contains('1,4'));
+    });
   });
 }

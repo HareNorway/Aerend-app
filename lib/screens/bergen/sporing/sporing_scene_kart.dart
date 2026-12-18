@@ -458,7 +458,7 @@ class _AnkommerState extends State<_Ankommer> {
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
-                  SporingCopy.a1_sporing_ankommer.toUpperCase(),
+                  (slutt != null && rest == 0 ? SporingCopy.a1_sporing_ankommer_straks : SporingCopy.a1_sporing_ankommer).toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: inter(8.5, weight: FontWeight.w800, em: .08, color: kSpLabel),
@@ -471,7 +471,8 @@ class _AnkommerState extends State<_Ankommer> {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(spMmSs(rest), key: const Key('a1_sporing_nedtelling'), maxLines: 1, softWrap: false, style: jakarta(26, em: -.03, height: 1)),
+            // V1-SPO-05: a late courier stood at «00:00» for good — past the end it says «Straks».
+            child: Text(slutt != null && rest == 0 ? _forStor(SporingCopy.live_min_straks) : spMmSs(rest), key: const Key('a1_sporing_nedtelling'), maxLines: 1, softWrap: false, style: jakarta(26, em: -.03, height: 1)),
           ),
           const SizedBox(height: 7),
           ClipRRect(
@@ -499,7 +500,8 @@ class _AnkommerState extends State<_Ankommer> {
           if (meter != null) ...[
             const SizedBox(height: 5),
             Text(
-              SporingCopy.a1_sporing_km_igjen((meter / 1000).toStringAsFixed(1).replaceAll('.', ',')),
+              // V1-SPO-05: at the door «Like utenfor», not «0,0 km igjen».
+              meter < 40 ? SporingCopy.live_box_outside : SporingCopy.a1_sporing_km_igjen((meter / 1000).toStringAsFixed(1).replaceAll('.', ',')),
               key: const Key('a1_sporing_km_igjen'),
               style: inter(8.5, weight: FontWeight.w700, color: kSpLabel),
             ),
@@ -511,6 +513,8 @@ class _AnkommerState extends State<_Ankommer> {
     );
   }
 }
+
+String _forStor(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
 /// Ægil along the route (the WebGL branch): the bike (76², `offset-anchor`
 /// 50 % 88 %, `hopp .55s`) or the van (86 × 56 `van.png`, 50 % 92 %), each
