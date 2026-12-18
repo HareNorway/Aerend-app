@@ -1783,7 +1783,8 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
     final k = _l.klokke;
     final igjen = (_f?.igjenM ?? _s.position?.remainingM?.toDouble())?.round();
     if (k == null || igjen == null) return SporingCopy.live_full_pill_status;
-    return SporingCopy.live_full_pill(SpTid.klokke(k), SporingCopy.live_distance(igjen), ca: _l.gammel);
+    // V1-SPO-04: the design's «Fremme 18:15 · 1,8 km igjen» — the distance as the map box words it («… km igjen»).
+    return SporingCopy.live_full_pill(SpTid.klokke(k), SporingCopy.live_distance(igjen, box: true), ca: _l.gammel);
   }
 }
 

@@ -9397,12 +9397,12 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String ops_sporing_live_full_pill(String time, String distance) {
-    return 'Framme $time · $distance';
+    return 'Fremme $time · $distance';
   }
 
   @override
   String ops_sporing_live_full_pill_ca(String time, String distance) {
-    return 'Framme ca. $time · $distance';
+    return 'Fremme ca. $time · $distance';
   }
 
   @override

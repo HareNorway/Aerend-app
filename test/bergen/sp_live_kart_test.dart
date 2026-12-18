@@ -338,4 +338,29 @@ void main() {
     expect(m, isNot(contains('boks')));
     expect({for (final p in k.currentState!.linjer) p.polylineId.value}, containsAll(['halo', 'foran']));
   });
+
+  testWidgets('V1-SPO-04: the fullscreen pill reads «Fremme HH:MM · 1,3 km igjen», as the design', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final j = snap();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SpLiveKart(
+          snap: TrackingSnapshot.fromJson(j),
+          live: live(j),
+          naa: () => DateTime.now().toUtc(),
+          dekk: 60,
+          budBrikke: (12, 40, 190, 84),
+          fullskjerm: const AlwaysStoppedAnimation<double>(1),
+        ),
+      ),
+    ));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    final linje = find.textContaining(RegExp(r'^Fremme \d\d:\d\d · \d+,\d km igjen$'));
+    expect(linje, findsOneWidget);
+    expect(find.textContaining('Framme'), findsNothing);
+  });
 }
