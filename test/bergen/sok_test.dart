@@ -407,7 +407,8 @@ void main() {
         tester.getBottomRight(find.byType(SokScreen)) - const Offset(43, 45);
     await tester.tapAt(orb);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    // The search pill closes first (~350 ms fade), then the route pops.
+    await tester.pump(const Duration(milliseconds: 1000));
     expect(find.byType(SokScreen), findsNothing);
   });
 
