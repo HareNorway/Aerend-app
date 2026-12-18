@@ -12,6 +12,8 @@ abstract final class KasseCopy {
   // Points plan Step 4 (points spec §6.2 `auto`): the «Gratis levering» premie on the slip.
   static const String a1_kasse_premie = 'Gratis levering';
   static const String a1_kasse_premie_av = 'Gratis levering · av';
+  // V1-KAS-01: the delivery line while the premie covers it (design `fraktRadTx`).
+  static const String a1_kasse_premie_frakt = 'Premie: gratis levering';
   // Points plan follow-up (points spec §6.2 kode): a premie from this store on the order.
   static String a1_kasse_kodepremie(String premie) => 'Premie: $premie';
   static bool get _en => resolveSelectedLanguage() == 'en';

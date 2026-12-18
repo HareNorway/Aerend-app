@@ -1746,6 +1746,11 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     final mot = _motInteresse(cart);
     final terskel = _gratisOver;
     final vanligFrakt = _store?.deliveryChargeKr ?? 0;
+    // V1-KAS-01: what a switched-on «Gratis levering» premie takes off the fee (shown struck on the delivery line).
+    final premieDekker = switch (_premie?['covers']) {
+      final num c when _brukPremie && c > 0 && delivery <= 0 => c.toDouble(),
+      _ => null,
+    };
     // Points plan Step 1: the server's preview of this basket (goods only — never the fee or the courier's tip — at
     // the panel's rate, excluded categories out). The app computes no points of its own; 0 hides the line.
     final tilbake = _poengServer ?? 0;
@@ -1887,15 +1892,22 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 key: const Key('a1_kasse_frakt'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () => visLeveringsprisArk(context, _preview!.feeQuote!),
-                child: KvRad(label: languages.fee_breakdown_row, value: KasseCopy.kr(delivery)),
+                child: KvRad(label: premieDekker != null ? KasseCopy.a1_kasse_premie_frakt : languages.fee_breakdown_row, value: KasseCopy.kr(delivery)),
               )
             else
             KvRad(
               key: _pickup ? null : const Key('a1_kasse_frakt'),
-              label: _pickup ? KasseCopy.a1_kasse_henting : KasseCopy.a1_kasse_frakt,
+              label: _pickup
+                  ? KasseCopy.a1_kasse_henting
+                  : premieDekker != null
+                  ? KasseCopy.a1_kasse_premie_frakt
+                  : KasseCopy.a1_kasse_frakt,
               value: !_pickup && !_outOfCoverage && delivery > 0 ? KasseCopy.kr(delivery) : null,
               trailing: _pickup
                   ? KvStempel(tekst: KasseCopy.a1_kasse_frakt_chip_hent)
+                  // V1-KAS-01: the premie covers the fee — the design's «Premie: gratis levering», fee struck, «0 kr».
+                  : premieDekker != null
+                  ? KvStempel(tekst: KasseCopy.kr(0), foer: KasseCopy.kr(premieDekker))
                   // 422 `OUT_OF_COVERAGE`: no fee and no «gratis» — the address is outside the delivery area.
                   : _outOfCoverage
                   ? KvStempel(tekst: languages.fee_out_of_coverage_title)
@@ -1910,17 +1922,13 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
             ),
             // Points plan Step 4 (points spec §6.2 `auto`): the «Gratis levering» premie — what it covers, and the switch
             // to keep it for later (then the fee is charged and the premie stays ready).
-            if (_premie case final p?)
+            if (_premie != null)
               KvRad(
                 key: const Key('a1_kasse_premie'),
                 label: _brukPremie ? KasseCopy.a1_kasse_premie : KasseCopy.a1_kasse_premie_av,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_brukPremie && p['covers'] is num) ...[
-                      Text('−${KasseCopy.kr((p['covers'] as num).toDouble())}', style: kvMono(context, 12.5, weight: FontWeight.w700, color: const Color(0xFF2E6B47))),
-                      SizedBox(width: 8 * context.bs),
-                    ],
                     KvBryter(
                       key: const Key('a1_kasse_premie_bryter'),
                       on: _brukPremie,

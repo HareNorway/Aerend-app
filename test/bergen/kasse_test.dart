@@ -1117,7 +1117,12 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('a1_kasse_premie')), findsOneWidget);
     expect(find.text(KasseCopy.a1_kasse_premie), findsOneWidget);
-    expect(find.text('−39 kr'), findsOneWidget);
+    // V1-KAS-01: as in the design, the delivery line itself reads «Premie: gratis levering» with the fee struck and
+    // «0 kr»; the premie row keeps only its switch.
+    final frakt = find.byKey(const Key('a1_kasse_frakt'));
+    expect(find.descendant(of: frakt, matching: find.text(KasseCopy.a1_kasse_premie_frakt)), findsOneWidget);
+    expect(find.descendant(of: frakt, matching: find.text('39 kr')), findsOneWidget);
+    expect(find.text('−39 kr'), findsNothing);
     // 149 + 118, delivery 0 with the premie.
     expect(tester.widget<Text>(find.byKey(const Key('a1_kasse_total'))).data, '267');
     expect(api.premieSent.last, isTrue);
@@ -1128,6 +1133,7 @@ void main() {
     await tester.pump();
     expect(api.premieSent.last, isFalse);
     expect(find.text(KasseCopy.a1_kasse_premie_av), findsOneWidget);
+    expect(find.text(KasseCopy.a1_kasse_premie_frakt), findsNothing);
     expect(tester.widget<Text>(find.byKey(const Key('a1_kasse_total'))).data, '306');
   });
 }
