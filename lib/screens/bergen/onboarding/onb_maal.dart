@@ -111,6 +111,9 @@ abstract final class OnbMaalRegistry {
   static OnbMaalRekt? maal(String id) {
     final ctx = finn(id);
     if (ctx == null) return null;
+    // V1-KAS-04: a target under a sheet or another page is not on screen — its «?» dot sat on the sheet (over the
+    // payment sheet's ✕) and a mark could point at it through the sheet.
+    if (ModalRoute.isCurrentOf(ctx) == false) return null;
     final rb = ctx.findRenderObject();
     if (rb is! RenderBox || !rb.attached || !rb.hasSize) return null;
     var r = globalRect(rb);

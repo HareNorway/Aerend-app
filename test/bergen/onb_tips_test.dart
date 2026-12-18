@@ -143,4 +143,37 @@ void main() {
     expect(st.nyVersjon, isTrue);
     expect(OnbTips.finn('nytt')!.naar(t), isFalse, reason: 'not on Hjem');
   });
+
+  testWidgets('V1-KAS-04: a target under a sheet is not on screen, so no mark or «?» dot is aimed at it', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Column(children: [
+            const OnbMaal(id: 'lev', radius: 22, child: SizedBox(width: 300, height: 60)),
+            TextButton(
+              key: const Key('aapne'),
+              onPressed: () => showModalBottomSheet<void>(context: context, builder: (_) => const SizedBox(height: 300)),
+              child: const Text('ark'),
+            ),
+          ]),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(OnbMaalRegistry.maal('lev'), isNotNull);
+
+    await tester.tap(find.byKey(const Key('aapne')));
+    await tester.pumpAndSettle();
+    expect(OnbMaalRegistry.maal('lev'), isNull, reason: 'the sheet covers it');
+
+    Navigator.of(tester.element(find.byType(SizedBox).last)).pop();
+    await tester.pumpAndSettle();
+    expect(OnbMaalRegistry.maal('lev'), isNotNull, reason: 'back on screen once the sheet is gone');
+    // As above: take the tree down first, then cancel the plan / sync timers.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    t.reset();
+    st.reset();
+    await tester.pump(const Duration(seconds: 1));
+  });
 }
