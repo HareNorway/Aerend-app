@@ -1318,6 +1318,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 2));
       expect(tester.getRect(find.byType(SpPanel)).top, closeTo(kjokkenTopp, 1), reason: 'the counter panel stands at the kitchen\'s line');
+
+      // V1-SPO-14: pickup, ready at the counter: the panel at the same line, «Vis veien» and the call on the screen.
+      final hent = payload(state: 'ready', stage: 2, label: 'Klar for henting', mode: 'pickup');
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 4471, api: _FakeApi(payload: hent), preloaded: OpsTracking.fromJson(hent), poll: false, showMap: false)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      // Its scene starts 126 down (the kitchen's 130): the same line, 4 higher.
+      expect(tester.getRect(find.byType(SpPanel)).top, closeTo(kjokkenTopp - 4, 1), reason: 'pickup counter at the kitchen\'s line');
     });
 
     testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {

@@ -1404,7 +1404,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             // V1-SPO-12: the 2 Dec design's kitchen panel stands level with the map's (its scene starts 130 down: 350), not 400 —
             // there the panel's last row (Fjordløpet / «Vis veien») fell off the bottom.
             1 => 350,
-            _ when hent => 360,
+            // V1-SPO-14: pickup «Klar for henting» likewise — «Vis veien» and the call button were cut at the bottom.
+            _ when hent => 350,
             _ => 365,
           };
     final double maksApen = rammeH - (topp + 140);
