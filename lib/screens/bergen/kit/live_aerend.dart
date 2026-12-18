@@ -102,6 +102,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
     return ut;
   }
   Timer? _tikk;
+  Timer? _apne;
 
   @override
   void initState() {
@@ -109,10 +110,13 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
     _tikk = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && TickerMode.of(context) && !BergenPerf.frosset) setState(() {});
     });
-    if (kDebugMode && HjemHarness.liveApne) {
-      HjemHarness.liveApne = false;
-      Future<void>.delayed(const Duration(seconds: 3), () {
-        if (mounted) widget.onTap(_deler());
+    // The flag is read when the tap is due: the pill often mounts (its order from the API) before the harness
+    // file has loaded, and then never saw `liveApne` (V1 Step 6).
+    if (kDebugMode) {
+      _apne = Timer(const Duration(seconds: 3), () {
+        if (!mounted || !HjemHarness.liveApne) return;
+        HjemHarness.liveApne = false;
+        widget.onTap(_deler());
       });
     }
   }
@@ -120,6 +124,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
   @override
   void dispose() {
     _tikk?.cancel();
+    _apne?.cancel();
     super.dispose();
   }
 
