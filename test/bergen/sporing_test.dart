@@ -916,6 +916,22 @@ void main() {
     expect(livePill.width, lessThan(200), reason: 'stage pill $livePill');
   });
 
+  testWidgets('V1-SPO-15: Levert ends in «Avslutt bestillingen» under the keys; «Noe galt» comes after it', (tester) async {
+    _frame(tester);
+    final p = payload(state: 'delivered', stage: 3, label: 'Levert', deliveredAt: DateTime.now().toIso8601String());
+    p['issue_window'] = {'open': true, 'sla_minutes': 30};
+    // Loaded through the API (not `preloaded`): the issue window is read from a fetched payload.
+    await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 4471, api: _FakeApi(payload: p), poll: false, showMap: false)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    final keys = tester.getRect(find.byKey(const Key('a1_sporing_detaljer')));
+    final avslutt = tester.getRect(find.byKey(const Key('a1_sporing_avslutt')));
+    final noeGalt = tester.getRect(find.byKey(const Key('oh-noe-galt')));
+    expect(avslutt.top, greaterThan(keys.bottom));
+    expect(avslutt.top - keys.bottom, lessThan(24), reason: 'nothing between the keys $keys and «Avslutt» $avslutt');
+    expect(noeGalt.top, greaterThan(avslutt.bottom), reason: '«Noe galt» $noeGalt follows «Avslutt» $avslutt');
+  });
+
   // Design 21 Nov plan Step 5 (A4).
   testWidgets('Levert: the Fjordløpet row sits under Sammendrag · Detaljer and over «Avslutt», with the coin and «Fjordløpet: …»', (tester) async {
     _frame(tester);

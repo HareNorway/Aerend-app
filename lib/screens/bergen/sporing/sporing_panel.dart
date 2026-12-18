@@ -383,7 +383,9 @@ class SpPanel extends StatelessWidget {
                 // Bug-8b (TestFlight feedback 2026-11-14): the delivered panel grew past the design («Noe galt», «Takk»)
                 // and covered the house. «Noe galt» is one line here (its sheet says the rest), and «Takk» shares the
                 // row with «Avslutt bestillingen».
-                if (onNoeGalt != null) ...[NoeGaltRad(onTap: onNoeGalt!, under: noeGaltUnder, kompakt: true), const SizedBox(height: 10)],
+                // V1-SPO-15: the 2 Dec design ends the delivered panel in «Avslutt bestillingen» under the two keys; the
+                // app's own «Noe galt» row stood between them and pushed it past the panel's line (scrolled out of
+                // sight). «Noe galt» follows it now — under the fade, the grab bar or a scroll away.
                 if (takkNavn case final n? when onTakk != null)
                   Row(
                     children: [
@@ -394,6 +396,7 @@ class SpPanel extends StatelessWidget {
                   )
                 else
                   _Avslutt(onTap: onAvslutt),
+                if (onNoeGalt != null) ...[const SizedBox(height: 10), NoeGaltRad(onTap: onNoeGalt!, under: noeGaltUnder, kompakt: true)],
               ] else
                 Builder(builder: (context) {
                   // The game tile is 70 high (design): the chat and call keys stretch with it, as the design's flex row does.
