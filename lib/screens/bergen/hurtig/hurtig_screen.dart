@@ -1159,7 +1159,9 @@ class HurtigScreenState extends State<HurtigScreen> with WidgetsBindingObserver 
                               bg: [CssSolid(context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.hvit))],
                               border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .12), LysPalett.kantFarge)),
                               padding: const EdgeInsets.symmetric(horizontal: 15),
+                              // V1-HU-01: as wide as its text (a bare Center filled the Wrap's row).
                               child: Center(
+                                widthFactor: 1,
                                 child: Text(
                                   knapper[j].tekst,
                                   style: hbI(12.5, weight: FontWeight.w800, color: context.aeM(Colors.white, LysPalett.tittel)),

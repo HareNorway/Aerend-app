@@ -363,6 +363,11 @@ void main() {
       expect(find.textContaining('Torsdag igjen, Didrik!'), findsOneWidget);
       expect(find.text('Ja, det vanlige · 486 kr'), findsOneWidget);
       expect(find.text('Noe annet'), findsOneWidget);
+      // V1-HU-01: the two keys share a row, as in the design.
+      final ja = tester.getRect(find.text('Ja, det vanlige · 486 kr'));
+      final annet = tester.getRect(find.text('Noe annet'));
+      expect(annet.center.dy, moreOrLessEquals(ja.center.dy, epsilon: 1), reason: '«Noe annet» sits beside «Ja, det vanlige»');
+      expect(annet.left, greaterThan(ja.right));
       expect(find.text('Kjenner 6 bestillinger'), findsOneWidget);
       expect(find.text('Torsdag 17:30'), findsOneWidget);
     });
