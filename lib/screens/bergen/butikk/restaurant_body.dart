@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../onboarding/onb_maal.dart';
 import '../onboarding/onb_runde.dart';
 
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 import '../../../data/ops/butikk_models.dart';
 import '../../../data/ops/kasse_models.dart';
 import '../../../networking/ops/ops_butikk_api.dart';
@@ -1201,7 +1202,12 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
               right: 16 * s,
               child: Row(
                 children: [
-                  OnbPressable(
+                  // V1-SW-01: VoiceOver read an empty button.
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: BergenCopy.tilbake,
+                    child: OnbPressable(
                     key: const Key('a1_butikk_back'),
                     onTap: widget.onBack,
                     pressDy: 0,
@@ -1213,6 +1219,7 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
                       decoration: _heroGlass(s, circle: true),
                       child: _Ico(15 * s, BergenColors.ink, 2.6, (k) => _chevron(k, left: true)),
                     ),
+                  ),
                   ),
                   const Spacer(),
                   Container(

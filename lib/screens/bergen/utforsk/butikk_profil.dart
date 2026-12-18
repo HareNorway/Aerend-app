@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 import '../../../ui/kit/ae_haptic.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -522,7 +523,8 @@ class _Hode extends StatelessWidget {
         decoration: const BoxDecoration(),
         child: Row(
           children: [
-            LfPress(key: const Key('a1_bp_tilbake'), scale: .94, ms: 140, onTap: onTilbake, child: const _GlassKvadrat(d: 'M15 6l-6 6 6 6', size: 20, stroke: 2.6)),
+            // V1-SW-01: VoiceOver read an empty button.
+            Semantics(container: true, button: true, label: BergenCopy.tilbake, child: LfPress(key: const Key('a1_bp_tilbake'), scale: .94, ms: 140, onTap: onTilbake, child: const _GlassKvadrat(d: 'M15 6l-6 6 6 6', size: 20, stroke: 2.6))),
             const SizedBox(width: 8),
             Expanded(
               child: over != null

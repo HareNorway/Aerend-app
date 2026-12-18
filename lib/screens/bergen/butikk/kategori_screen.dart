@@ -7,6 +7,7 @@ import '../aegil/aegil_guide.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 import '../../../networking/ops/ops_butikk_api.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../data/points/points_rules.dart';
@@ -1488,7 +1489,12 @@ class _GlassKnapp extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.bs;
     final lys = context.lys;
-    return OnbPressable(
+    // V1-SW-01: VoiceOver read an empty button.
+    return Semantics(
+      container: true,
+      button: true,
+      label: BergenCopy.tilbake,
+      child: OnbPressable(
       key: const Key('a1_kat_tilbake'),
       onTap: onTap,
       pressDy: 0,
@@ -1522,6 +1528,7 @@ class _GlassKnapp extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

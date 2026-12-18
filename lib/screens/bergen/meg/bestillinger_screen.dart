@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 import '../../../networking/ops/cus_api.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../networking/ops/ops_kasse_api.dart';
@@ -1349,7 +1350,13 @@ class OhTilbake extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => AePress(
+  Widget build(BuildContext context) => Semantics(
+    // V1-SW-01: VoiceOver read an empty button (its own node: in the list it
+    // merged into the full-width row, so a double-tap hit the row's middle).
+    container: true,
+    button: true,
+    label: BergenCopy.tilbake,
+    child: AePress(
     key: const Key('oh-tilbake'),
     onTap: onTap,
     dy: 0,
@@ -1379,6 +1386,7 @@ class OhTilbake extends StatelessWidget {
       ],
       child: Center(child: AeIkon('M15 6l-6 6 6 6', size: 15, stroke: 2.2, color: Color(0xFFF5F3EF))),
     ),
+  ),
   );
 }
 

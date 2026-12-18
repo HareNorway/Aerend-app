@@ -12,6 +12,9 @@ abstract final class BergenCopy {
   // ── Header ────────────────────────────────────────────────────────────────
   static String get deliverTo => _t('Leverer til', 'Deliver to');
 
+  /// V1-SW-01: the round back buttons' VoiceOver / TalkBack label.
+  static String get tilbake => _t('Tilbake', 'Back');
+
   // Forundringspose card (L3177).
   static String get poseKortTittel => 'Forundringspose';
   static String get poseTittel => _t('Det som er igjen i kveld', 'What is left tonight');
