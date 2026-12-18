@@ -358,6 +358,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   OpsCustomerApi get _customer => widget.customerApi ?? OpsCustomerApi();
 
   final ScrollController _rull = ScrollController();
+  final GlobalKey _dorKey = GlobalKey();
 
   @override
   void initState() {
@@ -977,6 +978,35 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   void _settDorAapen(bool v) {
     setState(() => _dorAapen = v);
     OnbTips.instance.sett('dorAapen', v);
+    if (!v) return;
+    // After the row's fold (`AeKollaps`, 360 ms) has opened; at once with reduced motion.
+    final d = BergenTokens.motion(context, const Duration(milliseconds: 400));
+    void maal() {
+      // Measured on a fresh frame, so the layout is the opened one.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _visDorFelt());
+      WidgetsBinding.instance.scheduleFrame();
+    }
+    d == Duration.zero ? maal() : Future.delayed(d, () => mounted ? maal() : null);
+  }
+
+  /// V1-KAS-02: the opened door field can land under the pay slider (the design's shorter screen keeps it above the
+  /// dock) — then nothing seemed to happen. Scroll it up just clear of the slider.
+  void _visDorFelt() {
+    if (!mounted || !_rull.hasClients) return;
+    final rad = _dorKey.currentContext?.findRenderObject();
+    final betal = _betalKey.currentContext?.findRenderObject();
+    if (rad is! RenderBox || betal is! RenderBox || !rad.attached || !betal.attached) return;
+    final radBunn = rad.localToGlobal(Offset(0, rad.size.height)).dy;
+    final betalTopp = betal.localToGlobal(Offset.zero).dy;
+    final mangler = radBunn + 12 * context.bs - betalTopp;
+    if (mangler <= 0) return;
+    final p = _rull.position;
+    final til = (p.pixels + mangler).clamp(p.minScrollExtent, p.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _rull.jumpTo(til);
+    } else {
+      _rull.animateTo(til, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+    }
   }
 
   /// Enter, «Ferdig» or «Lagre» on the door row: trim, close, say it (`kDorLagre`).
@@ -1844,6 +1874,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
               // collapsible rows; the tips card follows, always.
               if (!_pickup)
                 InsightsTap(element: 'checkout.door_row', withPosition: true, child: KurvDorRad(
+                  key: _dorKey,
                   aapen: _dorAapen,
                   onAapen: _settDorAapen,
                   controller: _door,

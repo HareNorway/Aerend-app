@@ -17,6 +17,7 @@ import 'package:aerend_customer/screens/bergen/kasse/kasse_sheets.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kasse_stripe.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kjop_sekvens.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kurv_screen.dart';
+import 'package:aerend_customer/screens/bergen/kasse/kurv_rader.dart' show KurvDorRad;
 import 'package:aerend_customer/screens/common/manageAddress/manage_address_dl.dart';
 import 'package:aerend_customer/screens/deliveryService/checkout/checkout_dl.dart';
 import 'package:aerend_customer/services/customer/client_flags.dart';
@@ -365,6 +366,39 @@ void main() {
     await Scrollable.ensureVisible(tester.element(find.byKey(Key(key))), alignment: .1);
     await tester.pump();
   }
+
+  testWidgets('V1-KAS-02: opening the door row just above the slider scrolls the opened panel clear of it', (tester) async {
+    _frame(tester);
+    final api = _FakeKasse(
+      state: KurvState(lines: [_line(1, 'Burger', 200)], storeId: 7),
+      previewPojo: _preview(),
+      addressList: [_address(5)],
+    );
+    await tester.pumpWidget(_app(KurvScreen(embedded: false, api: api, customerApi: _FakeCustomer())));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    // The closed row sits right above the pay slider, as on a tall phone at rest.
+    final rad = find.byKey(const Key('a1_kasse_rad_beskjed'));
+    await tester.dragUntilVisible(rad, find.byType(ListView).first, const Offset(0, -200));
+    final liste = tester.getRect(find.byType(ListView).first);
+    final hoyde = tester.getRect(rad).height;
+    final sliderTopp = tester.getRect(find.byKey(const Key('a1_kasse_betal'))).top;
+    final a = (sliderTopp - liste.top - hoyde - 8) / (liste.height - hoyde);
+    await Scrollable.ensureVisible(tester.element(rad), alignment: a);
+    await tester.pump();
+    expect(tester.getRect(rad).bottom, lessThan(sliderTopp));
+
+    await tester.tap(rad);
+    // Real frames: the fold opens, then the list slides.
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final apen = find.ancestor(of: find.byKey(const Key('a1_kasse_dor')), matching: find.byType(KurvDorRad));
+    expect(tester.getRect(apen).bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const Key('a1_kasse_betal'))).top));
+    expect(find.byKey(const Key('a1_kasse_dor')).hitTestable(), findsOneWidget);
+  });
 
   testWidgets('A2: the door row — closed hint, open panel, chips write the note (the exclusive pair), Enter saves', (tester) async {
     _frame(tester);
