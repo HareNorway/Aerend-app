@@ -61,7 +61,8 @@ class _FakeKasse extends OpsKasseApi {
     lastFreeDeliveryPremie = p == null ? null : {...p, 'applied': useFreeDelivery != false};
     final pojo = flex ? (flexPojo ?? previewPojo) : previewPojo;
     if (p != null && pojo != null && useFreeDelivery != false) {
-      return _preview(delivery: 0, min: pojo.minOrderAmount.toDouble());
+      // The engine's quote stays with the premie (as the server answers): delivery 0, the quote's lines kept.
+      return _preview(delivery: 0, min: pojo.minOrderAmount.toDouble())..feeQuote = pojo.feeQuote;
     }
     return pojo;
   }
@@ -1301,5 +1302,31 @@ void main() {
     expect(find.text(KasseCopy.a1_kasse_premie_av), findsOneWidget);
     expect(find.text(KasseCopy.a1_kasse_premie_frakt), findsNothing);
     expect(tester.widget<Text>(find.byKey(const Key('a1_kasse_total'))).data, '306');
+  });
+
+  testWidgets('V1-KAS-13/14: with the engine\'s quote, the premie row is the design\'s and the fee sheet ends on 0 kr', (tester) async {
+    _frame(tester);
+    final api = _FakeKasse(
+      state: KurvState(lines: [_line(1, 'Dobbel cheeseburger', 149), _line(2, 'Pommes frites', 59, qty: 2)], storeId: 7),
+      previewPojo: _quoted('fq_1', 3500),
+      addressList: [_address(5)],
+    )..premie = {'claim_id': 31, 'name': 'Gratis levering', 'covers': 35};
+    await tester.pumpWidget(_app(KurvScreen(embedded: false, api: api, customerApi: _FakeCustomer())));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    await tester.dragUntilVisible(find.byKey(const Key('a1_kasse_total')), find.byType(ListView).first, const Offset(0, -300));
+    await tester.pump();
+    final frakt = find.byKey(const Key('a1_kasse_frakt'));
+    expect(find.descendant(of: frakt, matching: find.text(KasseCopy.a1_kasse_premie_frakt)), findsOneWidget);
+    expect(find.descendant(of: frakt, matching: find.text('35 kr')), findsOneWidget);
+
+    await tester.tap(frakt);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text(languages.fee_breakdown_title('0 kr')), findsOneWidget);
+    expect(find.text('−35 kr'), findsOneWidget);
+    expect(find.text(KasseCopy.a1_kasse_premie_frakt), findsNWidgets(2));
   });
 }
