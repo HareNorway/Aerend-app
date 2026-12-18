@@ -397,6 +397,19 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         );
       });
     }
+    // V1-KAS-17 · debug harness `gjestArk`: the guest checkout Ark once the cart has loaded (the slider is up, at
+    // most 12 s) — once per harness load, shown for a signed-in user too. Nothing is placed.
+    if (kDebugMode && HjemHarness.gjestArk) {
+      Future<void>(() async {
+        for (var i = 0; i < 40 && mounted && _betalRect == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        if (!mounted || !HjemHarness.gjestArk) return;
+        HjemHarness.gjestArk = false;
+        await showGuestLoginSheet(context, prompt: GuestLoginPrompt.checkout, force: true);
+      });
+    }
     WidgetsBinding.instance.addObserver(this);
     BergenFaneBytte.aktiv.addListener(_faneVist);
     if (KurvScreen.apneHenting) {

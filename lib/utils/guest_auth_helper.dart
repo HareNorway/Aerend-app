@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:aerend_customer/screens/bergen/kit/bergen_ark.dart';
 import 'package:aerend_customer/screens/common/login/login.dart';
 import 'package:aerend_customer/screens/common/homeMainV1/home_main_v1.dart';
 import 'package:aerend_customer/screens/common/signUp/sign_up.dart';
 import 'package:aerend_customer/utils/route_names.dart';
-import 'package:aerend_customer/theme/sc_saas_theme.dart';
 import 'package:aerend_customer/utils/utils.dart';
 
 enum GuestLoginPrompt {
@@ -66,147 +67,54 @@ void continueAsGuest(BuildContext context) {
 }
 
 /// Returns `true` if the user signed in successfully.
+///
+/// V1-KAS-17: the Bergen Ark (`showBergenArk`, design `kArk`) — title and
+/// line from [_titleFor] / [_messageFor], «Opprett konto» left of the orange
+/// «Logg inn», and the Ark's own ✕. Both CTAs open the launch flow
+/// ([Login] / [SignUp] forward to `LaunchOnboarding`) with
+/// `returnOnSuccess`, which pops `true` back here after a login or a
+/// confirmed sign-up; the sheet then closes with that result. ✕, the handle,
+/// the scrim or backing out of the launch flow = `false`.
+///
+/// [force] (debug harness `gjestArk` only): show it for a signed-in user too.
 Future<bool> showGuestLoginSheet(
   BuildContext context, {
   GuestLoginPrompt prompt = GuestLoginPrompt.generic,
+  bool force = false,
 }) async {
-  if (!isGuestUser()) return true;
+  if (!isGuestUser() && !(force && !kReleaseMode)) return true;
 
-  final result = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      final theme = Theme.of(sheetContext);
-      final bottom = MediaQuery.of(sheetContext).viewInsets.bottom;
-      return Padding(
-        padding: EdgeInsets.only(bottom: bottom),
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: ScSaasThemeTokens.border,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                _titleFor(prompt),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _messageFor(prompt),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.4,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final ok = await Navigator.push<bool>(
-                      context,
-                      MaterialPageRoute(
-                        settings: RouteSettings(
-                          name: routeNameFor(
-                            const Login(returnOnSuccess: true),
-                          ),
-                        ),
-                        builder: (_) => const Login(returnOnSuccess: true),
-                      ),
-                    );
-                    if (sheetContext.mounted) {
-                      Navigator.pop(sheetContext, ok == true);
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ScSaasThemeTokens.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    languages.signIn,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final ok = await Navigator.push<bool>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SignUp(returnOnSuccess: true),
-                      ),
-                    );
-                    if (sheetContext.mounted) {
-                      Navigator.pop(sheetContext, ok == true);
-                    }
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: ScSaasThemeTokens.primary,
-                    side: const BorderSide(color: ScSaasThemeTokens.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    languages.createAccount,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.pop(sheetContext, false),
-                child: Text(
-                  languages.cancel,
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
+  final nav = Navigator.of(context);
+  var open = true;
+  var busy = false;
+  Future<void> launch(Widget screen) async {
+    if (busy) return;
+    busy = true;
+    final ok = await nav.push<bool>(
+      MaterialPageRoute(
+        settings: RouteSettings(name: routeNameFor(screen)),
+        builder: (_) => screen,
+      ),
+    );
+    busy = false;
+    // The Ark is the top route again once the launch flow has popped.
+    if (open && nav.mounted) nav.pop(ok == true);
+  }
+
+  final result = await showBergenArk<bool>(
+    context,
+    title: _titleFor(prompt),
+    subtitle: _messageFor(prompt),
+    primary: BergenArkAction(
+      label: languages.signIn,
+      onTap: () => launch(const Login(returnOnSuccess: true)),
+    ),
+    secondary: BergenArkAction(
+      label: languages.createAccount,
+      onTap: () => launch(const SignUp(returnOnSuccess: true)),
+    ),
   );
+  open = false;
 
   return result == true;
 }

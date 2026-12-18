@@ -38,6 +38,10 @@ abstract final class HjemHarness {
   /// Kassen plays Betalt out of its slider for this order id (parity Step 6).
   static int? betaltKurv;
 
+  /// V1-KAS-17: Kassen opens the guest «Logg inn» Ark (checkout) once after
+  /// the cart has loaded — for a signed-in user too, so it can be looked at.
+  static bool gjestArk = false;
+
   static HjemVaer? vaer;
   static bool demoFloats = false;
   static int? unread;
@@ -659,6 +663,7 @@ abstract final class HjemHarness {
         modusTreg = null;
         nyButikk = false;
         betaltKurv = null;
+        gjestArk = false;
         vaer = null;
         demoFloats = false;
         unread = null;
@@ -837,6 +842,7 @@ abstract final class HjemHarness {
       perf = m['perf'] as String?;
       nyButikk = m['nyButikk'] == true;
       betaltKurv = (m['betaltKurv'] as num?)?.toInt();
+      gjestArk = m['gjestArk'] == true;
       // Heat plan Step 12: `varmeTrinn: true` brings back the old thermal
       // step-down (fair → lite, serious → still) for A/B on one build; the
       // force below applies it.
