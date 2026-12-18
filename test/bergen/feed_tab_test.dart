@@ -73,7 +73,7 @@ FeedTabItem _post({
   likeCount: likes,
   commentCount: 3,
   isLiked: liked,
-  publishedAt: publishedAt ?? DateTime.now().subtract(const Duration(hours: 1)),
+  publishedAt: publishedAt ?? _iDag(),
   storeProductId: productId,
   priceOre: priceOre,
 );
@@ -215,6 +215,15 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 350));
 }
 
+
+/// A post «today» (an hour ago, or now just after midnight). V1-TEST-01: a
+/// flat «an hour ago» was yesterday between 00:00 and 01:00, so the «nytt»
+/// orb test failed in that hour.
+DateTime _iDag() {
+  final naa = DateTime.now();
+  final t = naa.subtract(const Duration(hours: 1));
+  return t.day == naa.day ? t : naa;
+}
 void main() {
   setUpAll(() async {
     await bootstrapGlobals();
