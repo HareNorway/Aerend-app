@@ -1237,5 +1237,17 @@ void main() {
       expect(find.textContaining('(ny tid $lokalt)'), findsOneWidget);
       expect(find.textContaining(serverVindu), findsNothing);
     });
+
+    testWidgets('V1-SPO-03: a payload with no stage_label still names the step in the pill, never «LIVE» alone', (tester) async {
+      await _pumpSporing(tester, payload(state: 'accepted', stage: 0, label: ''));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, SporingCopy.stages(false)[0]);
+
+      await _pumpSporing(tester, payload(state: 'seen', stage: 1, label: '  '));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, SporingCopy.stages(false)[1]);
+
+      // The server's own label still wins when it has one.
+      await _pumpSporing(tester, payload(state: 'seen', stage: 1, label: 'Kjøkkenet lager maten'));
+      expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_topline'))).data, 'Kjøkkenet lager maten');
+    });
   });
 }

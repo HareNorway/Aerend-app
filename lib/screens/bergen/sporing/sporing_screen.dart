@@ -1423,7 +1423,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         // Dispatch v3 Step 7 (guide §10): after «Jeg henter selv» the pickup's own step names.
         : hent && ingen.hentetSelv
         ? SporingCopy.stages(true)[s]
-        : live?.pille(t.stageLabel) ?? t.stageLabel;
+        // V1-SPO-03: a v2 snapshot may carry no `stage_label` — the pill read «LIVE» alone; the step's own name then.
+        : live?.pille(_stegNavn(t, hent, s)) ?? _stegNavn(t, hent, s);
 
     // Live Tracking Steps 13–17 (`tracking.live_marker`): the moving map in the «På vei» card. The sheet covers its
     // bottom by [dekkKart]; the courier's pill sits 12 inside its left edge.
@@ -2084,6 +2085,13 @@ class _MinuttPille extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// V1-SPO-03: the server's stage label, or the step's own name when the payload has none.
+String _stegNavn(OpsTracking t, bool hent, int s) {
+  if (t.stageLabel.trim().isNotEmpty) return t.stageLabel;
+  final navn = SporingCopy.stages(hent);
+  return navn[s.clamp(0, navn.length - 1)];
 }
 
 /// The LIVE pill in the header: the flat Æ disc, «LIVE» with its pulse,
