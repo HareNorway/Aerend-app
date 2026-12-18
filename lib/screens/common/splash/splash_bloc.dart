@@ -98,11 +98,17 @@ class SplashBloc extends Bloc {
   }
 
   Future<void> splashAction() async {
-    FirebaseMessaging.instance.getToken().then((token) async {
-      if (token == null || token.isEmpty) return;
-      prefSetString(prefDeviceToken, token);
-      logd(tag, "Token : $token");
-    });
+    // V1-NET-01: the push token never holds up the first screen (no Firebase,
+    // no network, no permission: the app still opens).
+    try {
+      FirebaseMessaging.instance.getToken().then((token) async {
+        if (token == null || token.isEmpty) return;
+        prefSetString(prefDeviceToken, token);
+        logd(tag, "Token : $token");
+      }, onError: (Object e) => logd(tag, 'Token: $e'));
+    } catch (e) {
+      logd(tag, 'Token: $e');
+    }
 
     // Cold-start flow: Splash → Login (landing) → Vilkår → Konto / provider
     // → Telefon → Kode → Ferdig → Home.

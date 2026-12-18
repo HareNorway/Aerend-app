@@ -129,12 +129,15 @@ Future<void> main() async {
   // Check connectivity and initialize Firebase
   final List<ConnectivityResult> connectivityResult = await connectivity;
   final bool online = !connectivityResult.contains(ConnectivityResult.none);
+  // V1-NET-01: Firebase is set up offline too (it reads the bundled options,
+  // no network). It used to be skipped when the phone started offline, and the
+  // splash's first `FirebaseMessaging.instance` then threw: stuck on the splash.
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (_) {}
   if (online) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    } catch (_) {}
     try {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       // Register once at startup (not from Widget.didChangeDependencies — that
