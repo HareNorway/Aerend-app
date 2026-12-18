@@ -259,7 +259,7 @@ class HjemHurtigInngang extends StatelessWidget {
 
 /// The AI marks pill on the Hurtigbestilling card (design L2937): a 22 px
 /// dark pill with the Claude and ChatGPT logos overlapping (72 % / 74 % of a
-/// 17 px tile, the onboarding design's bundle marks) and a chevron.
+/// 17 px tile, the onboarding design's bundle marks) and a mint «+».
 class HjemAiMerker extends StatelessWidget {
   const HjemAiMerker({super.key, required this.onTap});
 
@@ -306,7 +306,8 @@ class HjemAiMerker extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 4),
-              SvgPicture.string('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>', width: 9, height: 9),
+              // V1-HJ-03: the design's mint «+» (2 Dec, `aiHjemVelg` pill), not a chevron.
+              SvgPicture.string('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9FF0D4" stroke-width="3.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>', width: 9, height: 9),
             ],
           ),
         ),
