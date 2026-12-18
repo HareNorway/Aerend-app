@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
@@ -5,6 +7,7 @@ import '../../../data/aegil/aegil_app_models.dart';
 import '../../../data/aegil/aegil_app_repo.dart';
 import '../../../data/aegil/aegil_models.dart';
 import '../../../data/aegil/aegil_repo.dart';
+import '../../../services/push_notification_service.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import '../aegil/cus_level3.dart';
 import '../hjem/hjem_harness.dart';
@@ -275,6 +278,7 @@ class _InviteCardState extends State<_InviteCard> {
     _inviteDue = false;
     HjemHarness.hjemInvitasjon = false;
     await A3Services.aegil().pushInvite(accept: ja);
+    if (ja) unawaited(PushNotificationService.askWhenNeeded());
     if (mounted) showBergenToast(context, ja ? CusLevel3Copy.cus_invit_ja_toast : CusLevel3Copy.cus_invit_nei_toast);
   }
 

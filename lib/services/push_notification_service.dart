@@ -348,10 +348,12 @@ class PushNotificationService {
       var initializationSettingsAndroid = const AndroidInitializationSettings(
         'ic_notification',
       );
+      // V1-L-01 (App Store §7.4): no prompt at launch — [askWhenNeeded] asks
+      // when the customer has a reason (an order placed, Ægil's invitation).
       var initializationSettingsIOS = const DarwinInitializationSettings(
-        requestSoundPermission: true,
-        requestBadgePermission: true,
-        requestAlertPermission: true,
+        requestSoundPermission: false,
+        requestBadgePermission: false,
+        requestAlertPermission: false,
       );
       var initializationSettings = InitializationSettings(
         android: initializationSettingsAndroid,
@@ -371,7 +373,11 @@ class PushNotificationService {
       var initializationSettingsAndroid = const AndroidInitializationSettings(
         'ic_notification',
       );
-      var initializationSettingsIOS = const DarwinInitializationSettings();
+      var initializationSettingsIOS = const DarwinInitializationSettings(
+        requestSoundPermission: false,
+        requestBadgePermission: false,
+        requestAlertPermission: false,
+      );
       var initializationSettings = InitializationSettings(
         android: initializationSettingsAndroid,
         iOS: initializationSettingsIOS,
@@ -403,7 +409,29 @@ class PushNotificationService {
         .catchError((e) {
           debugPrint("FCM token unavailable (likely iOS Simulator): $e");
         });
-    _requestPermissions();
+    live = this;
+  }
+
+  /// The service once [initLocalNotification] ran (null in tests).
+  static PushNotificationService? live;
+
+  /// V1-L-01 (App Store §7.4): the system's notification prompt comes when the
+  /// customer has a reason — right after an order is placed, or «Ja» to Ægil's
+  /// push invitation — never at launch. iOS shows it once; later calls are
+  /// silent, and Android asks only while notifications are off.
+  /// [askWhenNeeded] after [after] (the order's Sporing settles in first);
+  /// nothing is scheduled without a live service (tests leave no timer).
+  static void askSoon(Duration after) {
+    if (live == null) return;
+    Future.delayed(after, askWhenNeeded);
+  }
+
+  static Future<void> askWhenNeeded() async {
+    try {
+      await live?._requestPermissions();
+    } catch (e) {
+      debugPrint("Notification>>> askWhenNeeded failed: $e");
+    }
   }
 
   /// Step 13: «Færre slike» from the push's action — the outcome, not a navigation.

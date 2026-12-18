@@ -7,6 +7,7 @@ import '../../../ui/kit/ae_haptic.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../services/ntf/ntf_live_card.dart';
+import '../../../services/push_notification_service.dart';
 
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../utils/utils.dart';
@@ -151,6 +152,9 @@ class _KjopBekreftetScreenState extends State<KjopBekreftetScreen> with SingleTi
     final reduce = MediaQuery.disableAnimationsOf(context);
     final frame = _Ramme(t: 1, sum: _sum, reservert: _reservert);
     KjopBekreftetScreen._reserverte.remove(widget.orderId);
+    // V1-L-01: the order is placed, so «may we tell you when the courier is
+    // on the way?» makes sense now — after Sporing has settled in.
+    PushNotificationService.askSoon(const Duration(milliseconds: 1600));
     final nav = Navigator.of(context);
     // From Kassen: Kassen (and the store under it) go; Hjem stays first.
     if (widget.fjernUnder) {
