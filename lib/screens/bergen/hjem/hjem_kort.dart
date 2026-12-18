@@ -302,7 +302,21 @@ class HjemAiMerker extends StatelessWidget {
                 height: 17,
                 child: Stack(clipBehavior: Clip.none, children: [
                   Positioned(left: 12, top: 0, child: merke('assets/images/ai/chatgpt.png', .74, const [Color(0xFFFFFFFF), Color(0xFFF2F4F4), Color(0xFFDDE3E4)])),
-                  Positioned(left: 0, top: 0, child: merke('assets/images/ai/claude.png', .72, const [Color(0xFFFFFFFF), Color(0xFFF7F1E6), Color(0xFFEADFCB)])),
+                  // V1-HJ-04: `aiHjorne 3.2s ease-in-out infinite` on the Claude mark (scale 1 → 1.06, opacity .85 → 1).
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: LfLoop(
+                      builder: (context, t, child) {
+                        if (MediaQuery.maybeDisableAnimationsOf(context) == true) return child!;
+                        final p = (t / 3200) % 1.0;
+                        final sk = kf(p, const [0, .5, 1], const [1, 1.06, 1], cssEaseInOut);
+                        final op = kf(p, const [0, .5, 1], const [.85, 1, .85], cssEaseInOut);
+                        return Opacity(opacity: op, child: Transform.scale(scale: sk, child: child));
+                      },
+                      child: merke('assets/images/ai/claude.png', .72, const [Color(0xFFFFFFFF), Color(0xFFF7F1E6), Color(0xFFEADFCB)]),
+                    ),
+                  ),
                 ]),
               ),
               const SizedBox(width: 4),
