@@ -13,6 +13,7 @@ import 'package:aerend_customer/screens/bergen/butikk/info_sheet.dart';
 import 'package:aerend_customer/screens/bergen/butikk/kategori_screen.dart';
 import 'package:aerend_customer/screens/bergen/butikk/kategori_utstilling.dart';
 import 'package:aerend_customer/screens/bergen/butikk/klede_sheet.dart';
+import 'package:aerend_customer/screens/bergen/butikk/produkt_launch.dart' show ProduktTilvalg;
 import 'package:aerend_customer/screens/bergen/butikk/produkt_sheet.dart';
 import 'package:aerend_customer/screens/bergen/butikk/restaurant_body.dart' show restaurantTidLinje;
 import 'package:aerend_customer/screens/bergen/kit/drape_route.dart';
@@ -778,6 +779,29 @@ void main() {
   });
 
   group('sheets', () {
+    testWidgets('V1-BUT-04: a required multi-choice group says «Påkrevd» until something is picked', (tester) async {
+      Widget gruppe(Set<int> picked, {bool paakrevd = true}) => _app(Scaffold(
+        body: ProduktTilvalg(
+          tittel: 'Noe Ekstra?',
+          regel: 'Velg minst 1',
+          en: false,
+          paakrevd: paakrevd,
+          options: const [BergenVariant(id: 1, name: 'Nudler', priceDelta: 25)],
+          picked: picked,
+          keyPrefix: 't',
+          onTap: (_) {},
+        ),
+      ));
+      await tester.pumpWidget(gruppe({}));
+      expect(find.text(ButikkCopy.a1_butikk_prod_paakrevd), findsOneWidget);
+      expect(find.text(ButikkCopy.a1_butikk_prod_valgfritt), findsNothing);
+      await tester.pumpWidget(gruppe({1}));
+      expect(find.text(ButikkCopy.a1_butikk_prod_valgt(1)), findsOneWidget);
+      // An optional group still reads «Valgfritt».
+      await tester.pumpWidget(gruppe({}, paakrevd: false));
+      expect(find.text(ButikkCopy.a1_butikk_prod_valgfritt), findsOneWidget);
+    });
+
     Widget sheet({BergenProductOptions opts = const BergenProductOptions(), BergenProductDetail? detail}) => _app(
       Scaffold(
         body: Align(

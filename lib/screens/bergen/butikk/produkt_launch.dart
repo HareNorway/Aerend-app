@@ -723,6 +723,12 @@ class ProduktTilvalg extends StatelessWidget {
     final n = options.where((v) => picked.contains(v.id)).length;
     final ok = !(en || paakrevd) || n > 0;
     // pGrupperVals L21075–21077 (merkeBg / merkeKant / merkeC).
+    final (String, Color, Color, Color) mangler = (
+      ButikkCopy.a1_butikk_prod_paakrevd,
+      lys ? LysPalett.glodDis : rgba(242, 109, 61, .18),
+      lys ? rgba(166, 58, 18, .25) : rgba(249, 162, 115, .6),
+      lys ? LysPalett.glodTekst : const Color(0xFFFFB27A),
+    );
     final (String merke, Color bg, Color kant, Color fg) = en
         ? (ok
               ? (
@@ -731,12 +737,11 @@ class ProduktTilvalg extends StatelessWidget {
                   lys ? rgba(11, 107, 87, .22) : rgba(127, 240, 203, .45),
                   lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB),
                 )
-              : (
-                  ButikkCopy.a1_butikk_prod_paakrevd,
-                  lys ? LysPalett.glodDis : rgba(242, 109, 61, .18),
-                  lys ? rgba(166, 58, 18, .25) : rgba(249, 162, 115, .6),
-                  lys ? LysPalett.glodTekst : const Color(0xFFFFB27A),
-                ))
+              : mangler)
+        // V1-BUT-04: a required multi-choice group («Velg minst 1») with nothing picked
+        // said «Valgfritt»; it is «Påkrevd», as a single choice is.
+        : !ok
+        ? mangler
         : (n > 0
               ? (
                   ButikkCopy.a1_butikk_prod_valgt(n),
