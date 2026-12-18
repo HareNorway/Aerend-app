@@ -1370,10 +1370,11 @@ class _Kort extends StatelessWidget {
                                 ),
                               ),
                               SizedBox(width: 7 * s),
-                              // Flexible: the test font is wide, and 120 % text must not overflow the row.
-                              Flexible(child: Text('ÆGIL · ${sekNavn.toUpperCase()}', style: onbDisplay(9.5 * s, letterSpacingEm: .1, color: _mintLys), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                              const Spacer(),
-                              Flexible(child: Text(teller, style: onbDisplay(10.5 * s, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .56)), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              // Expanded: the kicker takes the free room (V1-OB-01: Flexible + Spacer +
+                              // Flexible capped it at a third, «ÆGIL · HJ…»); it still ellipsizes at 120 %.
+                              Expanded(child: Text('ÆGIL · ${sekNavn.toUpperCase()}', style: onbDisplay(9.5 * s, letterSpacingEm: .1, color: _mintLys), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              SizedBox(width: 6 * s),
+                              Text(teller, style: onbDisplay(10.5 * s, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .56)), maxLines: 1),
                               if (visHopp)
                                 Padding(
                                   padding: EdgeInsets.only(left: 4 * s),
