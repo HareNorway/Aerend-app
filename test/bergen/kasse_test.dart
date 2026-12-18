@@ -17,6 +17,7 @@ import 'package:aerend_customer/screens/bergen/kasse/kasse_sheets.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kasse_stripe.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kjop_sekvens.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kurv_screen.dart';
+import 'package:aerend_customer/screens/bergen/kit/bergen_routes.dart' show BergenRoutes;
 import 'package:aerend_customer/screens/bergen/kasse/kurv_rader.dart' show KurvDorRad;
 import 'package:aerend_customer/screens/common/manageAddress/manage_address_dl.dart';
 import 'package:aerend_customer/screens/deliveryService/checkout/checkout_dl.dart';
@@ -645,6 +646,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(KasseCopy.a1_kasse_hent_selv), findsOneWidget);
     expect(api.lastPlace?['pickup'], isFalse);
+  });
+
+  testWidgets('V1-KAS-09: a failed place-order says «Prøv igjen», never the exception\'s words', (tester) async {
+    _frame(tester);
+    final api = _FakeKasse(
+      state: KurvState(lines: [_line(1, 'Burger', 200)], storeId: 7),
+      previewPojo: _preview(),
+      addressList: [_address(5)],
+      // What OpsKasseApi.placeOrder now answers when the call throws (a 500, a bad JSON shape).
+      placeResponse: {'status': 0, 'error': 'CLIENT', 'detail': 'Mottok ugyldig statuskode: 500'},
+    );
+    await tester.pumpWidget(_app(KurvScreen(embedded: false, api: api, customerApi: _FakeCustomer())));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    await _dragToPay(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(BergenRoutes.provIgjen), findsOneWidget);
+    expect(find.textContaining('statuskode'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  test('V1-KAS-09: the API\'s failure answer carries no message, only the detail for the log', () {
+    final svar = OpsKasseApi.klientFeil(Exception('Mottok ugyldig statuskode: 500'));
+    expect(svar['status'], 0);
+    expect(svar['message'], isNull);
+    expect(svar['detail'], contains('statuskode: 500'));
   });
 
   testWidgets('a closed store: «Stengt nå · Åpner …» and no order is sent', (tester) async {

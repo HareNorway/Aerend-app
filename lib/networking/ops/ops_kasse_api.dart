@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../data/ops/dispatch_v1.dart';
 import '../../data/ops/fee_quote.dart';
 import '../../data/ops/kasse_models.dart';
@@ -177,9 +179,15 @@ class OpsKasseApi {
       }
       return json is Map<String, dynamic> ? json : null;
     } catch (e) {
-      return {'status': 0, 'message': e.toString()};
+      return klientFeil(e);
     }
   }
+
+  /// V1-KAS-09: what [placeOrder] answers when the call itself fails (a 500, a bad JSON shape): no `message`, so
+  /// Kassen shows its own «Prøv igjen» line, never the exception's words («Mottok ugyldig statuskode: 500», `type
+  /// 'Null' is not a subtype …`); the text stays under `detail` for the log.
+  @visibleForTesting
+  static Map<String, dynamic> klientFeil(Object e) => {'status': 0, 'error': 'CLIENT', 'detail': e.toString()};
 
   /// After a card / Google Pay payment: the legacy re-check (place-order
   /// again with the order's id), where the API asks Stripe and marks the

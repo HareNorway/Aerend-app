@@ -1370,7 +1370,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         );
         return false;
       }
-      showBergenToast(context, '${response?['message'] ?? BergenRoutes.provIgjen}');
+      // V1-KAS-09: the server's own sentence when it sent one, else «Prøv igjen» — never an empty toast.
+      final melding = response?['message'];
+      showBergenToast(context, melding is String && melding.trim().isNotEmpty ? melding : BergenRoutes.provIgjen);
       return false;
     }
     final orderId = (response['order_id'] as num?)?.toInt() ?? 0;
@@ -1452,8 +1454,10 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       } catch (e) {
         reset();
         CusBeacons.melde('payment_failed', code: 'stripe_sheet', screen: 'kasse');
+        debugPrint('kasse stripe: $e');
         if (mounted) AeHaptikk.feil();
-        if (mounted) showBergenToast(context, '$e');
+        // V1-KAS-09: a fixed line, not the exception («Bad state: Missing payment intent», PlatformException …).
+        if (mounted) showBergenToast(context, BergenRoutes.provIgjen);
         return false;
       }
     }
