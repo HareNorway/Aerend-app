@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../lopet/lopet_copy.dart';
 import '../lopet/lopet_data.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +22,7 @@ import 'feed_tab.dart';
 import 'pose_segment.dart';
 import 'utforsk_copy.dart';
 import '../kit/laster_dra.dart';
+import '../kit/live_aerend.dart' show hjemLiveOrdre, liveLuftBunn;
 import '../onboarding/onb_tips.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
@@ -343,7 +345,16 @@ class _UtforskScreenState extends State<UtforskScreen> {
                             segSince: _segSince,
                             onAutomat: _tilAutomat,
                           ),
-                        SliverToBoxAdapter(child: SizedBox(height: bottom)),
+                        // V1-U-02: while an order is live the end also clears its pill.
+                        SliverToBoxAdapter(
+                          child: ValueListenableBuilder(
+                            valueListenable: hjemLiveOrdre,
+                            builder: (context, live, _) => SizedBox(
+                              key: const Key('a1_utforsk_bunn'),
+                              height: live != null && widget.embedded ? math.max(bottom, liveLuftBunn(context)) : bottom,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     ),

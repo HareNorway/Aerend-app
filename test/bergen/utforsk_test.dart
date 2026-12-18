@@ -5,6 +5,7 @@ import 'package:aerend_customer/data/feed/feed_tab_item.dart';
 import 'package:aerend_customer/networking/feed/feed_repo.dart';
 import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
 import 'package:aerend_customer/screens/bergen/kit/bergen_routes.dart';
+import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
 import 'package:aerend_customer/screens/bergen/meg/a3_services.dart';
 import 'package:aerend_customer/screens/bergen/utforsk/feed_post_card.dart';
 import 'package:aerend_customer/screens/bergen/utforsk/utforsk_copy.dart';
@@ -147,6 +148,26 @@ void main() {
       expect(find.byKey(const Key('a1_utforsk_filters')), findsOneWidget);
       // No Drift note from the API → the notice is hidden.
       expect(find.byKey(const Key('a1_utforsk_drift')), findsNothing);
+    });
+
+    testWidgets('V1-U-02: the end of the scroll clears the live pill while an order is live', (tester) async {
+      _frame(tester);
+      addTearDown(() => hjemLiveOrdre.value = null);
+      await tester.pumpWidget(_app(UtforskScreen(api: _FakeApi(), feedRepo: _EmptyRepo(), embedded: true)));
+      await tester.pump();
+      await tester.pump();
+      final bunn = find.byKey(const Key('a1_utforsk_bunn'), skipOffstage: false);
+      // The design's 130 for the nav only.
+      expect(tester.getSize(bunn).height, 130);
+      hjemLiveOrdre.value = (orderId: 1, data: HjemLiveData(stadie: 1, restSek: 600));
+      await tester.pump();
+      // The pill's top (nav floor 16 + 76 + 64) and 14 of air.
+      expect(tester.getSize(bunn).height, 170);
+      hjemLiveOrdre.value = null;
+      await tester.pump();
+      expect(tester.getSize(bunn).height, 130);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
     });
 
     testWidgets('pulling down reloads the feed and the unread dots', (tester) async {

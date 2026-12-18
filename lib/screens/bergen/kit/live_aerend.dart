@@ -44,6 +44,15 @@ class HjemLiveData {
 /// (null when there is none); the shell shows the pill from it.
 final ValueNotifier<({int orderId, HjemLiveData data})?> hjemLiveOrdre = ValueNotifier(null);
 
+/// How far up from the screen's bottom a tab's scroll must end so its last
+/// row clears the live pill (V1-U-02): the pill's top in the shell
+/// (`home_main_v1`: the nav floor + 76 + its 64) and 14 of air. The design
+/// keeps room for the nav only (Utforsk `padding-bottom: 130px`).
+double liveLuftBunn(BuildContext context) {
+  final s = MediaQuery.sizeOf(context).width / 390;
+  return math.max(MediaQuery.paddingOf(context).bottom, 16 * s) + (76 + 64 + 14) * s;
+}
+
 /// True while Sporing grows out of the pill (`liveApne`) and until it
 /// collapses back (`liveKollaps`): the pill body hides meanwhile.
 final ValueNotifier<bool> liveApner = ValueNotifier(false);
