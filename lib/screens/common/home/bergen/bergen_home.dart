@@ -1964,9 +1964,10 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                   child: BergenDraLaster(
                     aktiv: !_vindu,
                     flyttInnhold: false,
-                    // The puck comes down over the water, under the header
-                    // (the prototype measures from its scroller's top).
-                    topp: safeTop + _kHeroTop * s,
+                    // V1-HJ-02: the puck rides the sheet's top edge — the
+                    // 2 Dec design measures from the scroller under the
+                    // finger (`ldrStart` top0), and on Hjem that is the sheet.
+                    topp: sheetTop,
                     onY: _onPull,
                     onRefresh: _oppdaterAlt,
                     child: DecoratedBox(
