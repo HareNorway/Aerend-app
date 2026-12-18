@@ -16,6 +16,7 @@ import 'package:aerend_customer/screens/bergen/sporing/sporing_copy.dart';
 import 'package:aerend_customer/screens/bergen/hjem/hjem_harness.dart';
 import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_live.dart';
+import 'package:aerend_customer/screens/bergen/sporing/sporing_panel.dart' show SpPanel;
 import 'package:aerend_customer/screens/bergen/sporing/sporing_screen.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_tid.dart';
 import 'package:aerend_customer/screens/common/manageAddress/manage_address_dl.dart';
@@ -626,6 +627,17 @@ void main() {
       expect(find.textContaining('Budet er booket. Bryggeloftet begynner på maten '), findsOneWidget);
       expect(find.byKey(const Key('sp-kai-mottatt')), findsNothing);
       expect(find.byKey(const Key('dsp_sporing_avbryt')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('V1-SPO-17: held, the panel grows by «Avbryt bestillingen» and keeps its last row on the screen', (tester) async {
+      await sporing(tester, snap('booked'));
+      final uten = tester.getRect(find.byType(SpPanel));
+      await sporing(tester, snap('holdes'));
+      final med = tester.getRect(find.byType(SpPanel));
+      final ring = tester.getRect(find.byKey(const Key('a1_sporing_ring')));
+      expect(uten.top - med.top, greaterThan(50), reason: 'booked $uten, held $med');
+      expect(ring.bottom, lessThanOrEqualTo(844), reason: 'the call key $ring');
       await tester.pumpWidget(const SizedBox());
     });
 

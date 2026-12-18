@@ -1401,6 +1401,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     final double? sceneLinje = kart
         ? null
         : switch (s) {
+            // V1-SPO-17: while finding a courier or held, «Avbryt bestillingen» joins the panel; in the 2 Dec design the
+            // panel grows by it (F-03), here the held card's last row (Fjordfiske, chat, call) fell off the bottom.
+            0 when fase == BudFase.finner || fase == BudFase.holdes => 286,
             0 => 346,
             // V1-SPO-12: the 2 Dec design's kitchen panel stands level with the map's (its scene starts 130 down: 350), not 400 —
             // there the panel's last row (Fjordløpet / «Vis veien») fell off the bottom.
