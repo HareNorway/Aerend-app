@@ -310,7 +310,9 @@ Future<KasseSlot?> showLeveringSheet(
                 key: Key('a1_kasse_slot_${slots[i].id}'),
                 valgt: valgt?.id == slots[i].id,
                 onTap: () => setState(() => chosen = slots[i]),
-                tittel: i == 0
+                // V1-KAS-07: «Så fort som mulig» by id — with couriers closed it is gone, and «Til middag» on top took
+                // its boat and its title.
+                tittel: slots[i].id == 'asap'
                     ? slots[i].label
                     // Customer v2 Step 1: «Innen 2 timer» (pricing.flex_window).
                     : slots[i].id == 'flex'
@@ -318,7 +320,7 @@ Future<KasseSlot?> showLeveringSheet(
                     // By id, not by place: courier delivery may hide the scheduled slots (Dispatch v1).
                     : (slots[i].id == 'slot1' ? KasseCopy.a1_kasse_lev_middag : KasseCopy.a1_kasse_lev_kveld),
                 under: kasseTidLinje(slots[i], i, hent: mode),
-                ikon: i == 0
+                ikon: slots[i].id == 'asap'
                     ? bergenSvg('longship3d', width: 32 * s, height: 17 * s)
                     : Text(slots[i].label, textAlign: TextAlign.center, softWrap: false, overflow: TextOverflow.visible, style: BergenTokens.text(12 * s, weight: FontWeight.w800)),
               ),

@@ -11,7 +11,7 @@ import 'package:aerend_customer/networking/ops/ops_kasse_api.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kasse_copy.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kjop_sekvens.dart';
 import 'package:aerend_customer/screens/bergen/kasse/kurv_screen.dart';
-import 'package:aerend_customer/screens/bergen/kasse/kasse_sheets.dart' show KasseArkHode;
+import 'package:aerend_customer/screens/bergen/kasse/kasse_sheets.dart' show KasseArkHode, showLeveringSheet;
 import 'package:aerend_customer/screens/bergen/sporing/sporing_copy.dart';
 import 'package:aerend_customer/screens/bergen/hjem/hjem_harness.dart';
 import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
@@ -289,6 +289,30 @@ void main() {
       await _openTid(tester);
       expect(find.byKey(const Key('dsp_kasse_ark_merknad')), findsOneWidget);
       expect(find.descendant(of: find.byType(KasseArkHode), matching: find.byKey(const Key('dsp_kasse_ark_merknad'))), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('V1-KAS-07: closed — «Til middag» on top keeps its own title and time tile, not the boat card', (tester) async {
+      _frame(tester);
+      const slots = [
+        KasseSlot(id: 'asap', label: 'Ingen ledige bud akkurat nå', line: 'Prøv igjen om litt, eller hent selv.'),
+        KasseSlot(id: 'slot1', label: '19:30', line: 'Budet venter med å hente til det er ferskt'),
+        KasseSlot(id: 'slot2', label: '20:30', line: 'Etter Fløibanen har gått for kvelden'),
+      ];
+      await tester.pumpWidget(_app(Builder(
+        builder: (c) => Scaffold(
+          body: TextButton(
+            onPressed: () => showLeveringSheet(c, slots: slots, pickup: false, onModeChanged: (_) {}, leveringStengt: true),
+            child: const Text('aapne'),
+          ),
+        ),
+      )));
+      await tester.tap(find.text('aapne'));
+      await tester.pumpAndSettle();
+      final middag = find.byKey(const Key('a1_kasse_slot_slot1'));
+      expect(find.byKey(const Key('a1_kasse_slot_asap')), findsNothing);
+      expect(find.descendant(of: middag, matching: find.text(KasseCopy.a1_kasse_lev_middag)), findsOneWidget);
+      expect(find.descendant(of: middag, matching: find.text('19:30')), findsOneWidget, reason: 'the time in its tile');
       await tester.pumpWidget(const SizedBox());
     });
 
