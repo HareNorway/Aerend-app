@@ -301,6 +301,13 @@ void main() {
       await tester.tap(find.text('Ferdig'));
       await tester.tap(find.text('Hjelp'));
       expect([row, primary, secondary], [1, 1, 1]);
+      // V1-KAS-06: as the design's generic Ark, the two CTAs share one row — the white pill left of the orange one,
+      // which is the wider (flex 1 : 1.6).
+      final sek = tester.getRect(find.byKey(const Key('bergen_ark_sek')));
+      final cta = tester.getRect(find.byType(BergenCta3d));
+      expect(sek.right, lessThan(cta.left));
+      expect((sek.center.dy - cta.center.dy).abs(), lessThan(4));
+      expect(cta.width, greaterThan(sek.width * 1.4));
     });
 
     testWidgets('Kopier puts the code on the clipboard and toasts', (

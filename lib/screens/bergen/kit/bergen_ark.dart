@@ -5,6 +5,7 @@ import '../../../theme/bergen_tokens.dart';
 import 'bergen_cta_3d.dart';
 import 'bergen_sheet.dart';
 import 'bergen_toast.dart';
+import '../../../ui/kit/ae_haptic.dart';
 
 /// One row of an Ark (design `.ark-rad`): label, optional value/trailing
 /// text, optional leading icon, optional tap.
@@ -164,7 +165,20 @@ class BergenArk extends StatelessWidget {
           ],
           if (body != null) ...[const SizedBox(height: 12), body!],
           if (primary != null || secondary != null) const SizedBox(height: 16),
-          if (secondary != null)
+          // V1-KAS-06: with both, the design's generic Ark (`kArkSek` / `kArkCta`) sets them side by side — the white
+          // pill (flex 1) left of the orange one (flex 1.6), 8 apart.
+          if (primary != null && secondary != null)
+            Row(
+              children: [
+                Expanded(flex: 10, child: _ArkSekPille(action: secondary!)),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 16,
+                  child: BergenCta3d(label: primary!.label, icon: primary!.icon, onPressed: primary!.onTap),
+                ),
+              ],
+            )
+          else if (secondary != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: OutlinedButton.icon(
@@ -189,13 +203,52 @@ class BergenArk extends StatelessWidget {
                 ),
               ),
             ),
-          if (primary != null)
+          if (primary != null && secondary == null)
             BergenCta3d(
               label: primary!.label,
               icon: primary!.icon,
               onPressed: primary!.onTap,
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// V1-KAS-06: the design's `kArkSek` pill — white to #E9EEED, navy #1B4A57 words 14/800, as tall as the orange CTA
+/// beside it (same padding and bottom edge); a long label wraps to two centred lines.
+class _ArkSekPille extends StatelessWidget {
+  const _ArkSekPille({required this.action});
+
+  final BergenArkAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: action.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const Key('bergen_ark_sek'),
+        behavior: HitTestBehavior.opaque,
+        onTap: aeTrykkTikk(action.onTap),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: BergenCta3d.edge),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFE9EEED)]),
+            borderRadius: BorderRadius.circular(BergenTokens.radiusButton),
+            boxShadow: const [BoxShadow(color: Color(0x80081820), offset: Offset(0, 12), blurRadius: 18, spreadRadius: -12)],
+          ),
+          child: Text(
+            action.label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: BergenTokens.display(BergenTokens.textBody, weight: FontWeight.w800, color: const Color(0xFF1B4A57), letterSpacingEm: -0.01),
+          ),
+        ),
       ),
     );
   }
