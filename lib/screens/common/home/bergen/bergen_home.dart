@@ -146,6 +146,12 @@ class BergenHome extends StatefulWidget {
   @visibleForTesting
   static int byggTeller = 0;
 
+  /// V1-S8-02: Ægil's floats on the water, from the swipe feed (see
+  /// `_BergenHomeState._floatsFor`).
+  @visibleForTesting
+  static List<BergenFloatItem> floatsFor(List<SwipeCardModel> swipe, {bool demo = false}) =>
+      _BergenHomeState._floatsFor(swipe, demo: demo);
+
   @override
   State<BergenHome> createState() => _BergenHomeState();
 }
@@ -1327,8 +1333,9 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       const ['Restaurant', 'Fisk', 'Mote', 'Interiør', 'Gaver'][i];
 
   /// `META` — the design's three floats (b2 last: the prototype keeps it
-  /// off the water). TODO(api): Ægil recommendations.
-  List<BergenFloatItem> _placeholderFloats() => const [
+  /// off the water). Debug harness `demoFloats` only (V1-S8-02).
+  /// TODO(api): Ægil recommendations.
+  static List<BergenFloatItem> _placeholderFloats() => const [
     BergenFloatItem(
       id: 'b1',
       title: 'Reker på tilbud',
@@ -1366,39 +1373,45 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     ),
   ];
 
-  List<BergenFloatItem> _floats(List<SwipeCardModel> swipe) {
-    final source = swipe.isEmpty || HjemHarness.demoFloats
-        ? _placeholderFloats()
-        : [
-            for (var i = 0; i < swipe.length && i < 3; i++)
-              BergenFloatItem(
-                id: 'p${swipe[i].productId}',
-                title: swipe[i].productName,
-                store: swipe[i].storeName,
-                priceText: _kr(swipe[i].amount),
-                reason: swipe[i].description.isEmpty
-                    ? BergenCopy.reasonOffer
-                    : swipe[i].description,
-                kind: swipe[i].discountPercent > 0
-                    ? BergenFloatKind.offer
-                    : (i == 2 ? BergenFloatKind.rhythm : BergenFloatKind.fresh),
-                icon: BergenFloatIcon.values[i % BergenFloatIcon.values.length],
-                storeId: swipe[i].storeId,
-                productId: swipe[i].productId,
-                price: swipe[i].amount,
-                wasPrice: swipe[i].originalAmount > swipe[i].amount
-                    ? swipe[i].originalAmount
-                    : null,
-                photoUrl: swipe[i].productImage.isEmpty
-                    ? null
-                    : swipe[i].productImage,
-                glow: swipe[i].discountPercent > 0,
-                ring: i == 0,
-              ),
-          ];
+  List<BergenFloatItem> _floats(List<SwipeCardModel> swipe) => [
+    for (final f in _floatsFor(swipe, demo: HjemHarness.demoFloats))
+      if (!_hiddenFloats.contains(f.id)) f,
+  ];
+
+  /// V1-S8-02: the swipe feed's first three. With no feed (still loading,
+  /// none near the address, an error) the water stays empty: the design's
+  /// samples («Reker på tilbud · Torgboden», «Torsdag-rytmen» …) are made-up
+  /// shops and prices whose «+» could only say «Kommer snart til Vågen»
+  /// (master plan §7.3: no sample data a reviewer can reach). The rails do
+  /// the same since Step 8; the harness key `demoFloats` still shows them.
+  static List<BergenFloatItem> _floatsFor(List<SwipeCardModel> swipe, {bool demo = false}) {
+    if (demo) return _placeholderFloats();
     return [
-      for (final f in source)
-        if (!_hiddenFloats.contains(f.id)) f,
+      for (var i = 0; i < swipe.length && i < 3; i++)
+        BergenFloatItem(
+          id: 'p${swipe[i].productId}',
+          title: swipe[i].productName,
+          store: swipe[i].storeName,
+          priceText: _kr(swipe[i].amount),
+          reason: swipe[i].description.isEmpty
+              ? BergenCopy.reasonOffer
+              : swipe[i].description,
+          kind: swipe[i].discountPercent > 0
+              ? BergenFloatKind.offer
+              : (i == 2 ? BergenFloatKind.rhythm : BergenFloatKind.fresh),
+          icon: BergenFloatIcon.values[i % BergenFloatIcon.values.length],
+          storeId: swipe[i].storeId,
+          productId: swipe[i].productId,
+          price: swipe[i].amount,
+          wasPrice: swipe[i].originalAmount > swipe[i].amount
+              ? swipe[i].originalAmount
+              : null,
+          photoUrl: swipe[i].productImage.isEmpty
+              ? null
+              : swipe[i].productImage,
+          glow: swipe[i].discountPercent > 0,
+          ring: i == 0,
+        ),
     ];
   }
 

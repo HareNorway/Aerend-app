@@ -43,8 +43,8 @@ void main() {
     final src = File('lib/screens/common/home/bergen/bergen_home.dart').readAsStringSync();
 
     expect(src.contains('_placeholderStores'), isFalse);
-    // (The hero's floats keep their own samples until Ægil's
-    // recommendations; those are not rail cards.)
+    // (The hero's floats keep their samples for the harness `demoFloats`
+    // only — V1-S8-02, hjem_s8_snart_test.)
     for (final sample in ['Whopper meny', 'Reker 1 kg', 'Fersk fisk fra Fisketorget', 'Steinovn på Bryggen']) {
       expect(src.contains(sample), isFalse, reason: sample);
     }
