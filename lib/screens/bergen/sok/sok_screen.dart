@@ -472,6 +472,9 @@ class SokScreenState extends State<SokScreen> {
               showHint: false,
               searchController: _field,
               searchOpen: _navOpen,
+              // A copy of the nav over the shell's own: the Meg tab's global
+              // key must not be mounted twice (closing Søk asserted).
+              merkMeg: false,
             ),
           ),
         ],

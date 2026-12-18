@@ -323,6 +323,61 @@ void main() {
     expect(closed, isFalse);
   });
 
+  // V1-SOK-01: Søk pushed over a screen that has the shell's nav (the Meg tab's
+  // global key mounted) builds its own copy of the nav; closing it must not
+  // mount that key twice (it asserted «_dependents.isEmpty» on the simulator).
+  testWidgets('standalone over the shell nav, closing does not clash the Meg key', (tester) async {
+    _frame(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Stack(
+              children: [
+                Positioned(
+                  left: 100,
+                  top: 100,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SokScreen(api: _FakeApi()),
+                      ),
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: BergenBottomNav(
+                    index: 0,
+                    onTab: (_) {},
+                    cartCount: ValueNotifier<int>(0),
+                    onSearch: (_) {},
+                    onAegil: (_) {},
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(SokScreen), findsOneWidget);
+    final orb =
+        tester.getBottomRight(find.byType(SokScreen)) - const Offset(43, 45);
+    await tester.tapAt(orb);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(find.byType(SokScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(BergenBottomNav.megTabKey.currentContext, isNotNull);
+  });
+
   testWidgets('standalone, the nav X closes the route', (tester) async {
     _frame(tester);
     await tester.pumpWidget(
