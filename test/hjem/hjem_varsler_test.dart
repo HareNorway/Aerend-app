@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,6 +50,31 @@ void main() {
   tearDown(() {
     HjemVarsler.reset();
     hjemLiveOrdre.value = null;
+  });
+
+  testWidgets('V1-HJ-01: a link out of the panel closes it, so back lands on the screen under it', (tester) async {
+    phone(tester);
+    kilde();
+    late BuildContext hjem;
+    await tester.pumpWidget(host(Builder(builder: (c) {
+      hjem = c;
+      return const Text('HJEM');
+    })));
+    unawaited(HjemVarsler.apne(hjem));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(VarslerPanel), findsOneWidget);
+    await tester.tap(find.byKey(const Key('varsler-innstillinger')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(VarslerPanel), findsNothing, reason: 'the panel left the stack, not only the screen');
+    Navigator.of(hjem).pop();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('HJEM'), findsOneWidget);
+    expect(find.byType(VarslerPanel), findsNothing, reason: 'back from the opened screen is Hjem, not the panel');
   });
 
   testWidgets('cards grouped by day, summary counts the unread, opening marks them seen', (tester) async {

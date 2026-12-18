@@ -629,7 +629,13 @@ class _VarslerPanelState extends State<VarslerPanel> {
     }
   }
 
-  void _lukk() => Navigator.of(context).maybePop();
+  /// Closes the panel before the push that follows (V1-HJ-01). Not
+  /// `maybePop`: it awaits `willPop`, by then the pushed route is on top, so
+  /// it never popped and back from the opened screen landed on the panel.
+  void _lukk() {
+    final nav = Navigator.of(context);
+    if ((ModalRoute.of(context)?.isCurrent ?? false) && nav.canPop()) nav.pop();
+  }
 
   /// Where a card goes (`vsMaal`): its link, else by kind.
   void _apneKort(Varsel v) {
