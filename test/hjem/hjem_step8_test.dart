@@ -78,7 +78,7 @@ void main() {
           k: 2,
           info: const HjemSnartInfo(navn: 'Mote', tekst: 'Klær', klar: 12, maal: 12, aeg: 'Snart!'),
           varsles: false,
-          onVarsle: (_) {},
+          onVarsle: (_) async => true,
           onRestauranter: () {},
         ),
         child: const Text('åpne'),

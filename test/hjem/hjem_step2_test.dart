@@ -94,7 +94,10 @@ void main() {
                 k: 1,
                 info: kHjemSnartPrototype[1]!,
                 varsles: false,
-                onVarsle: varsler.add,
+                onVarsle: (v) async {
+                  varsler.add(v);
+                  return true;
+                },
                 onRestauranter: () => restauranter = true,
               ),
               child: const Text('åpne'),
@@ -123,6 +126,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(restauranter, isTrue);
     expect(find.text('Mat & fisk kommer til Ærend'), findsNothing);
+  });
+
+  testWidgets('V1-S8-03 Kommer snart sheet: a «Varsle meg» the server does not save turns the button back', (tester) async {
+    phone(tester);
+    final varsler = <bool>[];
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () => visKommerSnart(
+                context,
+                k: 1,
+                info: kHjemSnartPrototype[1]!,
+                varsles: false,
+                onVarsle: (v) async {
+                  varsler.add(v);
+                  return false;
+                },
+                onRestauranter: () {},
+              ),
+              child: const Text('åpne'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('åpne'));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.tap(find.text('Varsle meg når det åpner'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(varsler, [true]);
+    expect(find.text('Du får beskjed'), findsNothing);
+    expect(find.textContaining('Notert!'), findsNothing);
+    expect(find.text('Varsle meg når det åpner'), findsOneWidget);
   });
 
   testWidgets('Ærend-tilbud: countdown, coupons and the mystery coupon', (tester) async {

@@ -69,9 +69,10 @@ const List<String> kHjemKatNavn = ['Restaurant', 'Mat & fisk', 'Mote', 'Interiø
 
 /// Opens the sheet for design category [k] (1–4) with [info] from the
 /// server. [varsles] is the current "Varsle meg" state; [onVarsle] stores a
-/// change; [onRestauranter] runs after "Bestill fra restauranter i
+/// change and answers whether it was saved (V1-S8-03: a «no» turns the
+/// button back); [onRestauranter] runs after "Bestill fra restauranter i
 /// mellomtiden" closes the sheet.
-Future<void> visKommerSnart(BuildContext context, {required int k, required HjemSnartInfo info, required bool varsles, required ValueChanged<bool> onVarsle, required VoidCallback onRestauranter}) {
+Future<void> visKommerSnart(BuildContext context, {required int k, required HjemSnartInfo info, required bool varsles, required Future<bool> Function(bool) onVarsle, required VoidCallback onRestauranter}) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
@@ -93,7 +94,7 @@ class _SnartRute extends StatelessWidget {
   final int k;
   final HjemSnartInfo info;
   final bool varsles;
-  final ValueChanged<bool> onVarsle;
+  final Future<bool> Function(bool) onVarsle;
   final VoidCallback onRestauranter;
 
   @override
@@ -151,7 +152,7 @@ class _SnartArk extends StatefulWidget {
   final int k;
   final HjemSnartInfo info;
   final bool varsles;
-  final ValueChanged<bool> onVarsle;
+  final Future<bool> Function(bool) onVarsle;
   final VoidCallback onRestauranter;
 
   @override
@@ -166,9 +167,12 @@ class _SnartArkState extends State<_SnartArk> {
   /// `snartGnist` bursts (centre in the sheet's box, start time).
   final List<(Offset, int)> _gnister = [];
 
-  void _sett(bool v) {
+  Future<void> _sett(bool v) async {
     setState(() => _vs = v);
-    widget.onVarsle(v);
+    // V1-S8-03: when the server says no, the button goes back, so the sheet
+    // never says «Du får beskjed» under «Fikk ikke lagret».
+    final ok = await widget.onVarsle(v);
+    if (!ok && mounted && _vs == v) setState(() => _vs = !v);
   }
 
   void _varsle() {

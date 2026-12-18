@@ -1212,14 +1212,17 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   }
 
   /// «Varsle meg» on the server; undone with a word when it does not land.
-  Future<void> _settSnart(int k, bool v) async {
+  Future<bool> _settSnart(int k, bool v) async {
     final id = _snart?[k]?.id;
     setState(() => v ? _snartVarsle.add(k) : _snartVarsle.remove(k));
-    if (id == null) return;
+    if (id == null) return true;
     final ok = await OpsCustomerApi().launchNotify(id, v);
-    if (ok || !mounted) return;
+    if (ok || !mounted) return ok;
     setState(() => v ? _snartVarsle.remove(k) : _snartVarsle.add(k));
-    openSimpleSnackbar(isGuestUser() ? 'Logg inn for å få beskjed når det åpner.' : BergenCopy.comingSoon);
+    // V1-S8-03: a failed «Varsle meg» says so; «Kommer snart til Vågen» read
+    // as if the button itself was not built yet.
+    openSimpleSnackbar(isGuestUser() ? 'Logg inn for å få beskjed når det åpner.' : BergenRoutes.ikkeLagret);
+    return false;
   }
 
   void _openSnart(int k) {
