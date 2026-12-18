@@ -131,6 +131,9 @@ class BergenSheet extends StatelessWidget {
                           ),
                         ),
                       ),
+                      // V1-BUT-03: the 2 Dec design's sheets carry a bare handle; «Lukk vinduet» is
+                      // only the Hjem window's caption. Fully open, the words stay for the screen reader.
+                      if (handle != BergenSheetHandle.close) ...[
                       const SizedBox(height: 6),
                       AnimatedSwitcher(
                         duration: BergenTokens.motion(
@@ -147,6 +150,7 @@ class BergenSheet extends StatelessWidget {
                           ),
                         ),
                       ),
+                      ],
                     ],
                   ),
                 ),

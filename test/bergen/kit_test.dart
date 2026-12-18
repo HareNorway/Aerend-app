@@ -263,8 +263,10 @@ void main() {
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
       expect(find.text('Ark-innhold'), findsOneWidget);
-      expect(find.text('Lukk vinduet'), findsOneWidget);
-      await tester.tap(find.text('Lukk vinduet'));
+      // V1-BUT-03: a bare handle, as in the 2 Dec design; the words are only its label.
+      expect(find.text('Lukk vinduet'), findsNothing);
+      expect(find.bySemanticsLabel('Lukk vinduet'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Lukk vinduet'));
       await tester.pumpAndSettle();
       expect(find.text('Ark-innhold'), findsNothing);
     });
