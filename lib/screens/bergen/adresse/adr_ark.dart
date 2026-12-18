@@ -118,8 +118,9 @@ abstract class AdrKilde {
   Future<int?> leggTil({required String adresse, required String type, required AdrForslag? fra, required String info});
 
   /// "Bruk posisjonen min": saves and selects where the phone is, then calls
-  /// [ferdig].
-  void minPosisjon(void Function() ferdig);
+  /// [ferdig] — `false` when there was no position (no permission, location
+  /// off, no fix), after a toast; the sheet then stays open.
+  void minPosisjon(void Function(bool ok) ferdig);
   void toast(String tekst);
 }
 
@@ -627,10 +628,10 @@ class _AdrArkState extends State<_AdrArk> {
               onTap: () {
                 if (_posisjon) return;
                 setState(() => _posisjon = true);
-                k.minPosisjon(() {
+                k.minPosisjon((ok) {
                   if (!mounted) return;
                   setState(() => _posisjon = false);
-                  Navigator.of(context).maybePop();
+                  if (ok) Navigator.of(context).maybePop();
                 });
               },
               child: Row(

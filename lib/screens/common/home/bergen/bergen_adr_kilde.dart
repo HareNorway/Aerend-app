@@ -161,7 +161,7 @@ class BergenAdrKilde implements AdrKilde {
   }
 
   @override
-  void minPosisjon(void Function() ferdig) {
+  void minPosisjon(void Function(bool ok) ferdig) {
     // HomeBloc.getCurrentLocation does the same and then pops whatever route
     // is on top; here the sheet closes itself once the place is chosen.
     getLocationUtils.getLocationUtils((_) {}, (data, address) async {
@@ -180,8 +180,12 @@ class BergenAdrKilde implements AdrKilde {
       } catch (e) {
         openSimpleSnackbar('Kunne ikke finne posisjonen');
       }
-      ferdig();
-    }, getForceFully: true);
+      ferdig(true);
+    }, getForceFully: true, onIngen: () {
+      // V1-L-03: a «no» from the phone used to leave the button spinning.
+      openSimpleSnackbar('Uten posisjon · slå den på i Innstillinger, eller skriv inn adressen');
+      ferdig(false);
+    });
   }
 
   @override

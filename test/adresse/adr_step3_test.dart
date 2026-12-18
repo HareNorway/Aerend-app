@@ -50,8 +50,14 @@ class _Kilde implements AdrKilde {
     return 9;
   }
 
+  bool posOk = true;
+  int posKall = 0;
+
   @override
-  void minPosisjon(void Function() ferdig) => ferdig();
+  void minPosisjon(void Function(bool ok) ferdig) {
+    posKall++;
+    ferdig(posOk);
+  }
   @override
   void toast(String tekst) => toasts.add(tekst);
   @override
@@ -222,6 +228,24 @@ void main() {
     expect(tester.getSize(rad).height, closeTo(64, 1.5));
 
     await tester.tap(lukk);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Hvor skal ærendet?'), findsNothing);
+  });
+
+  testWidgets('V1-L-03: «Bruk posisjonen min» without a position keeps the sheet and can be tapped again', (tester) async {
+    phone(tester);
+    final k = _Kilde([_adr(2, 'Hjemme', 'Nygårdsgaten 5, Møhlenpris')])..posOk = false;
+    await open(tester, k);
+    await tester.tap(find.text('Bruk posisjonen min'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Hvor skal ærendet?'), findsOneWidget);
+    await tester.tap(find.text('Bruk posisjonen min'));
+    await tester.pump();
+    expect(k.posKall, 2, reason: 'a failed try must not leave the button busy');
+    k.posOk = true;
+    await tester.tap(find.text('Bruk posisjonen min'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Hvor skal ærendet?'), findsNothing);
