@@ -1098,7 +1098,10 @@ class _HjelpScreenState extends State<HjelpScreen> {
                   style: jakarta(14, weight: FontWeight.w700, color: _hjT(context)),
                   decoration: InputDecoration(
                     isDense: true,
+                    // V1-SPO-09: `border` alone left the theme's enabled/focused outline drawn inside the pill.
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     filled: false,
                     contentPadding: EdgeInsets.zero,
                     hintText: SporingCopy.a1_sporing_skriv_til(_kontaktNavn),

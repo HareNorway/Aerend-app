@@ -558,6 +558,10 @@ void main() {
         // V1-SPO-08: the chat is headed with the courier's name (2 Dec design), not «Melding til bud».
         expect(find.text('Jonas'), findsOneWidget);
         expect(find.text(SporingCopy.a1_sporing_hjelp_melding(SporingCopy.a1_sporing_bud)), findsNothing);
+        // V1-SPO-09: no theme outline inside the pill.
+        final felt = tester.widget<TextField>(find.byKey(const Key('a1_sporing_meld_felt')));
+        expect(felt.decoration?.enabledBorder, InputBorder.none);
+        expect(felt.decoration?.focusedBorder, InputBorder.none);
         await tester.enterText(
           find.byKey(const Key('a1_sporing_meld_felt')),
           'Ring på',
