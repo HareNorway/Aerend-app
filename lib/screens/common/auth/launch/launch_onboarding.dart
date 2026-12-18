@@ -34,6 +34,7 @@ import 'lf_widgets.dart';
 import 'lf_wow.dart';
 import '../../../bergen/kit/ae_mynt.dart';
 import '../../../bergen/kit/bergen_perf.dart';
+import '../../../bergen/kit/sveip_tilbake.dart';
 import '../../../bergen/kit/vann_overganger.dart';
 import '../../../../ui/kit/ae_haptic.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
@@ -581,7 +582,12 @@ class LaunchOnboardingState extends State<LaunchOnboarding> {
         child: Scaffold(
           backgroundColor: const Color(0xFF2F6270),
           resizeToAvoidBottomInset: false,
-          body: LfFrame(
+          // V1-NAV-02: iOS edge swipe = the step back Android's back does
+          // (the design has no back key on Vilkår).
+          body: KantSveip(
+            paa: !_busy && _steg != LfSteg.landing && _steg != LfSteg.ferdig,
+            onTilbake: _onBack,
+            child: LfFrame(
             child: Builder(
               builder: (context) {
                 final inset = _inset(context);
@@ -619,6 +625,7 @@ class LaunchOnboardingState extends State<LaunchOnboarding> {
                 );
               },
             ),
+          ),
           ),
         ),
       ),

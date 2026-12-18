@@ -73,6 +73,42 @@ void main() {
     expect(find.text('skjerm'), findsOneWidget);
   });
 
+  // V1-NAV-02: the onboarding's steps (one route) step back on the iOS swipe.
+  Future<List<int>> steg(WidgetTester tester, {bool paa = true}) async {
+    final n = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        home: KantSveip(paa: paa, onTilbake: () => n.add(1), child: const Scaffold(body: Center(child: Text('steg')))),
+      ),
+    );
+    return n;
+  }
+
+  testWidgets('KantSveip: a long swipe from the edge steps back once', (tester) async {
+    final n = await steg(tester);
+    await tester.dragFrom(const Offset(4, 300), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(n, [1]);
+  });
+
+  testWidgets('KantSveip: a short slow swipe, a mid-screen drag or paa:false do nothing', (tester) async {
+    final n = await steg(tester);
+    final g = await tester.startGesture(const Offset(4, 300));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(10, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await g.up();
+    await tester.dragFrom(const Offset(150, 300), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(n, isEmpty);
+    final m = await steg(tester, paa: false);
+    await tester.dragFrom(const Offset(4, 300), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(m, isEmpty);
+  });
+
   testWidgets('SveipTilbakeRute: a route whose transition changes shape while moving still pops on the swipe', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -146,3 +146,70 @@ mixin SveipTilbakeRute<T> on PageRoute<T> {
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
       SveipTilbake(route: this, controller: () => controller!, child: super.buildTransitions(context, animation, secondaryAnimation, child));
 }
+
+/// V1-NAV-02: the iOS edge swipe for in-screen steps (the onboarding: one
+/// route, steps swapped in place). A swipe from the left edge past a third
+/// of the width, or a fling, calls [onTilbake] once — the same step back as
+/// Android's back. Off when [paa] is false and on other platforms.
+class KantSveip extends StatefulWidget {
+  const KantSveip({super.key, required this.paa, required this.onTilbake, required this.child});
+
+  final bool paa;
+  final VoidCallback onTilbake;
+  final Widget child;
+
+  @override
+  State<KantSveip> createState() => _KantSveipState();
+}
+
+class _KantSveipState extends State<KantSveip> {
+  late final HorizontalDragGestureRecognizer _rec;
+  double _dx = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _rec = HorizontalDragGestureRecognizer(debugOwner: this)
+      ..onStart = (_) {
+        _dx = 0;
+      }
+      ..onUpdate = (d) {
+        _dx += d.primaryDelta!;
+      }
+      ..onEnd = (d) {
+        final w = math.max(1.0, context.size?.width ?? 1);
+        final fart = d.velocity.pixelsPerSecond.dx / w;
+        if (widget.paa && (_dx > w / 3 || (fart >= 1 && _dx > 24))) widget.onTilbake();
+        _dx = 0;
+      };
+  }
+
+  @override
+  void dispose() {
+    _rec.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kant = math.max(MediaQuery.paddingOf(context).left, SveipTilbake.kantBredde);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        Positioned(
+          left: 0,
+          width: kant,
+          top: 0,
+          bottom: 0,
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (e) {
+              if (widget.paa && Theme.of(context).platform == TargetPlatform.iOS) _rec.addPointer(e);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
