@@ -452,9 +452,11 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
                                     const SizedBox(height: 4),
                                     Padding(
                                       padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
-                                      child: Row(
+                                      child: LayoutBuilder(builder: (context, rad) => Row(
                                         children: [
-                                          Flexible(child: Text(g.key.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: inter(11, weight: FontWeight.w800, em: .12, color: lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB)))),
+                                          // V1-HIS-02: the month keeps its whole name («DESEMBER»), as designed; it was a flex-1 share
+                                          // of the row and read «DESEMB…». The count · sum gives way instead.
+                                          Text(g.key.toUpperCase(), key: Key('oh-maaned-${g.key}'), maxLines: 1, softWrap: false, style: inter(11, weight: FontWeight.w800, em: .12, color: lys ? LysPalett.mintTekst : const Color(0xFF7FF0CB))),
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: Container(
@@ -464,10 +466,12 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
                                             ),
                                           ),
                                           const SizedBox(width: 8),
-                                          Flexible(
-                                            flex: 3,
+                                          // …and sits flush right as in the design, the line running up to it (a flex-3 share left a gap).
+                                          ConstrainedBox(
+                                            constraints: BoxConstraints(maxWidth: rad.maxWidth * .55),
                                             child: Text(
                                               '${OhCopy.antBestillinger(g.value.length)} · ${OhCopy.kr(g.value.fold<num>(0, (a, o) => a + o.sum))}',
+                                              key: Key('oh-maaned-sum-${g.key}'),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               softWrap: false,
@@ -475,7 +479,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
                                             ),
                                           ),
                                         ],
-                                      ),
+                                      )),
                                     ),
                                     for (final (i, o) in g.value.indexed) ...[
                                       if (i > 0) const SizedBox(height: 10),
