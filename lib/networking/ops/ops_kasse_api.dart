@@ -27,16 +27,25 @@ class OpsKasseApi {
 
   /// The cart lines.
   Future<KurvState> cart() async {
+    lastCartFeilet = false;
     if (_off) return const KurvState();
     try {
       final json = await OrderCartRepo().callOrderCartApi();
-      if (json is! Map<String, dynamic> || json['status'] != 1)
+      if (json is! Map<String, dynamic>) {
+        lastCartFeilet = true;
         return const KurvState();
+      }
+      if (json['status'] != 1) return const KurvState();
       return KurvState.fromCartJson(json);
     } catch (_) {
+      lastCartFeilet = true;
       return const KurvState();
     }
   }
+
+  /// V1-KAS-10: the last [cart] call failed (no answer, a 5xx, a body that is not JSON) — not the same as an empty
+  /// basket (`status` ≠ 1 is the server's «no cart»). Kassen keeps what it shows instead of «Kurven er tom».
+  bool lastCartFeilet = false;
 
   /// The order preview for the selected address: totals and the store. With `pricing.engine` on, the
   /// fee is the engine's quote (`feeQuote`); [flex] prices the «Innen 2 timer» window (Customer v2 Step 1).

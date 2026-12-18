@@ -262,6 +262,8 @@ class KurvScreen extends StatefulWidget {
 
 class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   KurvState? _cart;
+  /// V1-KAS-10: the first read of the basket failed — [_feilet] shows until a read comes through.
+  bool _cartFeilet = false;
   OrderPreviewPojo? _preview;
   // Customer v2 Step 1 (pricing spec §2.4): «Innen 2 timer» chosen, its quote (for the line in the sheet),
   // an address the engine does not cover, and one retry after a re-quote at payment.
@@ -506,6 +508,18 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     var cart = await _api.cart();
     // Bug-10: a − / + still on its way — the screen's numbers win until the queue settles (it loads again then).
     if (_sync.busy) return;
+    // V1-KAS-10: a failed read is not an empty basket — keep the basket and the nav's count; with nothing shown yet,
+    // a «Prøv igjen» card instead of «Kurven er tom».
+    if (_api.lastCartFeilet) {
+      if (!mounted) return;
+      if (_cart == null || _cartFeilet) {
+        setState(() => _cartFeilet = true);
+      } else {
+        showBergenToast(context, BergenRoutes.provIgjen);
+      }
+      return;
+    }
+    if (_cartFeilet) setState(() => _cartFeilet = false);
     if (!cart.isEmpty && OpsCustomerApi.networkEnabled) {
       // Customer Step 7: the lines Ægil merged at level 3 (`agent/me/cart/agent-lines`).
       final agent = await kurvAegilApi().agentLines();
@@ -1648,7 +1662,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 controller: _rull,
                 onRefresh: _load,
                 bottomReserve: hasCart ? 290 * s : bottom + 16 * s,
-                child: cart == null
+                child: _cartFeilet && cart == null
+                    ? _feilet(context)
+                    : cart == null
                     ? Padding(
                         padding: EdgeInsets.all(30 * s),
                         child: Center(child: CircularProgressIndicator(color: context.aeM(Colors.white, LysPalett.fjord))),
@@ -1687,6 +1703,54 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                   nav: widget.embedded && !hasCart,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// V1-KAS-10 (no design): the first read of the basket failed. The empty state's glass card and orange CTA, with a
+  /// retry instead of «Kurven er tom» — the basket may well hold lines.
+  Widget _feilet(BuildContext context) {
+    final s = context.bs;
+    return Padding(
+      key: const Key('a1_kasse_feil'),
+      padding: EdgeInsets.only(top: 12 * s),
+      child: KurvGlass(
+        radius: 22 * s,
+        padding: EdgeInsets.fromLTRB(18 * s, 22 * s, 18 * s, 22 * s),
+        transparent: true,
+        child: Column(
+          children: [
+            Text(
+              KasseCopy.a1_kasse_feil_title,
+              textAlign: TextAlign.center,
+              style: bDisplay(context, 17, letterSpacingEm: -.015, color: context.aeM(Colors.white, LysPalett.tittel)),
+            ),
+            SizedBox(height: 6 * s),
+            Text(
+              KasseCopy.a1_kasse_feil_text,
+              textAlign: TextAlign.center,
+              style: bText(context, 13, weight: FontWeight.w600, height: 1.45, color: context.aeM(rgba(255, 255, 255, .66), LysPalett.sekundar)),
+            ),
+            SizedBox(height: 16 * s),
+            OnbPressable(
+              onTap: () {
+                setState(() => _cartFeilet = false);
+                _load();
+              },
+              pressDy: 3,
+              child: Container(
+                key: const Key('a1_kasse_feil_cta'),
+                padding: EdgeInsets.symmetric(horizontal: 22 * s, vertical: 12 * s),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16 * s),
+                  gradient: cssLinear(160, const [Color(0xFFF2884E), Color(0xFFE0662C)]),
+                  boxShadow: [BoxShadow(color: rgba(150, 60, 15, .8), offset: Offset(0, 3 * s))],
+                ),
+                child: Text(KasseCopy.a1_kasse_feil_cta, style: bDisplay(context, 13.5, letterSpacingEm: 0)),
+              ),
+            ),
           ],
         ),
       ),

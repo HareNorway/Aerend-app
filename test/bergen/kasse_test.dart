@@ -45,7 +45,13 @@ class _FakeKasse extends OpsKasseApi {
   Map<String, dynamic>? lastPlace;
 
   @override
-  Future<KurvState> cart() async => state;
+  Future<KurvState> cart() async {
+    // V1-KAS-10: the read fails like the real api's does — an empty state with the failure noted.
+    lastCartFeilet = cartFeil;
+    return cartFeil ? const KurvState() : state;
+  }
+
+  bool cartFeil = false;
   @override
   Future<OrderPreviewPojo?> preview({bool flex = false, bool? useFreeDelivery}) async {
     previews.add(flex);
@@ -666,6 +672,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(BergenRoutes.provIgjen), findsOneWidget);
     expect(find.textContaining('statuskode'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('V1-KAS-10: a failed cart read is not «Kurven er tom» — retry first, keep the basket after', (tester) async {
+    _frame(tester);
+    final api = _FakeKasse(
+      state: KurvState(lines: [_line(1, 'Burger', 200)], storeId: 7),
+      previewPojo: _preview(),
+      addressList: [_address(5)],
+    )..cartFeil = true;
+    await tester.pumpWidget(_app(KurvScreen(embedded: false, api: api, customerApi: _FakeCustomer())));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    // The first read fails: a retry card, not the empty basket.
+    expect(find.byKey(const Key('a1_kasse_feil')), findsOneWidget);
+    expect(find.byKey(const Key('a1_kasse_tom')), findsNothing);
+
+    // «Prøv igjen» with the network back: the basket.
+    api.cartFeil = false;
+    await tester.tap(find.byKey(const Key('a1_kasse_feil_cta')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Burger'), findsOneWidget);
+    expect(find.byKey(const Key('a1_kasse_feil')), findsNothing);
+
+    // A later read fails: the basket stays and a toast says «Prøv igjen».
+    api.cartFeil = true;
+    await tester.state<KurvScreenState>(find.byType(KurvScreen)).reload();
+    await tester.pump();
+    expect(find.text('Burger'), findsOneWidget);
+    expect(find.byKey(const Key('a1_kasse_tom')), findsNothing);
+    expect(find.text(BergenRoutes.provIgjen), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
 
