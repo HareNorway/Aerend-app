@@ -188,6 +188,26 @@ void main() {
     expect(find.byKey(const Key('a1_sok_ingen')), findsNothing);
   });
 
+  testWidgets('V1-SOK-03: product prices in Norwegian money («39,90 kr», «1 299 kr»)', (tester) async {
+    _frame(tester);
+    final api = _FakeApi(
+      treff: const SokTreff(
+        produkter: [
+          SokProdukt(id: 10, name: 'Fiskeboller', storeId: 4, storeName: 'Nordnes Fisk', price: 39.9),
+          SokProdukt(id: 11, name: 'Fiskefat', storeId: 4, storeName: 'Nordnes Fisk', price: 1299),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app(SokScreen(api: api)));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('a1_sok_field')), 'fisk');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('39,90 kr'), findsOneWidget);
+    expect(find.text('1 299 kr'), findsOneWidget);
+    expect(find.text('39.90 kr'), findsNothing);
+  });
+
   testWidgets('T1 ORD-12: a paused store reads «Stengt · åpner igjen HH:MM»', (tester) async {
     _frame(tester);
     final api = _FakeApi(

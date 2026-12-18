@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/bergen/kasse/kasse_copy.dart' show KasseCopy;
 import 'package:aerend_insights/aerend_insights.dart' show Insights, InsightsImpression;
 import 'dart:async';
 import 'dart:convert';
@@ -1887,8 +1888,8 @@ class _ProductCard extends StatelessWidget {
   final SokProdukt produkt;
   final VoidCallback onAdd;
 
-  static String kr(double v) =>
-      '${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2)} kr';
+  /// V1-SOK-03: Norwegian money («39,90 kr», «1 299 kr»), not «39.90 kr».
+  static String kr(double v) => KasseCopy.kr(v);
 
   @override
   Widget build(BuildContext context) {
