@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../networking/ops/cus_api.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../networking/ops/ops_kasse_api.dart';
+import '../../../utils/utils.dart' show resolveSelectedLanguage;
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../aegil/aegil_bits.dart';
@@ -24,6 +29,7 @@ import '../kit/laster_skjerm.dart';
 import '../kit/laster_dra.dart';
 import '../../../data/ops/bud_for_kjokken.dart';
 import '../kasse/kasse_copy.dart';
+import '../sporing/sporing_copy.dart' show SporingCopy;
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
@@ -197,6 +203,24 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
   /// (shared with Hjem's Vindu, `bestill_igjen.dart`).
   Future<void> _igjen(_Ordre o) => bestillIgjen(context, kasse: _kasse, storeId: o.storeId, butikk: o.butikk, linjer: [for (final l in o.linjer) Map<String, dynamic>.from(l)]);
 
+  /// V1-HIS-03: «Del kvittering» — the order's receipt PDF in the share sheet.
+  Future<void> _delKvittering(_Ordre o) async {
+    final pdf = await _api.receiptPdf(o.id);
+    if (!mounted) return;
+    if (pdf == null) {
+      showBergenToast(context, SporingCopy.a1_sporing_kvittering_feil);
+      return;
+    }
+    final dir = await getTemporaryDirectory();
+    final fil = File('${dir.path}/kvittering-${o.kode}.pdf');
+    await fil.writeAsBytes(pdf, flush: true);
+    if (!mounted) return;
+    // iOS 26 refuses a share sheet without an anchor (sharePositionOrigin).
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    await Share.shareXFiles([XFile(fil.path, mimeType: 'application/pdf')], subject: SporingCopy.a1_sporing_kvittering, sharePositionOrigin: origin);
+  }
+
   /// The order in the dark Ark (`kArk ordre`, L9861–9891).
   void _apne(_Ordre o) {
     if (o.aktiv) {
@@ -270,6 +294,9 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
           ),
         ],
       ),
+      // V1-HIS-03: the design's «Del kvittering» beside «Bestill igjen» (`kArkSek`) — the receipt PDF, shared as
+      // Sporing shares it (D-R34: the share sheet, not the prototype's toast).
+      secondary: o.levert ? MegArkButton(key: const Key('oh-ordre-del'), label: OhCopy.delKvittering, onTap: () => _delKvittering(o)) : null,
       primary: MegArkButton(
         key: const Key('oh-ordre-igjen'),
         label: OhCopy.bestillIgjenSum(o.sum),
@@ -1358,6 +1385,7 @@ abstract final class OhCopy {
   static const String tom = 'Ingen bestillinger ennå';
   static const String tomSub = 'Når du har bestilt, ligger alt her, klart til å bestilles igjen.';
   static const String bestillIgjen = 'Bestill igjen';
+  static String get delKvittering => resolveSelectedLanguage() == 'en' ? 'Share receipt' : 'Del kvittering';
   static const String dineFaste = 'Dine faste';
   static String bestillIgjenSum(num kr) => 'Bestill igjen · ${OhCopy.kr(kr)}';
   static String antBestillinger(int n) => '$n ${n == 1 ? 'bestilling' : 'bestillinger'}';
