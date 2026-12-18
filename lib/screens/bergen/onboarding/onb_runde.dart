@@ -373,6 +373,10 @@ class OnbRunde extends ChangeNotifier {
   /// shows (the design always rows to Burger King). Set by Hjem.
   int? butikkId;
 
+  /// V1-OB-02: its name, for the Butikk step's «Velkommen til {butikk}!»
+  /// (the design's text named its demo store, Burger King).
+  String? butikkNavn;
+
   /// The quay Ægil is hidden while the kai-hopp flies (`skjul` / `vis`).
   final ValueNotifier<bool> kaiSkjult = ValueNotifier<bool>(false);
 
@@ -897,5 +901,6 @@ class OnbRunde extends ChangeNotifier {
     kaiSkjult.value = false;
     autoHandler = null;
     butikkId = null;
+    butikkNavn = null;
   }
 }

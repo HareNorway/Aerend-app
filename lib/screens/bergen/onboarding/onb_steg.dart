@@ -83,7 +83,7 @@ List<OnbSteg> onbStegListe({required bool bio, required bool posisjonGitt}) => [
   const OnbSteg(id: 'utforsk', sek: 'hjem', skjerm: 'hjem', mal: 'nav-utforsk', pose: OnbPose.popup, tx: 'Nå tar vi en tur i byen.', oppdrag: 'Trykk på Utforsk', navAuto: true),
   const OnbSteg(id: 'feed', sek: 'utforsk', skjerm: 'utforsk', mal: 'fpost', pose: OnbPose.explore, tx: 'Butikkene legger ut nyheter og tilbud her. Følg dem du liker, så kommer de først.'),
   const OnbSteg(id: 'poser', sek: 'utforsk', skjerm: 'utforsk', mal: 'karusell-u', pose: OnbPose.discount, tx: 'Forundringsposer er overskuddsmat til lav pris. Sikre en, og hent før stengetid.'),
-  const OnbSteg(id: 'butikk', sek: 'butikk', skjerm: 'butikk', mal: 'seilas', pose: OnbPose.store, tx: 'Velkommen til Burger King! Jeg ror bestillingen fra kjøkkenet på Bryggen til deg.'),
+  const OnbSteg(id: 'butikk', sek: 'butikk', skjerm: 'butikk', mal: 'seilas', pose: OnbPose.store, tx: 'Velkommen til {butikk}! Jeg ror bestillingen fra kjøkkenet til deg.'),
   const OnbSteg(
     id: 'legg', sek: 'butikk', skjerm: 'butikk', mal: 'legg', pose: OnbPose.popup,
     tx: 'Dette er det folk bestiller mest her. Trykk + for å legge retten i kurven.', oppdrag: 'Trykk + på retten',
@@ -119,4 +119,11 @@ abstract final class OnbCopy {
   static const klarTilAaHandle = 'Klar til å handle!';
   static const posTillatt = 'Posisjon tillatt · butikker nær deg';
   static const posAvslatt = 'Uten posisjon · skriv inn adressen i kassen';
+}
+
+/// V1-OB-02: a step's text with `{butikk}` filled in — the store the tour
+/// opened (`OnbRunde.butikkNavn`), or «butikken» before Hjem has named one.
+String onbTekst(String tx, {String? butikk}) {
+  final navn = butikk?.trim();
+  return tx.replaceAll('{butikk}', navn == null || navn.isEmpty ? 'butikken' : navn);
 }

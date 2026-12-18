@@ -120,7 +120,8 @@ class _OnbLagState extends State<OnbLag> {
     final markOp = (her || jubel) && m != null;
     final hudSkjul = g.hudSkjul;
     final hudVis = !ferdig && !ut && (stempel || !hudSkjul);
-    final tx = steg.malAlt != null && _r.malNaa == steg.malAlt ? steg.txAlt! : steg.tx;
+    // V1-OB-02: `{butikk}` is the store the tour opened.
+    final tx = onbTekst(steg.malAlt != null && _r.malNaa == steg.malAlt ? steg.txAlt! : steg.tx, butikk: _r.butikkNavn);
     final oppdrag = steg.malAlt != null && _r.malNaa == steg.malAlt ? steg.oppdragAlt : steg.oppdrag;
     final harOppdrag = oppdrag != null;
     final qOk = jubel && harOppdrag;
@@ -499,7 +500,7 @@ _Geo _beregn(OnbHullRekt hull, bool harM, OnbSteg s0, double W, double H, double
   final bw = 326 * s;
   final aW = (intro ? (stor ? 112 : 128) : (stor ? 74 : 84)) * s;
   final up = aW - (aW * .34).roundToDouble();
-  final tx = s0.tx;
+  final tx = onbTekst(s0.tx, butikk: OnbRunde.instance.butikkNavn);
   final linjer = (tx.length / (stor ? 28 : 35)).ceil();
   final est = (46 + linjer * (stor ? 24 : 20.5) + (s0.harOppdrag ? 68 : 0) + 56) * s;
   var bx = (W - bw) / 2, by = (intro ? 396 : 430) * H / 844;

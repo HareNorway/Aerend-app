@@ -1910,7 +1910,10 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                 final explore = _lastExplore;
                 final stores = _storesFor(focused, explore);
                 // Onboarding Step 2: the tour's Butikk section rows to the first open restaurant.
-                if (_hjulI == 0 && stores.isNotEmpty) OnbRunde.instance.butikkId = stores.first.id;
+                if (_hjulI == 0 && stores.isNotEmpty) {
+                  OnbRunde.instance.butikkId = stores.first.id;
+                  OnbRunde.instance.butikkNavn = stores.first.name;
+                }
                 final products = _products(swipe, focused);
                 final floats = _floats(swipe);
 
