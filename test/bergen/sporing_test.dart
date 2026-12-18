@@ -1310,6 +1310,14 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       final ring = tester.getRect(find.byKey(const Key('a1_sporing_ring')));
       expect(ring.bottom, lessThanOrEqualTo(956), reason: 'the ring button $ring fell off the bottom');
+      final kjokkenTopp = tester.getRect(find.byType(SpPanel)).top;
+
+      // V1-SPO-13: and with the food ready at the counter (still «Tilberedes» for a delivery): the same line.
+      final klar = payload(state: 'ready', stage: 1, label: 'Maten er klar');
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 4471, api: _FakeApi(payload: klar), preloaded: OpsTracking.fromJson(klar), poll: false, showMap: false)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.getRect(find.byType(SpPanel)).top, closeTo(kjokkenTopp, 1), reason: 'the counter panel stands at the kitchen\'s line');
     });
 
     testWidgets('V1-SPO-05: the old map card says «Straks» past the end, «Like utenfor» at the door — never «00:00» / «0,0 km»', (tester) async {
