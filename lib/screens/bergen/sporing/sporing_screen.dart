@@ -417,8 +417,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         if (!down) _refresh();
       });
       _loadOrdre();
-      if (_fersk) _loadVerv();
     }
+    // One fetch, not a poll (V1-SPO-16: a test without polling sees the ticket too).
+    if (_fersk) _loadVerv();
     _registerDemo();
     _harnessStart();
   }
@@ -1406,6 +1407,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             1 => 350,
             // V1-SPO-14: pickup «Klar for henting» likewise — «Vis veien» and the call button were cut at the bottom.
             _ when hent => 350,
+            // V1-SPO-16: with the referral ticket (a fresh order) the 2 Dec design's Levert panel stands 70 higher — its
+            // «Avslutt bestillingen» stays in sight; under the 365 line it was scrolled away.
+            3 when slotVerv => 295,
             _ => 365,
           };
     final double maksApen = rammeH - (topp + 140);

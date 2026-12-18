@@ -932,6 +932,37 @@ void main() {
     expect(noeGalt.top, greaterThan(avslutt.bottom), reason: '«Noe galt» $noeGalt follows «Avslutt» $avslutt');
   });
 
+  testWidgets('V1-SPO-16: with the referral ticket the Levert panel stands 70 higher, as in the design', (tester) async {
+    _frame(tester);
+    final p = payload(state: 'delivered', stage: 3, label: 'Levert', deliveredAt: DateTime.now().toIso8601String());
+    Future<Rect> panel({required bool fersk}) async {
+      await tester.pumpWidget(
+        _app(
+          SporingScreen(
+            key: UniqueKey(),
+            orderId: 4471,
+            api: _FakeApi(payload: p, referralJson: const {'referral': {'code': 'DIDRIK-B7', 'points_for_me': 200}}),
+            preloaded: OpsTracking.fromJson(p),
+            poll: false,
+            showMap: false,
+            fersk: fersk,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      return tester.getRect(find.byType(SpPanel));
+    }
+
+    final uten = await panel(fersk: false);
+    final med = await panel(fersk: true);
+    expect(find.text('DIDRIK-B7'), findsOneWidget);
+    expect(uten.top - med.top, greaterThan(60), reason: 'without the ticket $uten, with it $med');
+    final avslutt = tester.getRect(find.byKey(const Key('a1_sporing_avslutt')));
+    expect(avslutt.bottom, lessThanOrEqualTo(844), reason: '«Avslutt» $avslutt in sight');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   // Design 21 Nov plan Step 5 (A4).
   testWidgets('Levert: the Fjordløpet row sits under Sammendrag · Detaljer and over «Avslutt», with the coin and «Fjordløpet: …»', (tester) async {
     _frame(tester);
