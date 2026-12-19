@@ -12,6 +12,17 @@ abstract final class BergenCopy {
   // ── Header ────────────────────────────────────────────────────────────────
   static String get deliverTo => _t('Leverer til', 'Deliver to');
 
+  /// V1 Step 9 (English sweep): the header's «Leverer til hjem» — the address type after [deliverTo].
+  static String get deliverToHome => _t('hjem', 'home');
+  static String get deliverToWork => _t('jobb', 'work');
+  static String get deliverToCabin => _t('hytta', 'the cabin');
+  static String get changeDeliveryAddress => _t('Endre leveringsadresse', 'Change delivery address');
+  static String get notifications => _t('Varsler', 'Notifications');
+
+  /// Hjem's Hurtigbestilling card: its key, and the AI marks' screen-reader label.
+  static String get orderBtn => _t('Bestill', 'Order');
+  static String get orderWithAi => _t('Bestill med Claude eller ChatGPT', 'Order with Claude or ChatGPT');
+
   /// V1-SW-01: the round back buttons' VoiceOver / TalkBack label.
   static String get tilbake => _t('Tilbake', 'Back');
 
@@ -145,7 +156,18 @@ abstract final class BergenCopy {
     'Psst — jeg fant tre ting som lå gjemt her.',
     'Psst — I found three things hidden down here.',
   );
+
+  /// V1 Step 9: Ægil's line under the quay by how many finds there are (0–3).
+  static String underQuayFound(int n) => switch (n) {
+    0 => _t('Ingen funn i kveld. Jeg ser etter mer.', 'Nothing found tonight. I am looking for more.'),
+    1 => _t('Psst — jeg fant én ting som lå gjemt her.', 'Psst — I found one thing hidden down here.'),
+    2 => _t('Psst — jeg fant to ting som lå gjemt her.', 'Psst — I found two things hidden down here.'),
+    _ => underQuayLine,
+  };
   static String get offer => _t('TILBUD', 'OFFER');
+  /// V1 Step 9: the other floating tags on the water (`ET[type]`).
+  static String get floatNew => _t('NYHET', 'NEW');
+  static String get floatAsLastTime => _t('SOM SIST', 'AS LAST TIME');
   static String get bag => _t('POSE', 'BAG');
   static String get shipping => _t('FRAKT', 'SHIPPING');
   static String get before => _t('før', 'was');

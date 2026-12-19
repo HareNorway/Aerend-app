@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 import '../onboarding/onb_maal.dart';
 import '../kit/bergen_perf.dart';
 import '../kit/delivery_line.dart';
@@ -59,12 +60,12 @@ class HjemHeader extends StatelessWidget {
 
   String get _eyebrow {
     final m = switch (type) {
-      HjemAdrType.hjem => 'hjem',
-      HjemAdrType.jobb => 'jobb',
-      HjemAdrType.hytte => 'hytta',
+      HjemAdrType.hjem => BergenCopy.deliverToHome,
+      HjemAdrType.jobb => BergenCopy.deliverToWork,
+      HjemAdrType.hytte => BergenCopy.deliverToCabin,
       HjemAdrType.annet => '',
     };
-    final base = m.isEmpty ? 'Leverer til' : 'Leverer til $m';
+    final base = m.isEmpty ? BergenCopy.deliverTo : '${BergenCopy.deliverTo} $m';
     return DeliveryLine.adresseLinje(bareHenting: false, foran: base, eta: eta);
   }
 
@@ -81,7 +82,7 @@ class HjemHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              label: 'Endre leveringsadresse',
+              label: BergenCopy.changeDeliveryAddress,
               child: OnbMaal(
                 id: 'adresse',
                 radius: 17,
@@ -107,7 +108,7 @@ class HjemHeader extends StatelessWidget {
                             ValueListenableBuilder<bool>(
                               valueListenable: LeveringsSone.adresse,
                               builder: (context, bare, _) => Text(
-                                velg ? 'Hvor skal ærendet?' : _eyebrowNaa(bare),
+                                velg ? BergenCopy.addressSheetTitle : _eyebrowNaa(bare),
                                 key: const ValueKey('hjemAdrLinje'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -115,7 +116,7 @@ class HjemHeader extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              velg ? 'Velg adresse' : address,
+                              velg ? BergenCopy.chooseAddress : address,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: jakarta(16, em: -.02, height: 1.2),
@@ -148,7 +149,7 @@ class HjemHeader extends StatelessWidget {
           const SizedBox(width: 10),
           Semantics(
             button: true,
-            label: 'Varsler',
+            label: BergenCopy.notifications,
             child: LfPress(
               scale: .93,
               onTap: onBell,

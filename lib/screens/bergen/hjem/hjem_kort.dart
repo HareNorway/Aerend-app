@@ -7,6 +7,8 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
+import '../hurtig/hurtig_copy.dart' show HurtigCopy;
 
 // ── Hjem sheet cards, in design px (prototype L2841–3298) ──────────────────
 
@@ -241,7 +243,7 @@ class HjemHurtigInngang extends StatelessWidget {
     flis: _aegilFlis('assets/images/dashboard/popup.png', bredde: 62, bunn: -7),
     merkeFarger: const [Color(0xFFFFA77C), Color(0xFFE95C2C)],
     merkeSvg: _kLyn,
-    tittel: 'Hurtigbestilling',
+    tittel: HurtigCopy.tittel,
     tittelEtter: onAi == null ? null : HjemAiMerker(onTap: onAi!),
     under: Text(linje, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: _underTekst()),
     knappPad: const EdgeInsets.fromLTRB(13, 0, 15, 0),
@@ -250,7 +252,7 @@ class HjemHurtigInngang extends StatelessWidget {
       children: [
         SvgPicture.string(_kLyn, width: 13, height: 13),
         const SizedBox(width: 6),
-        Text('Bestill', style: _knappTekst()),
+        Text(BergenCopy.orderBtn, style: _knappTekst()),
       ],
     ),
     onTap: onTap,
@@ -280,7 +282,7 @@ class HjemAiMerker extends StatelessWidget {
     );
     return Semantics(
       button: true,
-      label: 'Bestill med Claude eller ChatGPT',
+      label: BergenCopy.orderWithAi,
       child: LfPress(
         scale: .92,
         ms: 140,
@@ -448,7 +450,7 @@ class HjemUtforskKort extends StatelessWidget {
     knapp: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Åpne', style: _knappTekst()),
+        Text(BergenCopy.openBtn, style: _knappTekst()),
         const SizedBox(width: 6),
         SvgPicture.string(
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',

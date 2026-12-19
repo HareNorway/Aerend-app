@@ -5,6 +5,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 
 // ── Under kaien (prototype L2663–2749) ────────────────────────────────────
 // Under the quay, at the bottom of the screen behind the sheet: the
@@ -40,12 +41,7 @@ class HjemUnderKaien extends StatelessWidget {
   int get _antall => [reker, pose, frakt].where((f) => f != null).length;
 
   /// The prototype's line, counted; «Ingen funn i kveld» when there is none.
-  String get _linje => switch (_antall) {
-        0 => 'Ingen funn i kveld. Jeg ser etter mer.',
-        1 => 'Psst — jeg fant én ting som lå gjemt her.',
-        2 => 'Psst — jeg fant to ting som lå gjemt her.',
-        _ => 'Psst — jeg fant tre ting som lå gjemt her.',
-      };
+  String get _linje => BergenCopy.underQuayFound(_antall);
 
   @override
   Widget build(BuildContext context) {
@@ -289,7 +285,7 @@ class HjemUnderKaien extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('UNDER KAIEN', style: inter(9, weight: FontWeight.w800, em: .08, color: const Color(0xFF9FD3DE))),
+                              Text(BergenCopy.underQuay, style: inter(9, weight: FontWeight.w800, em: .08, color: const Color(0xFF9FD3DE))),
                               Text(
                                 _linje,
                                 maxLines: 1,
@@ -342,7 +338,7 @@ class HjemUnderKaien extends StatelessWidget {
                             w: 74,
                             h: 60,
                           ),
-                          tag: 'TILBUD',
+                          tag: BergenCopy.offer,
                           tagIkon: '<path d="M20 12l-8 8-8-8 8-8z"/>',
                           tagC: const Color(0xFFFFB27A),
                           tittel: reker.tittel,
@@ -375,7 +371,7 @@ class HjemUnderKaien extends StatelessWidget {
                             h: 56,
                             boble: true,
                           ),
-                          tag: 'POSE',
+                          tag: BergenCopy.bag,
                           tagIkon: '<path d="M6 8h12l1 13H5zM9 8V6a3 3 0 0 1 6 0v2"/>',
                           tagC: const Color(0xFFFFDD86),
                           tittel: pose.tittel,
@@ -393,13 +389,13 @@ class HjemUnderKaien extends StatelessWidget {
                           inn: 340,
                           svevMs: 6400,
                           svevDelay: 300,
-                          merke: frakt.merke ?? 'I kveld',
+                          merke: frakt.merke ?? BergenCopy.tonight,
                           merkeBg: const [Color(0xFFFF9466), Color(0xFFE95C2C)],
                           merkeKant: const Color(0xFFA63A12),
                           merkeC: Colors.white,
                           merkeRot: 4,
                           bilde: const _Bilde(foto: 'assets/images/dashboard/bk-whopper.png'),
-                          tag: 'FRAKT',
+                          tag: BergenCopy.shipping,
                           tagIkon: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-.1M17 19a2 2 0 1 0 0-.1"/>',
                           tagC: const Color(0xFF7FF0CB),
                           tittel: frakt.tittel,

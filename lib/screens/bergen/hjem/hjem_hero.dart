@@ -15,6 +15,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import '../../common/home/bergen/bergen_floats.dart';
+import '../../common/home/bergen/bergen_copy.dart' show BergenCopy;
 import '../../common/home/bergen/bergen_kit.dart' show BergenWeather;
 import '../kit/sjo_water.dart';
 import 'hjem_bryggen.dart';
@@ -940,9 +941,9 @@ class _Dupp extends StatelessWidget {
 
   /// `ET[type]`: label, background, price colour, sub colour, rim.
   (String, List<Color>, Color, Color, Color) get _et => switch (item.kind) {
-    BergenFloatKind.offer => ('TILBUD', const [Color(0xFFFF9466), Color(0xFFE95C2C)], Colors.white, const Color.fromRGBO(255, 255, 255, .88), const Color(0xFFA63A12)),
-    BergenFloatKind.fresh => ('NYHET', const [Color(0xFF8CF0D2), Color(0xFF3CC79F)], const Color(0xFF0F2A30), const Color.fromRGBO(15, 42, 48, .72), const Color(0xFF1F8A6B)),
-    BergenFloatKind.rhythm => ('SOM SIST', const [Color(0xFFFFFDF8), Color(0xFFEAE2D2)], const Color(0xFF1E4F5C), const Color.fromRGBO(30, 79, 92, .7), const Color(0xFFB8AC96)),
+    BergenFloatKind.offer => (BergenCopy.offer, const [Color(0xFFFF9466), Color(0xFFE95C2C)], Colors.white, const Color.fromRGBO(255, 255, 255, .88), const Color(0xFFA63A12)),
+    BergenFloatKind.fresh => (BergenCopy.floatNew, const [Color(0xFF8CF0D2), Color(0xFF3CC79F)], const Color(0xFF0F2A30), const Color.fromRGBO(15, 42, 48, .72), const Color(0xFF1F8A6B)),
+    BergenFloatKind.rhythm => (BergenCopy.floatAsLastTime, const [Color(0xFFFFFDF8), Color(0xFFEAE2D2)], const Color(0xFF1E4F5C), const Color.fromRGBO(30, 79, 92, .7), const Color(0xFFB8AC96)),
   };
 
   String get _vare => item.hasPhoto
