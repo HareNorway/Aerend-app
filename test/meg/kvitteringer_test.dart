@@ -65,7 +65,19 @@ void main() {
     expect(find.byKey(const Key('ops-kv-ingen')), findsOneWidget);
   });
 
-  // V2-ORE-02: the sign was counted as a digit, so a credit note read «- 120 kr».
+  // V2-KON-04: the page was the old cream screen in the fjord-dark app, and a
+  // credit note read «- 120 kr» (the sign counted as a digit in KasseCopy.tall).
+  testWidgets('dark: fjord page, white heading; credit note reads -120 kr', (tester) async {
+    await tester.pumpWidget(_app(_Kunde([
+      {'id': 9, 'type': 'kreditnota', 'number': 'KN-1', 'issued_at': '2026-11-13T10:00:00+01:00', 'total_ore': -12000},
+    ])));
+    await tester.pump();
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, const Color(0xFF173E48));
+    expect(tester.widget<AppBar>(find.byType(AppBar)).iconTheme?.color, Colors.white);
+    expect(find.text('-120 kr'), findsOneWidget);
+  });
+
   test('KasseCopy.kr: the minus sign is not a digit', () {
     expect(KasseCopy.kr(-120), '-120 kr');
     expect(KasseCopy.kr(-120000), '-120 000 kr');

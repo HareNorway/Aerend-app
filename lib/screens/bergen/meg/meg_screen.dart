@@ -148,6 +148,9 @@ class _MegScreenBodyState extends State<MegScreenBody> {
 
   /// Points plan Step 13: the boat in Vågen (`GET points/boat`).
   ({String? name, String? state, bool shown})? _baat;
+  // V2-KON-04: the Kvitteringer row shows only once the server holds a document for
+  // this customer (`money.documents` is off in prod, and the page would promise one).
+  bool _harKvitteringer = false;
   int _bioPuls = 0;
   bool _loading = true;
 
@@ -292,6 +295,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
       case 16: _oppsummering = v as MonthlySummary?;
       case 17: _lopet = v as Map<String, dynamic>?;
       case 18: _baat = v as ({String? name, String? state, bool shown})?;
+      case 19: _harKvitteringer = ((v as List?) ?? const []).isNotEmpty;
     }
   }
 
@@ -321,6 +325,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
       a3Try(_aegil.monthlySummary),
       a3Try(() => LopetListeApi().summary()),
       a3Try(() => VelgerApi().boat()),
+      a3Try(() => OpsCustomerApi().documents()),
     ];
     // Each section fills in as its answer arrives: the slowest call no longer
     // holds the whole sheet behind one spinner (only until the first answer).
@@ -1073,7 +1078,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
                                     onTap: () => _go('/bergen/meg/bestillinger'),
                                   ),
                                   // Payments plan Step 5: the numbered kvitteringer (spec v1.3 §5).
-                                  _Rad(
+                                  if (_harKvitteringer) _Rad(
                                     key: const Key('meg-rad-kvitteringer'),
                                     tile: const _GlassTile(rot: -2, d: 'M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21zM10 8h4M10 12h4'),
                                     navn: KvitteringerCopy.tittel,

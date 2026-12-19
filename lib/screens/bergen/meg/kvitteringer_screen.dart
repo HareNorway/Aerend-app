@@ -128,22 +128,28 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
     }
   }
 
+  static const _fjord = Color(0xFF173E48);
+  static const _sekundar = Color(0xFFBFD6DC);
+
   static String _dato(DateTime? t) => t == null ? '' : '${t.day}.${t.month}.${t.year}';
 
   @override
   Widget build(BuildContext context) {
     final docs = _docs;
-    // Lys (not in the design): `--lys-ull` screen, `--lys-tittel` heading, `--lys-sekundar` text, like Ordrehistorikk.
+    // Not in the design: dressed like Ordrehistorikk (`.mk3`): the fjord dark with
+    // white text (V2-KON-04: it was the old cream page in dark), `--lys-ull` in Lys.
     final lys = context.lys;
     return Scaffold(
-      backgroundColor: lys ? LysPalett.ull : const Color(0xFFF5F3EF),
+      backgroundColor: lys ? LysPalett.ull : _fjord,
       appBar: AppBar(
-        backgroundColor: lys ? LysPalett.ull : const Color(0xFFF5F3EF),
-        foregroundColor: lys ? LysPalett.tittel : const Color(0xFF23201D),
+        backgroundColor: lys ? LysPalett.ull : _fjord,
+        foregroundColor: lys ? LysPalett.tittel : Colors.white,
+        iconTheme: IconThemeData(color: lys ? LysPalett.tittel : Colors.white),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
           KvitteringerCopy.tittel,
-          style: inter(18, weight: FontWeight.w800, color: lys ? LysPalett.tittel : const Color(0xFF23201D)),
+          style: inter(18, weight: FontWeight.w800, color: lys ? LysPalett.tittel : Colors.white),
         ),
       ),
       body: RefreshIndicator(
@@ -152,7 +158,7 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
           key: const Key('ops-kvitteringer'),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            Text(KvitteringerCopy.linje, style: inter(13.5, color: lys ? LysPalett.sekundar : const Color(0xFF6B655C), height: 1.4)),
+            Text(KvitteringerCopy.linje, style: inter(13.5, color: lys ? LysPalett.sekundar : _sekundar, height: 1.4)),
             const SizedBox(height: 16),
             if (docs == null)
               const Padding(
@@ -163,7 +169,7 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
               Text(
                 KvitteringerCopy.ingen,
                 key: const Key('ops-kv-ingen'),
-                style: inter(14, color: lys ? LysPalett.sekundar : const Color(0xFF6B655C)),
+                style: inter(14, color: lys ? LysPalett.sekundar : _sekundar),
               )
             else
               for (final d in docs) _rad(d, lys),
@@ -181,7 +187,7 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
       child: DecoratedBox(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: lys ? _lysKortskygge : null),
         child: Material(
-        color: Colors.white,
+        color: lys ? Colors.white : const Color.fromRGBO(255, 255, 255, .08),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           key: Key('ops-kv-${d.id}'),
@@ -191,11 +197,11 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: lys ? LysPalett.kantFarge : const Color(0xFFE4E0D8)),
+              border: Border.all(color: lys ? LysPalett.kantFarge : const Color.fromRGBO(255, 255, 255, .12)),
             ),
             child: Row(
               children: [
-                Icon(d.erKreditnota ? Icons.undo_rounded : (d.erBekreftelse ? Icons.check_circle_outline_rounded : Icons.receipt_long_rounded), color: const Color(0xFF1E4F5C)),
+                Icon(d.erKreditnota ? Icons.undo_rounded : (d.erBekreftelse ? Icons.check_circle_outline_rounded : Icons.receipt_long_rounded), color: lys ? const Color(0xFF1E4F5C) : const Color(0xFF7FF0CB)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -203,9 +209,9 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
                     children: [
                       Text(
                         '${d.navn} ${d.number}',
-                        style: inter(14.5, weight: FontWeight.w800, color: lys ? LysPalett.brod : const Color(0xFF23201D)),
+                        style: inter(14.5, weight: FontWeight.w800, color: lys ? LysPalett.brod : Colors.white),
                       ),
-                      if (under.isNotEmpty) Text(under, style: inter(12, color: lys ? LysPalett.sekundar : const Color(0xFF6B655C))),
+                      if (under.isNotEmpty) Text(under, style: inter(12, color: lys ? LysPalett.sekundar : _sekundar)),
                     ],
                   ),
                 ),
@@ -214,7 +220,7 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
                 else
                   Text(
                     KasseCopy.kr(d.totalOre / 100),
-                    style: inter(14.5, weight: FontWeight.w800, color: d.erKreditnota ? const Color(0xFF8A3B2E) : (lys ? LysPalett.brod : const Color(0xFF23201D))),
+                    style: inter(14.5, weight: FontWeight.w800, color: d.erKreditnota ? (lys ? const Color(0xFF8A3B2E) : const Color(0xFFFFB4A6)) : (lys ? LysPalett.brod : Colors.white)),
                   ),
               ],
             ),
