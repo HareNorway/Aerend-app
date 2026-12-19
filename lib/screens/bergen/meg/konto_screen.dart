@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../../dialogs/simple_dialog_util.dart';
 import '../../../networking/feed/feed_repo.dart';
 import '../../../screens/common/home/home_repo.dart';
 import '../../../utils/utils.dart';
@@ -173,21 +172,18 @@ class _KontoScreenState extends State<KontoScreen> {
     }
   }
 
+  /// V2-KON-03: as Meg's «Logg ut» (the design has no confirm): the old cream LogoutSheet (two handles, purple
+  /// title) is gone. One tap = one logout; the server call gets 5 s, then the app logs out anyway.
+  bool _loggerUt = false;
+
   Future<void> _logout() async {
-    await showBergenSheet<void>(
-      context,
-      builder: (ctx) => LogoutSheet(
-        onConfirm: () async {
-          try {
-            await HomeRepo().callLogoutApi();
-          } catch (_) {}
-          if (!ctx.mounted) return;
-          Navigator.of(ctx).pop();
-          if (!mounted) return;
-          logout(context);
-        },
-      ),
-    );
+    if (_loggerUt) return;
+    _loggerUt = true;
+    try {
+      await HomeRepo().callLogoutApi().timeout(const Duration(seconds: 5));
+    } catch (_) {}
+    if (!mounted) return;
+    logout(context);
   }
 
   Future<void> _slettKonto() async {

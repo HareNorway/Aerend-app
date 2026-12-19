@@ -156,10 +156,36 @@ Future<bool> prefClear() async => await _prefs.clear();
 prefClearWithRemainSomeData() async {
   String languageCode = prefGetString(prefSelectedLanguageCode);
   bool isShownOnBoarding = prefGetBool(prefIsShownOnBoarding);
+  // V2-KON-03: the phone's own settings survive a logout. Without the «picked by the user» flag a chosen English
+  // turned Norwegian at the next start (ensureLocalePrefsDefaults); Lys/Mørk, Vibrasjon, Roligere bevegelse and
+  // the crossing notices were reset too.
+  final beholdes = <String, Object>{
+    for (final k in kPrefEnhetsvalg)
+      if (_prefs.get(k) case final Object v) k: v,
+  };
   await _prefs.clear();
   prefSetString(prefSelectedLanguageCode, languageCode);
   prefSetBool(prefIsShownOnBoarding, isShownOnBoarding);
+  for (final MapEntry(:key, :value) in beholdes.entries) {
+    switch (value) {
+      case final bool b: await _prefs.setBool(key, b);
+      case final int i: await _prefs.setInt(key, i);
+      case final double d: await _prefs.setDouble(key, d);
+      case final String s: await _prefs.setString(key, s);
+      case final List<String> l: await _prefs.setStringList(key, l);
+    }
+  }
 }
+
+/// V2-KON-03: device settings, not the user's data — kept by [prefClearWithRemainSomeData]. (Literal keys: their
+/// owners live in screen files this one must not import.)
+const List<String> kPrefEnhetsvalg = [
+  prefLanguagePickedByUser,
+  'aerend.modus.v1', // BergenModus.nokkel (Lys / Mørk)
+  'ae_vibrasjon', // AeHaptikk.prefVibrasjon
+  'a3_konto_rolig', // kPrefA3Rolig (Roligere bevegelse)
+  'a3_konto_krysning_varsler_av', // NtfLiveCard.prefAv
+];
 
 Future<void> saveThemeMode(ThemeMode themeMode) async {
   prefSetString(prefThemeMode, _themeModeToString(themeMode));

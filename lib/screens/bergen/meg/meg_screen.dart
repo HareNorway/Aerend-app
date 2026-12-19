@@ -652,9 +652,14 @@ class _MegScreenBodyState extends State<MegScreenBody> {
   }
 
   /// «Logg ut» (L7630–7648): the app's own logout, as Konto does it.
+  bool _loggerUt = false;
+
   Future<void> _loggUt() async {
+    // V2-KON-03: one tap = one logout; a slow server holds the app at most 5 s.
+    if (_loggerUt) return;
+    _loggerUt = true;
     try {
-      await HomeRepo().callLogoutApi();
+      await HomeRepo().callLogoutApi().timeout(const Duration(seconds: 5));
     } catch (_) {}
     if (!mounted) return;
     logout(context);

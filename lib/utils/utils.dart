@@ -51,6 +51,10 @@ import '../screens/rideService/rideDetail/ride_detail_dl.dart';
 import '../screens/rideService/rideDetail/ride_detail_repo.dart';
 import '../services/push_notification_service.dart';
 import 'shared_pref_utill.dart';
+import '../services/feed_jwt_service.dart';
+import '../screens/bergen/hjelp/support.dart' show SupportStore;
+import '../data/ops/favourite_products.dart';
+import '../data/ops/favourite_stores.dart';
 
 export '../blocs/validator.dart';
 export '../commonView/custom_border_button.dart';
@@ -766,6 +770,11 @@ logout(BuildContext context) async {
     HjemForhent.tom();
     HurtigKilde.nullstill();
     AiStore.instance.reset();
+    // V2-KON-03: this user's feed login (keychain), support chats and hearts are not the next user's.
+    unawaited(FeedJwtService.instance.clear());
+    SupportStore.instance.tomForNyBruker();
+    FavouriteProducts.instance.tomForNyBruker();
+    FavouriteStores.instance.tomForNyBruker();
     // Zero-duration opaque swap onto the same navy surface the curtain paints —
     // a Cupertino slide would drag the purple repaint across the screen instead.
     openScreenWithClearPreviousHandoff(context, const Splash());

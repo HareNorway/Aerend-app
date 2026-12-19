@@ -114,6 +114,9 @@ class FavouriteStores {
 
   Future<bool> toggle(int storeId) => set(storeId, !isFavourite(storeId));
 
+  /// V2-KON-03: logout — the next user loads their own hearts.
+  void tomForNyBruker() => reset(api: api);
+
   @visibleForTesting
   void reset({OpsCustomerApi? api}) {
     this.api = api ?? OpsCustomerApi();

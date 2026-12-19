@@ -481,6 +481,9 @@ class SupportStore {
     return null;
   }
 
+  /// V2-KON-03: logout — the next user must not see this user's chats, cases or guest token.
+  void tomForNyBruker() => reset(api: api);
+
   @visibleForTesting
   void reset({OpsCustomerApi? api}) {
     stoppPolling();
