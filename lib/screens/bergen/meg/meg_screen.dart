@@ -136,6 +136,10 @@ class _MegScreenBodyState extends State<MegScreenBody> {
   String? _addressLine;
   String? _paymentLine;
   List<Map<String, dynamic>> _ordrer = const [];
+
+  /// V2-NET-02: the orders came from the saved copy or an answer — false while the server has never answered, so
+  /// the row does not say «Ingen bestillinger ennå» for «offline».
+  bool _ordrerKjent = false;
   List<MemoryEntry> _minne = const [];
   // Customer Step 6: the server's bio (null while `cus.bio` is off).
   CusBio? _cusBio;
@@ -224,6 +228,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
     _addressLine = c.addressLine;
     _paymentLine = c.paymentLine;
     _ordrer = c.ordrer;
+    _ordrerKjent = true;
     _minne = c.minne;
     _regler = c.regler;
     _adresser = c.adresser;
@@ -285,10 +290,16 @@ class _MegScreenBodyState extends State<MegScreenBody> {
       case 6: _occasions = (v as List<Occasion>?) ?? const [];
       case 7: _addressLine = v as String?;
       case 8: _paymentLine = v as String?;
-      case 9: _ordrer = (v as List<Map<String, dynamic>>?) ?? const [];
+      // V2-NET-02: no answer (offline, 5xx) keeps the last orders and addresses — it is not «none». The saved copy
+      // is written from these fields, so a blank here also wiped it.
+      case 9:
+        if (v == null) return;
+        _ordrer = v as List<Map<String, dynamic>>;
+        _ordrerKjent = true;
       case 10: _minne = (v as List<MemoryEntry>?) ?? const [];
       case 11: _regler = v as PointsRules?;
-      case 12: _adresser = (v as List<AddressListItem>?) ?? const [];
+      case 12:
+        if (v != null) _adresser = v as List<AddressListItem>;
       case 13: _tillit = v as TrustLedger?;
       case 14: _cusBio = v as CusBio?;
       case 15: _oppdrag = v as Mission?;
@@ -312,7 +323,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
       a3Try(_aegil.occasions),
       a3Try(A3Services.addressLine),
       a3Try(A3Services.paymentLine),
-      a3Try(() => OpsCustomerApi().orders(limit: 50)),
+      a3Try(A3Services.orders),
       a3Try(_aegilRepo.fetchMemory),
       a3Try(A3Services.rules),
       a3Try(A3Services.addressList),
@@ -1074,7 +1085,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
                                     key: const Key('meg-rad-ordrer'),
                                     tile: const _GlassTile(rot: 3, d: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4'),
                                     navn: A4MegCopy.a4_meg_ordrer,
-                                    under: _ordrer.isEmpty ? A4MegCopy.a4_meg_ordrer_tom : A4MegCopy.a4_meg_ordrer_sub(_ordrer.length, () { final d = DateTime.tryParse('${_ordrer.first['ordered_at'] ?? ''}')?.toLocal() ?? DateTime.now(); return A4MegCopy.sistDag(d, OhCopy.dag(d)); }()),
+                                    under: !_ordrerKjent ? A4MegCopy.v2_meg_ordrer_ukjent : _ordrer.isEmpty ? A4MegCopy.a4_meg_ordrer_tom : A4MegCopy.a4_meg_ordrer_sub(_ordrer.length, () { final d = DateTime.tryParse('${_ordrer.first['ordered_at'] ?? ''}')?.toLocal() ?? DateTime.now(); return A4MegCopy.sistDag(d, OhCopy.dag(d)); }()),
                                     onTap: () => _go('/bergen/meg/bestillinger'),
                                   ),
                                   // Payments plan Step 5: the numbered kvitteringer (spec v1.3 §5).

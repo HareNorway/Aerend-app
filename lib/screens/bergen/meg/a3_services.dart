@@ -39,6 +39,10 @@ abstract final class A3Services {
   /// `points/rules` (Slik får du poeng, Bergen Step 8).
   static Future<PointsRules?> Function() rules = () => OpsCustomerApi().rules();
 
+  /// V2-NET-02: Meg's order rows, or null when the server did not answer — «no orders» is an answer, «offline» is
+  /// not (as Hjem's saved state, perf review C4).
+  static Future<List<Map<String, dynamic>>?> Function() orders = _defaultOrders;
+
   /// Customer Step 8: the Vipps redirect for an order the weekly checkout
   /// placed (the basket's own path, `OpsKasseApi.vippsRedirect`).
   static Future<String?> Function(int orderId) vippsUrl = (id) => OpsKasseApi().vippsRedirect(id);
@@ -59,9 +63,15 @@ abstract final class A3Services {
     cards = _defaultCards;
     addressList = _defaultAddressList;
     rules = () => OpsCustomerApi().rules();
+    orders = _defaultOrders;
     vippsUrl = (id) => OpsKasseApi().vippsRedirect(id);
     velgBilde = _defaultVelgBilde;
   }
+}
+
+Future<List<Map<String, dynamic>>?> _defaultOrders() async {
+  final json = await OpsCustomerApi().ordersJson(limit: 50);
+  return json == null ? null : OpsCustomerApi.ordersOf(json);
 }
 
 Future<List<AddressListItem>> _defaultAddressList() async =>

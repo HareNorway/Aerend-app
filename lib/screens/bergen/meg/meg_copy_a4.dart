@@ -156,6 +156,8 @@ abstract final class A4MegCopy {
   static const String a4_meg_adresser_dor = 'Adresser og dørtekst';
   static String get a4_meg_ordrer => _t('Ordrehistorikk', 'Order history');
   static String get a4_meg_ordrer_tom => _t('Ingen bestillinger ennå', 'No orders yet');
+  // V2-NET-02: the server has not answered yet (offline, 5xx) — not «no orders».
+  static String get v2_meg_ordrer_ukjent => _t('Fikk ikke hentet bestillingene', 'Could not load your orders');
   static String a4_meg_ordrer_sub(int n, String sist) => _t('$n ${n == 1 ? 'bestilling' : 'bestillinger'} · sist $sist', '$n ${n == 1 ? 'order' : 'orders'} · last $sist');
   static String a4_meg_sparte(int kr) => 'Ægil sparte deg ${_nf(kr)} kr';
   static String a4_meg_tillit_sub(int n) => 'Tillitsregnskap · $n råd mot egen interesse';
