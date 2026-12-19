@@ -103,8 +103,10 @@ abstract final class PushDeepLink {
       case 'home':
       case 'offers':
         return const PushRoute.shell();
+      // V2-PUSH-01: «Ærend Swipe» (a campaign target) opened the legacy SwipeReen, which throws on its first
+      // frame without a saved address (audit A4); the day's offers live in Utforsk.
       case 'swipe':
-        return const PushRoute.swipe();
+        return const PushRoute.shell(tab: 1);
       case 'category':
         var slug = _s(data, 'target_slug');
         if (slug.isEmpty && link != null && link.$1 == 'category' && link.$2.isNotEmpty) slug = link.$2.first;
@@ -131,6 +133,9 @@ abstract final class PushDeepLink {
     return (uri.host.toLowerCase(), uri.pathSegments.where((s) => s.isNotEmpty).toList());
   }
 
+  /// Where a push goes when nothing else understands it: the Varsler panel (V2-PUSH-01).
+  static const PushRoute varsler = PushRoute.bergen('/bergen/meg/varsler');
+
   /// The route for an `aerend://` link alone.
   static PushRoute? fromLink(String link) {
     final parts = _linkParts(link.trim());
@@ -141,8 +146,10 @@ abstract final class PushDeepLink {
       case 'home':
       case 'offers':
         return const PushRoute.shell();
+      // V2-PUSH-01: «Ærend Swipe» (a campaign target) opened the legacy SwipeReen, which throws on its first
+      // frame without a saved address (audit A4); the day's offers live in Utforsk.
       case 'swipe':
-        return const PushRoute.swipe();
+        return const PushRoute.shell(tab: 1);
       case 'category':
         return _category(first);
       case 'store':
@@ -161,6 +168,12 @@ abstract final class PushDeepLink {
         return null;
       case 'aegil':
         return const PushRoute.bergen('/bergen/aegil');
+      // V2-PUSH-01: Ægil's links — `aerend://bergen/butikk/12` (price drop, back in stock; ReminderAlerts)
+      // and `aerend://points` (points expiring, level warning; CommunicationRouter) — fell through to Splash.
+      case 'bergen':
+        return path.isEmpty ? const PushRoute.shell() : PushRoute.bergen('/bergen/${path.join('/')}');
+      case 'points':
+        return const PushRoute.bergen('/bergen/poeng');
       // The store / courier apps' links (driftsvarsler, «Inntekt»).
       case 'partner':
       case 'bud':

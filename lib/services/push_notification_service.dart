@@ -511,15 +511,8 @@ class PushNotificationService {
         openPushRoute(route, isReplace: isReplace);
         return;
       }
-      // Not understood: the fallback below (Splash), never the chat. No
-      // navigator yet (a launching tap): Splash is on its way anyway.
-      final ctx = navigatorKey.currentContext;
-      if (ctx == null) return;
-      if (isReplace) {
-        openScreenWithClearPrevious(ctx, screen);
-      } else {
-        openScreen(ctx, screen);
-      }
+      // Not understood: Varsler (V2-PUSH-01; it pushed Splash, which restarted the app), never the chat.
+      openPushRoute(PushDeepLink.varsler, isReplace: isReplace);
       return;
     }
 
@@ -608,6 +601,13 @@ class PushNotificationService {
           );
         }
       }
+    }
+    // V2-PUSH-01: nothing matched (an admin «Push-meldinger» topic push, `notification_type` 0; a Varselsentral
+    // broadcast or digest without a route): Varsler, where the same message is a card. It pushed Splash, which
+    // ran the app's start again (seen on the sim); a launching tap holds the route for the shell.
+    if (screen is Splash) {
+      openPushRoute(PushDeepLink.varsler, isReplace: isReplace);
+      return;
     }
     if (isReplace) {
       openScreenWithClearPrevious(navigatorKey.currentContext!, screen);

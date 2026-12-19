@@ -55,8 +55,18 @@ void main() {
       expect(PushDeepLink.resolve(_campaign('home'))!.tab, 0);
     });
 
-    test('swipe opens Swipe', () {
-      expect(PushDeepLink.resolve(_campaign('swipe')), const PushRoute.swipe());
+    // V2-PUSH-01: the legacy SwipeReen threw without a saved address; «Ærend Swipe» is Utforsk now.
+    test('swipe opens Utforsk (the shell, tab 1)', () {
+      expect(PushDeepLink.resolve(_campaign('swipe')), const PushRoute.shell(tab: 1));
+      expect(PushDeepLink.fromLink('aerend://swipe'), const PushRoute.shell(tab: 1));
+    });
+
+    // V2-PUSH-01: Ægil's links fell through to Splash (an app restart).
+    test('aerend://bergen/… and aerend://points open their Bergen routes', () {
+      expect(PushDeepLink.fromLink('aerend://bergen/butikk/12'), const PushRoute.bergen('/bergen/butikk/12'));
+      expect(PushDeepLink.fromLink('aerend://points'), const PushRoute.bergen('/bergen/poeng'));
+      expect(PushDeepLink.fromLink('aerend://bergen'), const PushRoute.shell());
+      expect(PushDeepLink.varsler, const PushRoute.bergen('/bergen/meg/varsler'));
     });
 
     test('category opens Kategori by slug, with id and name', () {
