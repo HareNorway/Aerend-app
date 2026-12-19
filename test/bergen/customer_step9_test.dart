@@ -85,6 +85,15 @@ class _H implements AeHandling {
 
 Widget _app(Widget child) => MaterialApp(home: Scaffold(body: SingleChildScrollView(child: Padding(padding: const EdgeInsets.all(12), child: child))));
 
+/// V2-AEG-01 (D-R46): the field sits in the card's own pill — no theme fill (the white inner box) and no theme
+/// outline (purple when focused) inside it.
+void _utenRamme(WidgetTester t, String key) {
+  final d = t.widget<TextField>(find.byKey(Key(key))).decoration!;
+  expect(d.filled, isFalse, reason: key);
+  expect(d.enabledBorder, InputBorder.none, reason: key);
+  expect(d.focusedBorder, InputBorder.none, reason: key);
+}
+
 void main() {
   setUpAll(() async {
     await a3Bootstrap();
@@ -116,6 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AeAgentCopy.cus_gave_fortell), findsOneWidget);
     expect(find.text('Liker hage'), findsOneWidget, reason: 'prefilled from the line');
+    _utenRamme(tester, 'gave-liker');
     // Mamma and the day are prefilled: two chips, so the key is live; add the occasion and the budget.
     await tester.tap(find.byKey(const Key('gave-ANLEDNING-bursdag')));
     await tester.pump();
@@ -154,6 +164,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AeAgentCopy.cus_gave_til('Hortensia i potte')), findsOneWidget);
     expect(find.text(g.cardText!), findsOneWidget);
+    _utenRamme(tester, 'gave-kort-tekst');
     await tester.enterText(find.byKey(const Key('gave-kort-tekst')), 'Til verdens beste mamma.\nKlem fra oss.');
     await tester.tap(find.byKey(const Key('gave-bruk-kortet')));
     await tester.tap(find.byKey(const Key('gave-skriv-om')));
@@ -203,6 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AeAgentCopy.cus_bilde_kjente_ikke), findsOneWidget);
     expect(find.text('Kvikk Lunsj'), findsOneWidget, reason: 'the search is prefilled from the package');
+    _utenRamme(tester, 'bilde-sok');
     await tester.enterText(find.byKey(const Key('bilde-sok')), 'Kvikk Lunsj');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.tap(find.byKey(const Key('bilde-nytt')));
