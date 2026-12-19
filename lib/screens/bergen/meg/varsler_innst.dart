@@ -8,6 +8,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../kit/bergen_routes.dart';
 import '../kit/bergen_toast.dart';
 import 'a3_scaffold.dart';
+import 'mork_rad.dart' show MorkBryter;
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 
@@ -117,12 +118,29 @@ class _VarslerInnstScreenState extends State<VarslerInnstScreen> {
                     for (final t in del) _Rad(t: t, onPush: (v) => _sett(t, push: v), onLyd: (v) => _sett(t, lyd: v)),
                   ],
                 const SizedBox(height: 18),
-                SwitchListTile(
+                GestureDetector(
                   key: const Key('varsler-innst-markedsforing'),
-                  value: p.marketing == true,
-                  onChanged: _samtykke,
-                  title: Text(VarslerInnstCopy.markedsforing, style: inter(13.5, weight: FontWeight.w700, color: lys ? LysPalett.brod : Colors.white)),
-                  subtitle: Text(VarslerInnstCopy.markedsforingSub, style: inter(11.5, color: lys ? LysPalett.sekundar : const Color(0xFFDCE9EC))),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _samtykke(p.marketing != true),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(VarslerInnstCopy.markedsforing, style: inter(13.5, weight: FontWeight.w700, color: lys ? LysPalett.brod : Colors.white)),
+                              const SizedBox(height: 2),
+                              Text(VarslerInnstCopy.markedsforingSub, style: inter(11.5, color: lys ? LysPalett.sekundar : const Color(0xFFDCE9EC))),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        MorkBryter(paa: p.marketing == true),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -150,15 +168,31 @@ class _Rad extends StatelessWidget {
           Text(VarslerInnstCopy.alltidPaa, key: Key('alltid-${t.type}'), style: inter(11, weight: FontWeight.w700, color: lys ? LysPalett.mintTekst : const Color(0xFF9FE0C8))),
           const SizedBox(width: 10),
           Text(VarslerInnstCopy.lyd, style: inter(11, color: c)),
-          Switch(key: Key('lyd-${t.type}'), value: t.sound, onChanged: onLyd),
+          _Bryter(key: Key('lyd-${t.type}'), paa: t.sound, onChanged: onLyd),
         ] else ...[
           Text(VarslerInnstCopy.push, style: inter(11, color: c)),
-          Switch(key: Key('push-${t.type}'), value: t.push && t.mutedUntil == null, onChanged: onPush),
+          _Bryter(key: Key('push-${t.type}'), paa: t.push && t.mutedUntil == null, onChanged: onPush),
         ],
       ],
     ),
   );
   }
+}
+
+/// V2-VAR-02: the Meg switch (`MorkBryter`, mint) in place of Material's purple
+/// `Switch`, with a 48 px tap target.
+class _Bryter extends StatelessWidget {
+  const _Bryter({super.key, required this.paa, required this.onChanged});
+
+  final bool paa;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => onChanged(!paa),
+    child: SizedBox(height: 48, child: Padding(padding: const EdgeInsets.only(left: 10), child: Center(child: MorkBryter(paa: paa)))),
+  );
 }
 
 /// Notifications plan Step 7 (D-10, Q-9): the marketing question, once — after the customer's first delivered order,

@@ -6,6 +6,7 @@ import 'package:aerend_customer/networking/ops/cus_api.dart';
 import 'package:aerend_customer/screens/bergen/hjem/hjem_varsler.dart';
 import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
 import 'package:aerend_customer/screens/bergen/meg/varsler_innst.dart';
+import 'package:aerend_customer/screens/bergen/meg/mork_rad.dart' show MorkBryter;
 import 'package:aerend_customer/services/ntf/ntf_hooks.dart';
 import 'package:aerend_customer/services/ntf/ntf_push.dart';
 
@@ -223,6 +224,10 @@ void main() {
       await tester.tap(find.byKey(const Key('lyd-customer.order.at_door')));
       await tester.pumpAndSettle();
       expect(lagret.last, ('customer.order.at_door', null, false));
+      // V2-VAR-02: the Meg switch (mint), not Material's purple Switch.
+      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byType(MorkBryter), findsWidgets);
       VarslerInnstScreen.kilde = VarslerInnstKilde.standard();
     });
 
