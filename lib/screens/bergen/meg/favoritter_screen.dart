@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kasse/kasse_copy.dart' show KasseCopy;
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -1293,11 +1294,13 @@ abstract final class FavTekst {
   static String aapenMin(int min) => aapenMed('$min min');
   static String aapenMed(String linje) => 'Åpen · $linje';
   static String min(int min) => '$min min';
-  static String levering(double kr) => 'Levering ${kr.round()} kr';
+  // V2-ORE-01: øre kept («Levering 39,50 kr»), as Kassen.
+  static String levering(double kr) => 'Levering ${KasseCopy.kr(kr)}';
   static const String gratisLevering = 'Gratis levering';
   /// V1 Step 9: [dag] is `OhCopy.dag`, which follows the language now; the words around it follow it too.
   static String sistBestilt(String dag) => '${resolveSelectedLanguage() == 'en' ? 'LAST ORDERED' : 'SIST BESTILT'} · ${dag.toUpperCase()}';
-  static String kr(num v) => '${v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} kr';
+  // V2-ORE-01: was rounded to whole kroner (699,95 → «700 kr»); now Kassen's formatter («699,95 kr», «1 299 kr»).
+  static String kr(num v) => KasseCopy.kr(v);
   static String bestillIgjen(double sum) => 'Bestill igjen · ${kr(sum)}';
   static const String lagtIKurvenKort = 'Lagt i kurven ✓';
   static const String leggIKurven = 'Legg i kurven';

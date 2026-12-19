@@ -1,4 +1,5 @@
 // ignore_for_file: non_constant_identifier_names
+import '../kasse/kasse_copy.dart' show KasseCopy;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -149,10 +150,10 @@ class AiTilbud extends StatelessWidget {
             key: const Key('cus-ai-levering'),
             behavior: HitTestBehavior.opaque,
             onTap: () => visLeveringsprisArk(context, r.deliveryBreakdown!),
-            child: _rad(context, AiIk.sykkel, '${AiCopy.cus_ai_levering} ›', r.deliveryFee.ore == 0 && r.serviceFee.ore == 0 ? null : [if (r.deliveryFee.ore > 0) r.deliveryFee.display, if (r.serviceFee.ore > 0) '+${r.serviceFee.display}'].join(' · '), CusMoney(ore: r.deliveryFee.ore + r.serviceFee.ore, display: AiCopy.kr((r.deliveryFee.ore + r.serviceFee.ore) ~/ 100)).display),
+            child: _rad(context, AiIk.sykkel, '${AiCopy.cus_ai_levering} ›', r.deliveryFee.ore == 0 && r.serviceFee.ore == 0 ? null : [if (r.deliveryFee.ore > 0) r.deliveryFee.display, if (r.serviceFee.ore > 0) '+${r.serviceFee.display}'].join(' · '), CusMoney(ore: r.deliveryFee.ore + r.serviceFee.ore, display: KasseCopy.kr((r.deliveryFee.ore + r.serviceFee.ore) / 100)).display),
           )
         else
-        _rad(context, AiIk.sykkel, AiCopy.cus_ai_levering, r.deliveryFee.ore == 0 && r.serviceFee.ore == 0 ? null : [if (r.deliveryFee.ore > 0) r.deliveryFee.display, if (r.serviceFee.ore > 0) '+${r.serviceFee.display}'].join(' · '), CusMoney(ore: r.deliveryFee.ore + r.serviceFee.ore, display: AiCopy.kr((r.deliveryFee.ore + r.serviceFee.ore) ~/ 100)).display),
+        _rad(context, AiIk.sykkel, AiCopy.cus_ai_levering, r.deliveryFee.ore == 0 && r.serviceFee.ore == 0 ? null : [if (r.deliveryFee.ore > 0) r.deliveryFee.display, if (r.serviceFee.ore > 0) '+${r.serviceFee.display}'].join(' · '), CusMoney(ore: r.deliveryFee.ore + r.serviceFee.ore, display: KasseCopy.kr((r.deliveryFee.ore + r.serviceFee.ore) / 100)).display),
         _rad(context, AiIk.klokke, AiCopy.cus_ai_leveringsvindu, null, r.windowDisplay),
         _rad(context, AiIk.pin, AiCopy.cus_ai_leveres_til, null, r.address),
         Divider(color: context.aeM(const Color.fromRGBO(255, 255, 255, .14), LysPalett.skille), height: 18),

@@ -1,4 +1,5 @@
 // ignore_for_file: non_constant_identifier_names
+import '../kasse/kasse_copy.dart' show KasseCopy;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
@@ -75,7 +76,7 @@ class AeVerktoyKort extends StatelessWidget {
   static const String _person = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1.3-4 4-6 7.5-6s6.2 2 7.5 6';
   static const String _blad = 'M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7';
 
-  static String _kr(Map<String, dynamic> m) => (m['display'] as String?) ?? (m['amount_ore'] is num ? '${((m['amount_ore'] as num) / 100).round()} kr' : '');
+  static String _kr(Map<String, dynamic> m) => (m['display'] as String?) ?? (m['amount_ore'] is num ? KasseCopy.kr((m['amount_ore'] as num) / 100) : '');
 
   @override
   Widget build(BuildContext context) => switch (v.type) {
@@ -212,7 +213,7 @@ class AeEndringKort extends StatelessWidget {
   int get _qty => (v.data['qty'] as num?)?.toInt() ?? 1;
   String? get _pris {
     final ore = (v.map('product')['price_ore'] as num?)?.toInt();
-    return ore == null || ore <= 0 ? null : '${(ore * (_handling == 'add' ? _qty : 1) / 100).round()} kr';
+    return ore == null || ore <= 0 ? null : KasseCopy.kr(ore * (_handling == 'add' ? _qty : 1) / 100);
   }
 
   @override
@@ -313,7 +314,7 @@ class AeEndringKort extends StatelessWidget {
     final pris = _pris;
     final linjeOre = ((v.map('line')['price_ore'] as num?)?.toInt() ?? 0) * ((v.map('line')['qty'] as num?)?.toInt() ?? 1);
     final minus = switch (_handling) {
-      'remove' || 'swap' => '− $_linje${linjeOre > 0 ? ' · ${(linjeOre / 100).round()} kr' : ''}',
+      'remove' || 'swap' => '− $_linje${linjeOre > 0 ? ' · ${KasseCopy.kr(linjeOre / 100)}' : ''}',
       _ => null,
     };
     final pluss = switch (_handling) {

@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../kasse/kasse_copy.dart' show KasseCopy;
 import 'package:flutter/material.dart';
 
 import '../../../data/aegil/aegil_app_models.dart';
@@ -601,7 +602,7 @@ class AeVareKort extends StatelessWidget {
       tile: _Tile(farge: storeId == null ? null : (b?.bg ?? HbButikk.farge(storeId)), ini: navn == null ? null : HbButikk.initialer(navn), d: navn == null ? 'M5 8h14l-1.5 11h-11zM9 8a3 3 0 0 1 6 0' : null),
       tittel: tittel,
       sub: sub,
-      pris: vare && ore != null && ore > 0 ? '${(ore / 100).round()} kr' : null,
+      pris: vare && ore != null && ore > 0 ? KasseCopy.kr(ore / 100) : null,
       cta: vare ? AeCopy.leggIKurven : AeCopy.aapne,
       lagt: lagt,
       onTap: () {
@@ -756,7 +757,7 @@ class AeForslagKort extends StatelessWidget {
               children: [
                 for (final (i, l) in vist.indexed) ...[
                   if (i > 0) const SizedBox(width: 8),
-                  _Vare(navn: l.qty > 1 ? '${l.name} ×${l.qty}' : l.name, pris: '${(l.priceOre * l.qty / 100).round()} kr', tint: _tint[i % 3], bilde: h.bilde(l.storeProductId), ico: h.ikon(storeId) == 'ico_fisk' ? 'ico_mat' : h.ikon(storeId)),
+                  _Vare(navn: l.qty > 1 ? '${l.name} ×${l.qty}' : l.name, pris: KasseCopy.kr(l.priceOre * l.qty / 100), tint: _tint[i % 3], bilde: h.bilde(l.storeProductId), ico: h.ikon(storeId) == 'ico_fisk' ? 'ico_mat' : h.ikon(storeId)),
                 ],
                 if (rest.isNotEmpty) ...[
                   const SizedBox(width: 8),
