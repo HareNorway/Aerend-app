@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../data/ops/dispatch_v1.dart';
 import '../../../theme/lys/bergen_modus.dart';
 import '../../../ui/kit/kglatt.dart';
+import '../../../ui/kit/kfolelse.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../kit/bergen_bakt.dart';
 import '../kit/bergen_perf.dart';
@@ -692,6 +693,8 @@ abstract final class HjemHarness {
         BergenPerf.shaderFrys = false;
         // Kunde Glatt: every plan change on, as shipped.
         KGlatt.nullstill();
+        // UI Polish V3: every polish menu item on, as shipped.
+        KFolelse.nullstill();
         BergenPerf.shaderFrysKun = null;
         BergenPerf.frysMs = null;
         heroStille = false;
@@ -1117,6 +1120,8 @@ abstract final class HjemHarness {
       reise = m['reise'] == true;
       // Kunde Glatt (debug / profile): `kglatt`, `kglattHjul`, `kglattVib`.
       KGlatt.sett(m);
+      // UI Polish V3 (debug / profile): `folelse`, `folP1` … `folP12`, `rammeLogg`.
+      KFolelse.sett(m);
       if (m['lagCache'] == true) LagCache.start();
       if (m['videoTest'] is String) PerfVideoTest.start(m['videoTest'] as String);
       if (m['modus'] == 'lys' || m['modus'] == 'mork') BergenModus.i.sett(m['modus'] == 'lys', kilde: ModusKilde.harness, stille: true);
