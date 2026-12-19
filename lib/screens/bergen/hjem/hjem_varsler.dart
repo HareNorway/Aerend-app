@@ -31,6 +31,7 @@ import 'hjem_harness.dart';
 import 'hjem_lager.dart';
 import '../meg/a3_services.dart';
 import '../meg/meg_screen.dart' show MegApne;
+import '../kit/bergen_videre.dart' show BergenVidere;
 import '../../common/notifications/notifications_repo.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../onboarding/onb_tips.dart';
@@ -646,6 +647,7 @@ class _VarslerPanelState extends State<VarslerPanel> {
       return;
     }
     final lenke = v.lenke;
+    final nav = Navigator.of(context);
     _lukk();
     if (lenke != null && lenke.startsWith('/bergen/')) {
       BergenRoutes.push<void>(context, lenke);
@@ -657,14 +659,19 @@ class _VarslerPanelState extends State<VarslerPanel> {
         return;
       }
     }
-    if (v.type == 'ukeshandel') MegApne.ukeshandel = 'liste';
+    // V2-VAR-03: the Meg cards go to the Meg tab (BergenVidere.tilMeg). Pushing `/bergen/meg` stacked a
+    // second Meg with no tab bar and no back key over the shell.
+    if (v.type == 'ukeshandel') {
+      MegApne.ukeshandel = 'liste';
+      BergenVidere.tilMeg(nav);
+      return;
+    }
     final rute = switch (v.type) {
       'ordre' || 'valg' || 'ai' => v.orderId == null ? null : '/bergen/sporing/${v.orderId}',
       'tilbud' => '/bergen/aegil',
       'nybyen' => v.storeId == null ? null : '/bergen/butikk/${v.storeId}',
-      'belonning' || 'verving' || 'liga' => '/bergen/meg',
-      // Customer v2 Step 6: the weekly cards open Ukeshandel in Meg.
-      'ukeshandel' => '/bergen/meg',
+      // Meg with «Poeng, nivå og konkurranser» open (the league and the referral live there too).
+      'belonning' || 'verving' || 'liga' => '/bergen/poeng',
       'agil' => '/bergen/kurv',
       _ => null,
     };
@@ -707,8 +714,7 @@ class _VarslerPanelState extends State<VarslerPanel> {
     // Customer v2 Step 6: «Endre» on the standing order's notice — the basket, editable until the cut-off.
     if (v.type == 'ukeshandel' && v.handling == 'Endre') {
       _lukk();
-      MegApne.ukeshandel = 'kurv';
-      BergenRoutes.pushOr(context, '/bergen/meg', orElse: () {});
+      BergenRoutes.pushOr(context, '/bergen/meg/ukeshandel', orElse: () {});
       return;
     }
     // Customer Step 7: «Angre» on a level-3 merge's receipt.
