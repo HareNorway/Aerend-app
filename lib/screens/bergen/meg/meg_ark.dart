@@ -92,8 +92,11 @@ Future<T?> showMegArk<T>(
   MegArkButton? primary,
   MegArkButton? secondary,
   Key? key,
-  /// A primary that follows the sheet's state (rebuilt with [body]).
-  MegArkButton Function(BuildContext context)? primaryBuilder,
+  /// A primary that follows the sheet's state (rebuilt with [body]); null hides it.
+  MegArkButton? Function(BuildContext context)? primaryBuilder,
+
+  /// V2-AI-05: a secondary that follows the sheet's state too (rebuilt with [body]); null hides it.
+  MegArkButton? Function(BuildContext context)? secondaryBuilder,
   /// The dark Ark of new Bergen (`kArkMork`, L9688): teal glass, white type.
   bool mork = false,
 
@@ -135,7 +138,7 @@ Future<T?> showMegArk<T>(
           mork: mork,
           child: StatefulBuilder(
             builder: (ctx, setState) =>
-                MegArk(key: key, title: titleBuilder?.call() ?? title, subtitle: subtitleBuilder != null ? subtitleBuilder() : subtitle, body: body == null ? null : body(ctx, setState), fot: fot?.call(ctx, setState), primary: primaryBuilder?.call(ctx) ?? primary, secondary: secondary, mork: mork),
+                MegArk(key: key, title: titleBuilder?.call() ?? title, subtitle: subtitleBuilder != null ? subtitleBuilder() : subtitle, body: body == null ? null : body(ctx, setState), fot: fot?.call(ctx, setState), primary: primaryBuilder != null ? primaryBuilder(ctx) : primary, secondary: secondaryBuilder != null ? secondaryBuilder(ctx) : secondary, mork: mork),
           ),
         ),
       );

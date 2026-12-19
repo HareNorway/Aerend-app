@@ -64,7 +64,7 @@ abstract final class AiBekreft {
       key: const Key('cus-ai-bekreft'),
       mork: true,
       title: AiCopy.cus_ai_bekreft_tittel(r.assistant),
-      subtitle: AiCopy.cus_ai_bekreft_linje(r.store, bet == 'vipps' ? AiCopy.cus_ai_med_vipps : AiCopy.cus_ai_med_kort),
+      subtitleBuilder: () => AiCopy.cus_ai_bekreft_linje(r.store, bet == 'vipps' ? AiCopy.cus_ai_med_vipps : AiCopy.cus_ai_med_kort),
       body: (ctx, setState) {
         final t = ts();
         final over = t == 'over';
@@ -93,7 +93,8 @@ abstract final class AiBekreft {
       primaryBuilder: (ctx) {
         final t = ts();
         return switch (t) {
-          'utlopt' || 'trukket' => MegArkButton(key: const Key('cus-ai-bekreft-lukk'), label: AiCopy.cus_ai_lukk, onTap: () => Navigator.of(ctx).pop()),
+          // V2-AI-05: expired / withdrawn — nothing to decline or pay: one quiet «Lukk» (the design's `D · Forespørsel utløpt`).
+          'utlopt' || 'trukket' => null,
           'feilet' => MegArkButton(key: const Key('cus-ai-bekreft-igjen'), label: AiCopy.cus_ai_prov_igjen, onTap: () {
             feilet = false;
             betal(ctx, (f) { f(); (ctx as Element).markNeedsBuild(); });
@@ -106,15 +107,21 @@ abstract final class AiBekreft {
           _ => MegArkButton(key: const Key('cus-ai-bekreft-cta'), label: AiCopy.cus_ai_bekreft_betal, onTap: () => betal(ctx, (f) { f(); (ctx as Element).markNeedsBuild(); })),
         };
       },
-      secondary: MegArkButton(key: const Key('cus-ai-bekreft-avvis'), label: feilet ? AiCopy.cus_ai_bytt_bet : AiCopy.cus_ai_avvis, onTap: () {
+      // V2-AI-05: built with the sheet — it was built once, so after a payment failed in the sheet it still read
+      // «Avvis» while a tap switched the payment method.
+      secondaryBuilder: (ctx) => switch (ts()) {
+        'utlopt' || 'trukket' => MegArkButton(key: const Key('cus-ai-bekreft-lukk'), label: AiCopy.cus_ai_lukk, onTap: () => Navigator.of(ctx).pop()),
+        _ => MegArkButton(key: const Key('cus-ai-bekreft-avvis'), label: feilet ? AiCopy.cus_ai_bytt_bet : AiCopy.cus_ai_avvis, onTap: () {
         if (feilet) {
           bet = bet == 'vipps' ? 'card' : 'vipps';
           feilet = false;
+          (ctx as Element).markNeedsBuild();
           showBergenToast(context, AiCopy.cus_ai_betaler_med(bet == 'vipps' ? AiCopy.cus_ai_med_vipps : AiCopy.cus_ai_med_kort));
           return;
         }
         avvis(context);
       }),
+      },
     );
   }
 }

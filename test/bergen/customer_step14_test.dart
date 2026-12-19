@@ -417,12 +417,43 @@ void main() {
     expect(find.byKey(const Key('cus-ai-banner-graa')), findsOneWidget);
     expect(find.byKey(const Key('cus-ai-bekreft-lukk')), findsOneWidget);
     expect(find.text(AiCopy.cus_ai_for_utlopt_steg), findsOneWidget);
+    // V2-AI-05: nothing left to decline — only «Lukk» (design `D · Forespørsel utløpt` / `Trukket tilbake`).
+    expect(find.byKey(const Key('cus-ai-bekreft-avvis')), findsNothing);
+    expect(find.byKey(const Key('cus-ai-bekreft-cta')), findsNothing);
     await show('trukket');
     expect(find.text(AiCopy.cus_ai_trukket('Claude')), findsWidgets);
+    expect(find.byKey(const Key('cus-ai-bekreft-lukk')), findsOneWidget);
+    expect(find.byKey(const Key('cus-ai-bekreft-avvis')), findsNothing);
     await show('feilet');
     expect(find.byKey(const Key('cus-ai-banner-rod')), findsOneWidget);
     expect(find.byKey(const Key('cus-ai-bekreft-igjen')), findsOneWidget);
     expect(find.text(AiCopy.cus_ai_bytt_bet), findsOneWidget);
+    // V2-AI-05: «Bytt betalingsmåte» → the card; the line and the keys follow.
+    await tester.tap(find.text(AiCopy.cus_ai_bytt_bet));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AiCopy.cus_ai_bekreft_linje('Torgboden', AiCopy.cus_ai_med_kort)), findsOneWidget);
+    expect(find.text(AiCopy.cus_ai_avvis), findsOneWidget);
+    expect(find.byKey(const Key('cus-ai-bekreft-cta')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
+    // V2-AI-05: a payment that fails inside the sheet turns «Avvis» into «Bytt betalingsmåte» (it stayed «Avvis»
+    // and a tap switched the method).
+    cus.request = aiSampleRequest();
+    cus.confirmOk = false;
+    cus.confirmFeil = 'payment';
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_host((c) => AiBekreft.vis(c, cus.request!)));
+    await open(tester);
+    await tester.tap(find.byKey(const Key('cus-ai-bekreft-cta')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byKey(const Key('cus-ai-bekreft-igjen')), findsOneWidget, reason: cus.calls.join(','));
+    expect(find.text(AiCopy.cus_ai_bytt_bet), findsOneWidget);
+    expect(find.text(AiCopy.cus_ai_avvis), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    cus.confirmOk = true;
+    cus.confirmFeil = null;
 
     cus.request = aiSampleRequest();
     await tester.pumpWidget(const SizedBox());
