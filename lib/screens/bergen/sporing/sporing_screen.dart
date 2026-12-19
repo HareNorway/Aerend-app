@@ -1200,7 +1200,15 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
     if (_missing && t == null) {
       return Scaffold(
         backgroundColor: BergenTokens.tealDeep,
-        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0, foregroundColor: Colors.white),
+        // V2-SPO-01: the app theme's icon colour won over `foregroundColor` (a purple back arrow on teal) and the
+        // status bar kept dark text; white key and light status bar, as on the load-error state below.
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: Colors.white,
+          iconTheme: const IconThemeData(color: Colors.white),
+          systemOverlayStyle: SystemUiOverlayStyle.light,
+        ),
         body: Center(
           child: Text(
             SporingCopy.a1_sporing_ikke_funnet,
@@ -1218,6 +1226,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
           elevation: 0,
           foregroundColor: Colors.white,
           iconTheme: const IconThemeData(color: Colors.white),
+          systemOverlayStyle: SystemUiOverlayStyle.light,
         ),
         body: Center(
           child: Padding(

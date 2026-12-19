@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aerend_customer/screens/bergen/lopet/lopet_copy.dart';
 import 'package:aerend_customer/screens/bergen/kit/ae_mynt.dart';
@@ -167,6 +168,12 @@ Map<String, dynamic> payload({
     if (deliveredAt != null) 'delivered_at': deliveredAt,
     if (game != null) 'game': game,
   };
+}
+
+/// V2-SPO-01: the order is not there (the server's 404).
+class _Borte extends _FakeApi {
+  @override
+  Future<Map<String, dynamic>> tracking(int orderId) async => throw 'GET tracking: 404';
 }
 
 Widget _app(Widget child) => MaterialApp(home: child);
@@ -1399,5 +1406,20 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_nedtelling'))).data, matches(RegExp(r'^0\d:\d\d$')));
       expect(tester.widget<Text>(find.byKey(const Key('a1_sporing_km_igjen'))).data, contains('1,4'));
     });
+  });
+
+  testWidgets('V2-SPO-01: «Fant ikke bestillingen» and the load error have a white back key and a light status bar', (tester) async {
+    for (final (api, key) in [(_Borte(), 'a1_sporing_ikke_funnet'), (_FakeApi(), 'v1_sporing_feil')]) {
+      await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 999999, api: api, poll: false, showMap: false)));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      final bar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(bar.iconTheme?.color, Colors.white, reason: key);
+      expect(bar.systemOverlayStyle, SystemUiOverlayStyle.light, reason: key);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }
