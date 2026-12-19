@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../data/ops/bud_for_kjokken.dart';
-import '../../../utils/utils.dart' show languages;
+import '../../../utils/utils.dart' show languages, resolveSelectedLanguage;
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../hjem/hjem_harness.dart';
@@ -38,6 +38,37 @@ class HjemLiveData {
   /// Dispatch v1.1 (customer guide §7, [BudForKjokken]): finding — «Finner bud» with «0/4» and no step reached;
   /// holding — «Bekreftet» «1/4» (stage 0, as today). The call-off never gets here (the pill goes).
   final BudFase? fase;
+}
+
+/// V1 Step 9 (English sweep): the pill's words followed Norwegian only («TILBEREDES», «snart!»); English now too.
+abstract final class _LiveCopy {
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  /// `spStadie` 0–3, as Sporing's stepper names them (`SporingCopy.stages`).
+  static List<String> stadier(bool hent) => hent
+      ? (_en ? const ['Confirmed', 'Preparing', 'Ready for pickup', 'Picked up'] : const ['Bekreftet', 'Tilberedes', 'Klar for henting', 'Hentet'])
+      : (_en ? const ['Confirmed', 'Preparing', 'On its way', 'Delivered'] : const ['Bekreftet', 'Tilberedes', 'På vei', 'Levert']);
+  static String get klar => _t('Klar', 'Ready');
+  static String get hentetUtrop => _t('Hentet!', 'Picked up!');
+  static String get levertUtrop => _t('Levert!', 'Delivered!');
+  static String get klarNaa => _t('Klar nå!', 'Ready now!');
+  static String get aapne => _t('åpne', 'open');
+  static String get iDisken => _t('i disken', 'at the counter');
+  static String get snart => _t('snart!', 'soon!');
+  static String get tilKlar => _t('til klar', 'until ready');
+  static String get tilDora => _t('til døra', 'to your door');
+  static String semantikk(String navn, String? tid) => _t(
+    'Bestillingen din: $navn${tid == null ? '' : ', $tid igjen'}. Trykk for å åpne sporingen.',
+    'Your order: $navn${tid == null ? '' : ', $tid left'}. Tap to open tracking.',
+  );
 }
 
 /// The order under way, as Hjem last heard it from `home-track-order`
@@ -144,8 +175,8 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
     final navn = finner
         ? languages.ops_dispatch_finding_title
         : !hent && d.klar && s == 1
-        ? 'Klar'
-        : (hent ? const ['Bekreftet', 'Tilberedes', 'Klar for henting', 'Hentet'] : const ['Bekreftet', 'Tilberedes', 'På vei', 'Levert'])[s];
+        ? _LiveCopy.klar
+        : _LiveCopy.stadier(hent)[s];
     String mmss(int v) => '${(v ~/ 60).toString().padLeft(2, '0')}:${(v % 60).toString().padLeft(2, '0')}';
     final ring = finner
         ? 0.0
@@ -162,22 +193,22 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
         ? 'store'
         : 'bike';
     final tid = ferdig
-        ? (hent ? 'Hentet!' : 'Levert!')
+        ? (hent ? _LiveCopy.hentetUtrop : _LiveCopy.levertUtrop)
         : klar
-        ? 'Klar nå!'
+        ? _LiveCopy.klarNaa
         : mmss(rest);
     final sub = ferdig
-        ? 'åpne'
+        ? _LiveCopy.aapne
         : klar
-        ? 'i disken'
+        ? _LiveCopy.iDisken
         : snart
-        ? 'snart!'
-        : (hent ? 'til klar' : 'til døra');
+        ? _LiveCopy.snart
+        : (hent ? _LiveCopy.tilKlar : _LiveCopy.tilDora);
     final gront = ferdig || klar;
 
     return Semantics(
       button: true,
-      label: 'Bestillingen din: $navn${gront ? '' : ', $tid igjen'}. Trykk for å åpne sporingen.',
+      label: _LiveCopy.semantikk(navn, gront ? null : tid),
       child: GestureDetector(
         onTap: () => widget.onTap(_deler()),
         child: ValueListenableBuilder<bool>(
