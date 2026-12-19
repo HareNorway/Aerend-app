@@ -74,6 +74,10 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
   final GlobalKey _mineKey = GlobalKey();
   bool _loading = true;
 
+  /// V2-NET-01: neither the balance nor the shelf came back (offline, 5xx) — the page said «0 poeng» and Ægil
+  /// velger «UTSOLGT» as if that were true; it now says it could not load and offers «Prøv igjen».
+  bool _feilet = false;
+
   /// Points plan Step 12: open premiekuponger from Ukens led.
   List<PremieVoucher> _kuponger = const [];
 
@@ -93,6 +97,7 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
       _regler = r[3] as PointsRules? ?? _regler;
       _balance = r[0] as PointsBalance?;
       _shelf = r[1] as Premiehylla?;
+      _feilet = _balance == null && _shelf == null;
       // Customer Step 12: a cancelled claim (the points came back) is not a prize of yours any more.
       _claims = kDebugMode && HjemHarness.hyllaTom ? const [] : ((r[2] as List<PrizeClaim>?) ?? const []).where((c) => c.state != 'cancelled').toList();
       _loading = false;
@@ -357,7 +362,11 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
                         CssShadow.inset(0, 0, 0, 1, Color.fromRGBO(255, 255, 255, .12)),
                         CssShadow(0, -24, 50, -18, Color.fromRGBO(4, 18, 26, .8)),
                       ], LysPalett.arkskygge),
-                      child: _loading ? const Center(child: CircularProgressIndicator(color: BergenTokens.mint)) : _body(),
+                      child: _loading
+                          ? const Center(child: CircularProgressIndicator(color: BergenTokens.mint))
+                          : _feilet
+                          ? _feil(context)
+                          : _body(),
                     ),
                   ),
                   // The nav pill stays fjord in both modes.
@@ -370,7 +379,7 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
                       children: [
                         HyllaTilbake(onTap: () => Navigator.of(context).maybePop()),
                         const Spacer(),
-                        HyllaPoengPille(poeng: _points),
+                        if (!_feilet) HyllaPoengPille(poeng: _points),
                       ],
                     ),
                   ),
@@ -382,6 +391,51 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
       ),
     );
   }
+
+  /// V2-NET-01: the shelf could not be read — said as Butikken's «Fikk ikke hentet butikken» (V1-NET-02).
+  Widget _feil(BuildContext context) => Center(
+    key: const Key('v2_hylla_feil'),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            A4MegCopy.v2_hylla_feil_title,
+            textAlign: TextAlign.center,
+            style: jakarta(19, em: -.02, height: 1.15, color: context.aeM(Colors.white, LysPalett.tittel)),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            A4MegCopy.v2_hylla_feil_text,
+            textAlign: TextAlign.center,
+            style: inter(13, weight: FontWeight.w600, height: 1.45, color: context.aeM(const Color.fromRGBO(255, 255, 255, .7), LysPalett.sekundar)),
+          ),
+          const SizedBox(height: 16),
+          AePress(
+            onTap: () {
+              setState(() {
+                _feilet = false;
+                _loading = true;
+              });
+              _load();
+            },
+            child: Container(
+              key: const Key('v2_hylla_feil_cta'),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                // The shelf's own mint (the goal chip on a prize card): A6F8DD → 3CC79F on a 23946F ledge.
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA6F8DD), Color(0xFF3CC79F)]),
+                boxShadow: const [BoxShadow(color: Color(0xFF23946F), offset: Offset(0, 3))],
+              ),
+              child: Text(A4MegCopy.v2_hylla_feil_cta, style: jakarta(13.5, color: const Color(0xFF0F2A33))),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _body() {
     final b = _balance;

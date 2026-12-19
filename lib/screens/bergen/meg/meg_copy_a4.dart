@@ -583,6 +583,10 @@ abstract final class A4MegCopy {
   static String a4_hylla_hent_for(int n) => 'Hent for ${_nf(n)} poeng';
   static String a4_hylla_hentet(String name) => '$name ligger under Mine premier';
   static const String a4_hylla_feil = 'Kunne ikke hente premien akkurat nå.';
+  // V2-NET-01: the shelf could not be read (offline, 5xx).
+  static String get v2_hylla_feil_title => _t('Fikk ikke hentet premiehylla', 'Could not load the prize shelf');
+  static String get v2_hylla_feil_text => _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
+  static String get v2_hylla_feil_cta => _t('Prøv igjen', 'Try again');
   static const String a4_hylla_baat_linje = 'Båten din legges i Vågen på Hjem, med navnet på skroget. Navnet blir sett over av et menneske før båten legges ut.';
   static const String a4_hylla_baat_hint = 'Gi båten et navn';
   static const String a4_hylla_baat_skjer = 'Båten din legges i Vågen';
