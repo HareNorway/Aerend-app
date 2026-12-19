@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
+import 'package:aerend_customer/screens/bergen/kasse/kasse_copy.dart';
 import 'package:aerend_customer/screens/bergen/meg/kvitteringer_screen.dart';
 
 import '../a3/a3_fakes.dart';
@@ -62,5 +63,14 @@ void main() {
     await tester.pumpWidget(_app(_Kunde(const [])));
     await tester.pump();
     expect(find.byKey(const Key('ops-kv-ingen')), findsOneWidget);
+  });
+
+  // V2-ORE-02: the sign was counted as a digit, so a credit note read «- 120 kr».
+  test('KasseCopy.kr: the minus sign is not a digit', () {
+    expect(KasseCopy.kr(-120), '-120 kr');
+    expect(KasseCopy.kr(-120000), '-120 000 kr');
+    expect(KasseCopy.kr(-1299.5), '-1 299,50 kr');
+    expect(KasseCopy.kr(-0.5), '-0,50 kr');
+    expect(KasseCopy.kr(1299), '1 299 kr');
   });
 }

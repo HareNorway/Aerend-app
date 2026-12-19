@@ -293,6 +293,9 @@ abstract final class KasseCopy {
 
   /// `l.pris.toLocaleString('nb-NO')` — 1 360, no decimals unless needed.
   static String tall(num v) {
+    // V2-KON-04: the sign is written first and not counted as a digit
+    // (−120 came out as «- 120», −120 000 as «- 120 000»).
+    if (v < 0) return '-${tall(-v)}';
     final whole = v == v.roundToDouble();
     final s = whole ? v.toInt().toString() : v.toStringAsFixed(2);
     final parts = s.split('.');
