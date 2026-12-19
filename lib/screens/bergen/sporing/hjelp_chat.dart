@@ -216,10 +216,14 @@ class _SupportChatState extends State<_SupportChat> {
     final chips = s.chips;
     final human = s.erMenneske;
     final navn = human ? s.menneske! : ''; // 03 test pass (CUS-B09): the whole name
+    // V2-HJ-02: with the keyboard up the thread gives way (the head, the chips and the field keep their room).
+    final mq = MediaQuery.of(context);
+    final tastatur = mq.viewInsets.bottom;
+    final traadMaks = tastatur > 0 ? (mq.size.height - mq.padding.top - tastatur - 340).clamp(120.0, 340.0) : 340.0;
     return [
       const SizedBox(height: 12),
       ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 340),
+        constraints: BoxConstraints(maxHeight: traadMaks),
         // A short thread: one column, so the scroll always knows its end.
         child: SingleChildScrollView(
           key: const Key('a1_hjelp_chat_traad'),

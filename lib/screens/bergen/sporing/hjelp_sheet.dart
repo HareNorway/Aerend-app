@@ -565,7 +565,9 @@ class _HjelpScreenState extends State<HjelpScreen> {
         ], const [CssSolid(LysPalett.ark)]),
         shadows: context.aeM([CssShadow.inset(0, 1.5, 0, 0, rgba(255, 255, 255, .95)), CssShadow(0, -24, 50, -20, rgba(15, 31, 43, .55))], LysPalett.arkskygge),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: mq.size.height * .86),
+          // V2-HJ-02: never taller than the room between the status bar and the keyboard (the keyboard's height is
+          // padding under this box; with .86 alone a long chat pushed the back key and title under the status bar).
+          constraints: BoxConstraints(maxHeight: math.max(160.0, math.min(mq.size.height * .86, mq.size.height - mq.padding.top - 12 - (22 + math.max(bunn - 8, 0))))),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

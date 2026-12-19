@@ -183,6 +183,38 @@ void main() {
     expect(SupportStore.instance.sakFor(280)?.problemId, 41);
   });
 
+  testWidgets('V2-HJ-02: a long chat with the keyboard up keeps the back key and title under the status bar', (tester) async {
+    // iPhone 17 Pro Max: 440×956, status bar 62, keyboard 336.
+    tester.view.physicalSize = const Size(440, 956);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewInsets);
+    await _login();
+    final api = _Api(rows: [_ordre(280, 'picked_up')]);
+    SupportStore.instance.reset(api: api);
+    await tester.pumpWidget(MaterialApp(home: HjelpScreen(api: api, initial: HjelpState.chat)));
+    await settle(tester);
+    for (var i = 0; i < 4; i++) {
+      await tester.enterText(find.byKey(const Key('a1_hjelp_chat_felt')), 'Hvor lang tid tar det nå, spørsmål nummer $i?');
+      await tester.tap(find.byKey(const Key('a1_hjelp_chat_send')));
+      await svar(tester);
+    }
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final tilbake = tester.getRect(find.byKey(const Key('a1_sporing_hjelp_tilbake')));
+    expect(tilbake.top, greaterThanOrEqualTo(62), reason: 'back key under the status bar: $tilbake');
+    final felt = tester.getRect(find.byKey(const Key('a1_hjelp_chat_felt')));
+    expect(felt.bottom, lessThanOrEqualTo(956 - 336), reason: 'field above the keyboard: $felt');
+    // Keyboard down: the thread has its full 340 again.
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await settle(tester);
+    expect(tester.getSize(find.byKey(const Key('a1_hjelp_chat_traad'))).height, 340);
+  });
+
   testWidgets('«Snakk med et menneske» queues once; a person who takes over is named', (tester) async {
     phone(tester);
     await _login();
