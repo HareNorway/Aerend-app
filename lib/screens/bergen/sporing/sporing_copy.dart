@@ -338,6 +338,11 @@ abstract final class SporingCopy {
   static String get a1_sporing_takk_vurdering => languages.ops_sporing_takk_vurdering;
   static String get a1_sporing_noe_galt => languages.ops_sporing_noe_galt;
   static String get a1_sporing_ikke_funnet => languages.ops_sporing_ikke_funnet;
+
+  /// V1-NET-04: no tracking yet and the read failed on the way (offline, 5xx) — not «Fant ikke bestillingen».
+  static String get v1_sporing_feil_title => _t('Fikk ikke hentet bestillingen', 'Could not load your order');
+  static String get v1_sporing_feil_text => _t('Sjekk nettet. Vi prøver igjen av oss selv.', 'Check your connection. We keep trying.');
+  static String get v1_sporing_feil_cta => _t('Prøv igjen', 'Try again');
   static String get a1_sporing_laster => languages.ops_sporing_laster;
 
   // ── demo panel ──────────────────────────────────────────────────────────

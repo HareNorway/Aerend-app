@@ -34,6 +34,7 @@ import '../../../data/points/points_rules.dart';
 import '../../../networking/ops/ops_butikk_api.dart';
 import '../../../networking/ops/cus_api.dart';
 import '../../../networking/ops/ops_customer_api.dart';
+import '../../../networking/api_exceptions.dart' show UnauthorisedException;
 import '../../../utils/utils.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../../common/auth/launch/lf_css.dart';
@@ -123,11 +124,18 @@ class SporingScreen extends StatefulWidget {
   State<SporingScreen> createState() => _SporingScreenState();
 }
 
+/// V1-NET-04: only «not yours / no such order» (403 / 404, the API helper's «…: 403») or no login is «Fant ikke
+/// bestillingen»; a read that failed on the way (offline, a timeout, a 5xx) is not.
+bool sporingIkkeFunnet(Object e) => e is UnauthorisedException || (e is String && RegExp(r': 40[34]$').hasMatch(e));
+
 class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool _routeRead = false;
   int _id = 0;
   OpsTracking? _t;
   bool _missing = false;
+
+  /// V1-NET-04: nothing shown yet and the last read failed on the way (offline, a timeout, a 5xx). The poll goes on.
+  bool _lastFeilet = false;
   bool _offline = false;
   bool _forceOffline = false;
   Timer? _timer;
@@ -484,10 +492,14 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         return;
       }
       _anvend(json);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        if (_t == null) _missing = true;
+        if (_t == null) {
+          final ikke = sporingIkkeFunnet(e);
+          _missing = ikke;
+          _lastFeilet = !ikke;
+        }
         _offline = true;
       });
     }
@@ -527,6 +539,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         }
         _offline = false;
         _missing = false;
+        _lastFeilet = false;
         final iw = next.raw['issue_window'];
         _issueWindow = iw is Map && iw['open'] == true;
         if (iw is Map && iw['sla_minutes'] is num) _issueSla = (iw['sla_minutes'] as num).toInt();
@@ -1193,6 +1206,47 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
             SporingCopy.a1_sporing_ikke_funnet,
             key: const Key('a1_sporing_ikke_funnet'),
             style: inter(13, weight: FontWeight.w700),
+          ),
+        ),
+      );
+    }
+    if (_lastFeilet && t == null) {
+      return Scaffold(
+        backgroundColor: BergenTokens.tealDeep,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: Colors.white,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: Center(
+          child: Padding(
+            key: const Key('v1_sporing_feil'),
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(SporingCopy.v1_sporing_feil_title, textAlign: TextAlign.center, style: inter(17, weight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text(
+                  SporingCopy.v1_sporing_feil_text,
+                  textAlign: TextAlign.center,
+                  style: inter(13, weight: FontWeight.w600, color: const Color(0xA8FFFFFF)),
+                ),
+                const SizedBox(height: 16),
+                TextButton(
+                  key: const Key('v1_sporing_feil_cta'),
+                  onPressed: _refresh,
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFFE0662C),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: Text(SporingCopy.v1_sporing_feil_cta, style: inter(13.5, weight: FontWeight.w800)),
+                ),
+              ],
+            ),
           ),
         ),
       );
