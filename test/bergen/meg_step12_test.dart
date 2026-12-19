@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +15,7 @@ import 'package:aerend_customer/screens/bergen/poeng/poeng_copy.dart';
 import 'package:aerend_customer/screens/bergen/kit/butikk_bilder.dart';
 import 'package:aerend_customer/screens/bergen/meg/bestillinger_screen.dart';
 import 'package:aerend_customer/screens/bergen/meg/favoritter_screen.dart';
+import 'package:aerend_customer/screens/bergen/kasse/kasse_sheets.dart' show kBetApple, kBetGoogle, kBetKort, kBetVipps, kPrefBetaling, kasseValgtBetaling;
 import 'package:aerend_customer/screens/bergen/meg/konto_screen.dart';
 import 'package:aerend_customer/screens/bergen/meg/meg_copy_a4.dart';
 import 'package:aerend_customer/screens/bergen/meg/meg_sheets.dart';
@@ -512,7 +514,8 @@ void main() {
     expect(find.text('Vipps'), findsOneWidget);
     expect(find.textContaining('412 34 567'), findsNothing);
     expect(find.text('Visa •• 4412'), findsOneWidget);
-    expect(find.text('Apple Pay'), findsOneWidget);
+    // V2-KON-01: the wallet row is Apple Pay on iOS, Google Pay on Android (the test platform).
+    expect(find.text(defaultTargetPlatform == TargetPlatform.iOS ? 'Apple Pay' : 'Google Pay'), findsOneWidget);
     expect(find.byKey(const Key('konto-logg-ut')), findsOneWidget);
 
     // A radio makes the address the delivery address.
@@ -524,6 +527,20 @@ void main() {
     await tester.tap(find.byKey(const Key('konto-rolig')));
     await settle(tester);
     expect(A3Services.reducedMotion.value, isTrue);
+
+    // V2-KON-01: the payment rows pick the method Kassen uses (they did nothing before).
+    await prefSetInt(kPrefBetaling, 0);
+    expect(kasseValgtBetaling(), kBetVipps, reason: 'nothing chosen yet = Vipps');
+    await tester.ensureVisible(find.byKey(const Key('konto-bet-wallet')));
+    await tester.tap(find.byKey(const Key('konto-bet-wallet')));
+    await settle(tester);
+    expect(prefGetInt(kPrefBetaling), defaultTargetPlatform == TargetPlatform.iOS ? kBetApple : kBetGoogle);
+    await tester.tap(find.text('Visa •• 4412'));
+    await settle(tester);
+    expect(prefGetInt(kPrefBetaling), kBetKort);
+    await tester.tap(find.byKey(const Key('konto-bet-vipps')));
+    await settle(tester);
+    expect(kasseValgtBetaling(), kBetVipps);
   });
 
   testWidgets('Konto «Nytt fra Ærend» follows the feed, and a failed save is put back (Step 9)', (tester) async {

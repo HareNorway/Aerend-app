@@ -3,6 +3,7 @@ import '../insights/innsikt_samtykke.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -31,6 +32,7 @@ import '../sporing/hjelp_sheet.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import 'konto_utseende.dart';
+import '../kasse/kasse_sheets.dart' show kBetVipps, kBetKort, kBetApple, kBetGoogle, kPrefBetaling, kasseValgtBetaling, kasseBetalingNavn;
 
 /// «Varsler om krysningen · Live på låseskjermen» off — the order's lock-screen card ([NtfLiveCard.av]).
 const String kPrefA3KrysningAv = NtfLiveCard.prefAv;
@@ -69,6 +71,9 @@ class _KontoScreenState extends State<KontoScreen> {
 
   /// Kunde Glatt D5: «Vibrasjon» (default on).
   bool _vib = true;
+
+  /// V2-KON-01: the chosen payment method (`kBet…`), the same one Kassen uses (design `velgBet`).
+  int _bet = kasseValgtBetaling();
   int _valgt = 0;
   List<AddressListItem> _adresser = const [];
   List<String> _kort = const [];
@@ -142,6 +147,15 @@ class _KontoScreenState extends State<KontoScreen> {
   }
 
   /// The same as picking it in Velg leveringsadresse.
+  /// Apple Pay on iOS, Google Pay on Android (as Kassen's Betaling sheet).
+  int get _wallet => defaultTargetPlatform == TargetPlatform.android ? kBetGoogle : kBetApple;
+
+  void _velgBet(int type) {
+    if (_bet == type) return;
+    setState(() => _bet = type);
+    prefSetInt(kPrefBetaling, type);
+  }
+
   Future<void> _velg(AddressListItem a) async {
     setState(() => _valgt = a.addressId);
     await prefSetInt(prefNewDeliveryAddressId, a.addressId);
@@ -223,12 +237,20 @@ class _KontoScreenState extends State<KontoScreen> {
               key: const Key('konto-betaling'),
               child: Column(
                 children: [
-                  const _Rad(tittel: vipps, under: A3MegCopy.a3_meg_konto_vipps_std, radio: true),
+                  _Rad(key: const Key('konto-bet-vipps'), tittel: vipps, under: A3MegCopy.a3_meg_konto_vipps_std, radio: _bet == kBetVipps, onTap: () => _velgBet(kBetVipps)),
+                  // V2-KON-01: a card row picks the card; tapped again (already chosen) it opens the cards.
                   for (final k in _kort)
-                    _Rad(tittel: k, under: KontoTekst.kortUnder, radio: false, onTap: () => _lagret ? _push(BetalingScreen(api: widget.cusApi)) : MegSheets.kortIKassen(context)),
+                    _Rad(tittel: k, under: KontoTekst.kortUnder, radio: _bet == kBetKort, onTap: () => _bet == kBetKort ? (_lagret ? _push(BetalingScreen(api: widget.cusApi)) : MegSheets.kortIKassen(context)) : _velgBet(kBetKort)),
                   if (_kort.isEmpty)
                     _Rad(key: const Key('konto-kort'), tittel: KontoTekst.leggKort, pluss: true, onTap: () => _lagret ? _push(BetalingScreen(api: widget.cusApi)) : MegSheets.kortIKassen(context)),
-                  const _Rad(tittel: KontoTekst.applePay, under: KontoTekst.applePaySub, radio: false, siste: true),
+                  _Rad(
+                    key: const Key('konto-bet-wallet'),
+                    tittel: kasseBetalingNavn(_wallet),
+                    under: _wallet == kBetApple ? KontoTekst.applePaySub : null,
+                    radio: _bet == _wallet,
+                    siste: true,
+                    onTap: () => _velgBet(_wallet),
+                  ),
                 ],
               ),
             ),

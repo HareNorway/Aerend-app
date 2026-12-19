@@ -442,6 +442,11 @@ class KasseArkHode extends StatelessWidget {
 /// Pay (4) and Google Pay (5) take the card path, where Stripe offers them.
 const kBetVipps = 3, kBetKort = 2, kBetApple = 4, kBetGoogle = 5;
 
+/// The customer's chosen payment method (one of the `kBet…`), shared by Kassen and
+/// Meg › Konto › Betaling (V2-KON-01). 0 = not chosen yet → Vipps.
+const String kPrefBetaling = 'kasse_betaling';
+int kasseValgtBetaling() => prefGetInt(kPrefBetaling) > 0 ? prefGetInt(kPrefBetaling) : kBetVipps;
+
 String kasseBetalingNavn(int type) {
   return switch (type) {
     kBetVipps => KasseCopy.a1_kasse_bet_vipps,

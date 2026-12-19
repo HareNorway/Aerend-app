@@ -306,8 +306,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   bool _pickup = false;
   KasseSlot? _slot;
   /// 03 test pass (A12 retest): the customer's last choice is kept between Kassen visits (it went back to Vipps).
-  int _paymentType = prefGetInt(_prefBetaling) > 0 ? prefGetInt(_prefBetaling) : 3;
-  static const String _prefBetaling = 'kasse_betaling';
+  int _paymentType = kasseValgtBetaling();
   int _tip = 0;
 
   /// Onboarding Step 7: tips «Eget beløp» (text as typed, '' = the chips rule).
@@ -522,6 +521,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   Future<void> reload() => _load();
 
   Future<void> _load() async {
+    // V2-KON-01: Meg › Konto may have changed the method while this tab sat alive.
+    if (kasseValgtBetaling() != _paymentType) setState(() => _paymentType = kasseValgtBetaling());
     var cart = await _api.cart();
     // Bug-10: a − / + still on its way — the screen's numbers win until the queue settles (it loads again then).
     if (_sync.busy) return;
@@ -1148,7 +1149,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     final chosen = await showBetalingSheet(context, selected: _paymentType);
     if (chosen != null && mounted) {
       setState(() => _paymentType = chosen);
-      prefSetInt(_prefBetaling, chosen);
+      prefSetInt(kPrefBetaling, chosen);
       Insights.i.track('payment.method_chosen', <String, Object?>{'method': _insightsMetode(chosen)});
     }
   }
