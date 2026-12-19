@@ -294,7 +294,9 @@ abstract final class AiArk {
           Navigator.of(ctx).pop('samtykke:$valgt');
         },
       ),
-      secondary: MegArkButton(key: const Key('cus-ai-inngang-qr'), label: AiCopy.cus_ai_vis_qr, onTap: () => Navigator.of(context).pop('qrAnnen:$valgt')),
+      // V2-AI-06: Siri lives on this phone — no QR (design `I · Siri`: «Legg til alle snarveier» alone). Built with the
+      // sheet, so picking the Siri chip takes the key away.
+      secondaryBuilder: (ctx) => valgt == 'Siri' ? null : MegArkButton(key: const Key('cus-ai-inngang-qr'), label: AiCopy.cus_ai_vis_qr, onTap: () => Navigator.of(context).pop('qrAnnen:$valgt')),
     );
   }
 

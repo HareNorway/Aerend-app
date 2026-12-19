@@ -299,6 +299,21 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('V2-AI-06: the entry offers «Vis QR-kode» for Claude, not for Siri (also after switching the chip)', (tester) async {
+    phone(tester, h: 3200);
+    await tester.pumpWidget(_host((c) => AiArk.flyt(c, 'inngang', navn: 'Claude')));
+    await open(tester);
+    expect(find.byKey(const Key('cus-ai-inngang-qr')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('cus-ai-chip-siri')));
+    await tester.tap(find.byKey(const Key('cus-ai-chip-siri')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AiCopy.cus_ai_siri_alle), findsOneWidget);
+    expect(find.byKey(const Key('cus-ai-inngang-qr')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('aiVelg lists the four with Koble til / Bestill; aiFeil ikkeKoblet → samtykke', (tester) async {
     phone(tester);
     cus.links = [AiStore.harnessLink('Claude')];
