@@ -77,6 +77,7 @@ class _Ordre {
   num avgift(num linjesum) => (raw['service_fee'] as num?) ?? (sum - linjesum - levering - tips);
   String get state => '${raw['state'] ?? ''}';
   String get stageLabel => '${raw['stage_label'] ?? ''}';
+  int get stage => (raw['stage'] as num?)?.toInt() ?? 0;
   bool get betalt => raw['paid'] == true;
   bool get levert => state == 'delivered' || state == 'completed';
   bool get avbestilt => state == 'cancelled';
@@ -314,16 +315,16 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
   /// which the case does not carry, so it is left out.
   _Status _status(_Ordre o, {bool medSak = true}) {
     final sak = medSak ? SupportStore.instance.sakFor(o.id) : null;
-    if (sak != null && sak.loest) return const _Status(OhCopy.sakLoest, gull: true, ikon: _ikSkjold);
+    if (sak != null && sak.loest) return _Status(OhCopy.sakLoest, gull: true, ikon: _ikSkjold);
     if (o.levert || (o.hent && o.state == 'picked_up')) return _Status(o.hent ? OhCopy.hentet : OhCopy.levert);
-    if (o.avbestilt) return const _Status(OhCopy.avbestilt, oransje: true, ikon: _ikKryss);
+    if (o.avbestilt) return _Status(OhCopy.avbestilt, oransje: true, ikon: _ikKryss);
     // Dispatch v1 (CONTRACT §1.3): «Finner bud» while a courier is being found; booked is confirmed. Neither says a
     // courier is on the way (D25).
     // v3 Step 9 (D37, guide §9): a scheduled order is «Bekreftet» from the start, never «Finner bud».
     final planlagt = BudForKjokken.planlagt(o.raw);
     if (o.state == 'booking' && !planlagt) return _Status(KasseCopy.dsp_finner_tittel);
     if (o.state == 'booked' || (o.state == 'booking' && planlagt)) return _Status(OhCopy.tid[1]);
-    return _Status(o.stageLabel.isEmpty ? OhCopy.paaVei : o.stageLabel);
+    return _Status(o.stageLabel.isEmpty ? OhCopy.paaVei : SporingCopy.stadieEtikett(o.stageLabel, stage: o.stage, pickup: o.hent));
   }
 
   @override
@@ -943,7 +944,7 @@ Widget _arkKort({required Widget child, EdgeInsets padding = const EdgeInsets.fr
 /// «Ordre · status» (L9862): the mint glow, the status chip and the day, and
 /// the five steps on the rail (`ordFyll .9s .15s`, steps `bpFlisInn`).
 class _StatusKort extends StatelessWidget {
-  const _StatusKort({required this.status, required this.dato, required this.ferdig, required this.avbestilt, this.steg = OhCopy.tid});
+  const _StatusKort({required this.status, required this.dato, required this.ferdig, required this.avbestilt, required this.steg});
   final List<String> steg;
   final String status;
   final String dato;
@@ -1390,55 +1391,78 @@ class OhTilbake extends StatelessWidget {
   );
 }
 
-/// Copy for Ordrehistorikk.
+/// Copy for Ordrehistorikk. V1 Step 9 (English sweep): the screen followed Norwegian only; it follows the language now.
 abstract final class OhCopy {
-  static const String tittel = 'Ordrehistorikk';
-  static String under(int n, int kr) => kr > 0 ? '${antBestillinger(n)} · ${_nf(kr)} Ærend Poeng opptjent' : antBestillinger(n);
-  static const String tom = 'Ingen bestillinger ennå';
-  static const String tomSub = 'Når du har bestilt, ligger alt her, klart til å bestilles igjen.';
-  static const String bestillIgjen = 'Bestill igjen';
-  static String get delKvittering => resolveSelectedLanguage() == 'en' ? 'Share receipt' : 'Del kvittering';
-  static const String dineFaste = 'Dine faste';
-  static String bestillIgjenSum(num kr) => 'Bestill igjen · ${OhCopy.kr(kr)}';
-  static String antBestillinger(int n) => '$n ${n == 1 ? 'bestilling' : 'bestillinger'}';
-  static String antVarer(int n) => '$n ${n == 1 ? 'vare' : 'varer'}';
-  static String antFra(int n, String butikk) => '${antVarer(n)} fra $butikk';
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  static String get tittel => _t('Ordrehistorikk', 'Order history');
+  static String under(int n, int kr) => kr > 0 ? '${antBestillinger(n)} · ${_nf(kr)} ${_t('Ærend Poeng opptjent', 'Ærend Points earned')}' : antBestillinger(n);
+  static String get tom => _t('Ingen bestillinger ennå', 'No orders yet');
+  static String get tomSub => _t('Når du har bestilt, ligger alt her, klart til å bestilles igjen.', 'Once you have ordered, it all lives here, ready to order again.');
+  static String get bestillIgjen => _t('Bestill igjen', 'Order again');
+  static String get delKvittering => _t('Del kvittering', 'Share receipt');
+  static String get dineFaste => _t('Dine faste', 'Your regulars');
+  static String bestillIgjenSum(num kr) => '$bestillIgjen · ${OhCopy.kr(kr)}';
+  static String antBestillinger(int n) => _t('$n ${n == 1 ? 'bestilling' : 'bestillinger'}', '$n ${n == 1 ? 'order' : 'orders'}');
+  static String antVarer(int n) => _t('$n ${n == 1 ? 'vare' : 'varer'}', '$n ${n == 1 ? 'item' : 'items'}');
+  static String antFra(int n, String butikk) => _t('${antVarer(n)} fra $butikk', '${antVarer(n)} from $butikk');
   /// V1-HIS-01: money as the receipt shows it (`KasseCopy.kr`): «150 kr», «149,50 kr»;
   /// no rounding to whole kroner. Snapped to øre first so float noise reads «10 kr», not «10,00 kr».
   static String kr(num n) {
     final ore = (n * 100).round() / 100;
     return ore < 0 ? '-${KasseCopy.kr(-ore)}' : KasseCopy.kr(ore);
   }
-  static String kroner(int n) => '+$n poeng';
-  static const String kronerNavn = 'Ærend-poeng';
-  static const String betalt = 'betalt';
-  static const String arkLinje = 'Kvittering og status for bestillingen';
-  static const String levert = 'Levert';
-  static const String avbestilt = 'Avbestilt';
-  static const String paaVei = 'På vei';
-  static const String sakLoest = 'Sak løst';
-  static const String kvittering = 'Kvittering';
-  static const String levering = 'Levering';
-  static const String leveringPremie = 'Levering · Gratis levering-premie';
-  static const String totalt = 'Totalt';
-  static const List<String> tid = ['Bestilt', 'Bekreftet', 'Tilberedes', 'På vei', 'Levert'];
-  static const List<String> tidHent = ['Bestilt', 'Bekreftet', 'Tilberedes', 'Klar', 'Hentet'];
+  static String kroner(int n) => _t('+$n poeng', '+$n points');
+  static String get kronerNavn => _t('Ærend-poeng', 'Ærend points');
+  static String get betalt => _t('betalt', 'paid');
+  static String get arkLinje => _t('Kvittering og status for bestillingen', 'Receipt and status for the order');
+  static String get levert => _t('Levert', 'Delivered');
+  static String get avbestilt => _t('Avbestilt', 'Cancelled');
+  static String get paaVei => _t('På vei', 'On its way');
+  static String get sakLoest => _t('Sak løst', 'Case resolved');
+  static String get kvittering => _t('Kvittering', 'Receipt');
+  static String get levering => _t('Levering', 'Delivery');
+  static String get leveringPremie => _t('Levering · Gratis levering-premie', 'Delivery · Free delivery prize');
+  static String get totalt => _t('Totalt', 'Total');
+  static List<String> get tid => _en ? const ['Ordered', 'Confirmed', 'Preparing', 'On its way', 'Delivered'] : const ['Bestilt', 'Bekreftet', 'Tilberedes', 'På vei', 'Levert'];
+  static List<String> get tidHent => _en ? const ['Ordered', 'Confirmed', 'Preparing', 'Ready', 'Picked up'] : const ['Bestilt', 'Bekreftet', 'Tilberedes', 'Klar', 'Hentet'];
   static List<String> tidFor(bool hent) => hent ? tidHent : tid;
-  static const String hentet = 'Hentet';
-  static String lagtIKurven(int n, String butikk) => '$n ${n == 1 ? 'linje' : 'linjer'} fra $butikk lagt i kurven';
+  static String get hentet => _t('Hentet', 'Picked up');
+  static String lagtIKurven(int n, String butikk) => _t('$n ${n == 1 ? 'linje' : 'linjer'} fra $butikk lagt i kurven', '$n ${n == 1 ? 'line' : 'lines'} from $butikk added to the basket');
 
   static const List<String> _mnd = ['Januar', 'Februar', 'Mars', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Desember'];
   static const List<String> _dag = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'];
   static const List<String> _mndKort = ['jan.', 'feb.', 'mars', 'apr.', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'];
+  static const List<String> _mndEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  static const List<String> _dagEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  static const List<String> _mndKortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  static String maaned(DateTime d) => DateTime.now().year == d.year ? _mnd[d.month - 1] : '${_mnd[d.month - 1]} ${d.year}';
+  static String maaned(DateTime d) {
+    final m = (_en ? _mndEn : _mnd)[d.month - 1];
+    return DateTime.now().year == d.year ? m : '$m ${d.year}';
+  }
 
-  /// «i dag», «i går», «tirsdag», «forrige tirsdag», «12. sep.».
+  /// «i dag», «i går», «tirsdag», «forrige tirsdag», «12. sep.» (English: «today», «yesterday», «Tuesday», «last Tuesday», «12 Sep»).
   static String dag(DateTime d) {
     final n = DateTime.now();
     final idag = DateTime(n.year, n.month, n.day);
     final dd = DateTime(d.year, d.month, d.day);
     final diff = idag.difference(dd).inDays;
+    if (_en) {
+      if (diff <= 0) return 'today';
+      if (diff == 1) return 'yesterday';
+      if (diff < 7) return _dagEn[d.weekday - 1];
+      if (diff < 14) return 'last ${_dagEn[d.weekday - 1]}';
+      return '${d.day} ${_mndKortEn[d.month - 1]}';
+    }
     if (diff <= 0) return 'i dag';
     if (diff == 1) return 'i går';
     if (diff < 7) return _dag[d.weekday - 1];

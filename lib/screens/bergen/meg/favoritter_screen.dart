@@ -1295,7 +1295,8 @@ abstract final class FavTekst {
   static String min(int min) => '$min min';
   static String levering(double kr) => 'Levering ${kr.round()} kr';
   static const String gratisLevering = 'Gratis levering';
-  static String sistBestilt(String dag) => 'SIST BESTILT · ${dag.toUpperCase()}';
+  /// V1 Step 9: [dag] is `OhCopy.dag`, which follows the language now; the words around it follow it too.
+  static String sistBestilt(String dag) => '${resolveSelectedLanguage() == 'en' ? 'LAST ORDERED' : 'SIST BESTILT'} · ${dag.toUpperCase()}';
   static String kr(num v) => '${v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} kr';
   static String bestillIgjen(double sum) => 'Bestill igjen · ${kr(sum)}';
   static const String lagtIKurvenKort = 'Lagt i kurven ✓';

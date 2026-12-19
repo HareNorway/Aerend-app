@@ -183,7 +183,7 @@ abstract final class A4MegCopy {
   static String get a4_meg_nytt => _t('Nytt fra butikkene', 'News from the shops');
   static String get a4_meg_bli_kjent => _t('Bli kjent med Ærend', 'Get to know Ærend');
   static String get a4_meg_bli_kjent_sub => _t('Ægil-runden · fem stopp i appen', 'The Ægil tour · five stops in the app');
-  /// «i dag» / «today» for the Ordrehistorikk row (OhCopy.dag is Norwegian-only, as that screen).
+  /// «i dag» / «today» for the Ordrehistorikk row (English: its own short forms; Norwegian: OhCopy.dag as given).
   static String sistDag(DateTime d, String nb) {
     if (!_en) return nb;
     final n = DateTime.now();
