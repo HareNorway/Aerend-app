@@ -83,6 +83,9 @@ class _KontoScreenState extends State<KontoScreen> {
   List<AddressListItem> _adresser = const [];
   List<String> _kort = const [];
 
+  /// V2-NET-04: the address / card list did not answer (offline, 5xx) — not «none»: a retry row, not only «Legg til».
+  bool _adrFeil = false, _kortFeil = false;
+
   @override
   void initState() {
     super.initState();
@@ -126,8 +129,11 @@ class _KontoScreenState extends State<KontoScreen> {
     final k = _lagret ? (await (widget.cusApi ?? CusApi()).savedCards())?.map((c) => c.navn).toList() : await a3Try(() => A3Services.cards());
     if (!mounted) return;
     setState(() {
-      _adresser = a ?? const [];
-      _kort = k ?? const [];
+      // V2-NET-04: a failed answer keeps what was shown and says so.
+      _adrFeil = a == null;
+      _kortFeil = k == null;
+      if (a != null) _adresser = a;
+      if (k != null) _kort = k;
     });
   }
 
@@ -243,6 +249,8 @@ class _KontoScreenState extends State<KontoScreen> {
                       radio: a.addressId == valgt,
                       onTap: () => _velg(a),
                     ),
+                  if (_adrFeil && _adresser.isEmpty)
+                    _Rad(key: const Key('v2_konto_adr_feil'), tittel: KontoTekst.adrFeil, under: KontoTekst.provIgjen, pil: true, onTap: _hent),
                   _Rad(
                     key: const Key('konto-legg-adresse'),
                     tittel: A3MegCopy.a3_meg_konto_legg_adresse,
@@ -262,7 +270,9 @@ class _KontoScreenState extends State<KontoScreen> {
                   // V2-KON-01: a card row picks the card; tapped again (already chosen) it opens the cards.
                   for (final k in _kort)
                     _Rad(tittel: k, under: KontoTekst.kortUnder, radio: _bet == kBetKort, onTap: () => _bet == kBetKort ? (_lagret ? _push(BetalingScreen(api: widget.cusApi)) : MegSheets.kortIKassen(context)) : _velgBet(kBetKort)),
-                  if (_kort.isEmpty)
+                  if (_kortFeil && _kort.isEmpty)
+                    _Rad(key: const Key('v2_konto_kort_feil'), tittel: KontoTekst.kortFeil, under: KontoTekst.provIgjen, pil: true, onTap: _hent)
+                  else if (_kort.isEmpty)
                     _Rad(key: const Key('konto-kort'), tittel: KontoTekst.leggKort, pluss: true, onTap: () => _lagret ? _push(BetalingScreen(api: widget.cusApi)) : MegSheets.kortIKassen(context)),
                   _Rad(
                     key: const Key('konto-bet-wallet'),
@@ -591,6 +601,10 @@ abstract final class KontoTekst {
   static const String applePaySub = 'Face ID ved betaling';
   static const String kortUnder = 'Lagret kort';
   static const String leggKort = 'Legg til kort';
+  // V2-NET-04: the lists did not answer.
+  static String get adrFeil => _en ? 'Could not load your addresses' : 'Fikk ikke hentet adressene';
+  static String get kortFeil => _en ? 'Could not load your cards' : 'Fikk ikke hentet kortene';
+  static String get provIgjen => _en ? 'Tap to try again' : 'Trykk for å prøve igjen';
 
   /// «Nytt fra Ærend» — the push when Ærend publishes in the feed.
   static const String aerend = 'Nytt fra Ærend';

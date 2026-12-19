@@ -594,6 +594,29 @@ void main() {
     expect(on(), isFalse, reason: 'put back when the feed says no');
   });
 
+  testWidgets('V2-NET-04: Konto says «Fikk ikke hentet adressene / kortene» when the lists fail (not only «Legg til»), and the row retries', (tester) async {
+    phone(tester, h: 1400);
+    var nede = true;
+    A3Services.addressList = () async => nede ? throw Exception('POST address-list: 500') : [AddressListItem.fromJson({'address_id': 1, 'type': 'home', 'address': 'Torggaten 9', 'lat': '60.39', 'long': '5.32'})];
+    A3Services.cards = () async => nede ? throw Exception('POST card-list: 500') : <String>[];
+    await tester.pumpWidget(a3App(KontoScreen(feedRepo: _FakeAerend())));
+    await settle(tester);
+
+    expect(find.byKey(const Key('v2_konto_adr_feil')), findsOneWidget);
+    expect(find.text('Fikk ikke hentet adressene'), findsOneWidget);
+    expect(find.byKey(const Key('konto-legg-adresse')), findsOneWidget, reason: 'adding an address still works');
+    expect(find.byKey(const Key('v2_konto_kort_feil')), findsOneWidget);
+    expect(find.byKey(const Key('konto-kort')), findsNothing, reason: '«Legg til kort» would say there are none');
+
+    nede = false;
+    await tester.tap(find.byKey(const Key('v2_konto_adr_feil')));
+    await settle(tester);
+    expect(find.byKey(const Key('v2_konto_adr_feil')), findsNothing);
+    expect(find.byKey(const Key('konto-adresse-1')), findsOneWidget);
+    expect(find.byKey(const Key('v2_konto_kort_feil')), findsNothing);
+    expect(find.byKey(const Key('konto-kort')), findsOneWidget, reason: 'an empty answer is «no cards»');
+  });
+
   testWidgets('Konto «Slett konto» (V2-KON-02): a dark sheet; a failed delete keeps it with a toast, one tap = one call', (tester) async {
     phone(tester, h: 2000);
     A3Services.addressList = () async => [];
