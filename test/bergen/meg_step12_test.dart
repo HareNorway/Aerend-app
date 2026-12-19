@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -567,6 +569,35 @@ void main() {
     await settle(tester);
     expect(failing.sets, [true]);
     expect(on(), isFalse, reason: 'put back when the feed says no');
+  });
+
+  testWidgets('Konto «Slett konto» (V2-KON-02): a dark sheet; a failed delete keeps it with a toast, one tap = one call', (tester) async {
+    phone(tester, h: 2000);
+    A3Services.addressList = () async => [];
+    A3Services.cards = () async => [];
+    var kall = 0;
+    final svar = Completer<bool>();
+    await tester.pumpWidget(a3App(KontoScreen(feedRepo: _FakeAerend(), slettKonto: () {
+      kall++;
+      return svar.future;
+    })));
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('konto-slett')));
+    await tester.tap(find.byKey(const Key('konto-slett')));
+    await settle(tester);
+    expect(find.text('Slette kontoen?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('konto-slett-cta')));
+    await tester.pump();
+    expect(find.text('Sletter …'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('konto-slett-cta')));
+    await tester.pump();
+    expect(kall, 1, reason: 'a second tap while it waits sends nothing');
+    svar.complete(false);
+    await settle(tester);
+    expect(find.text('Slette kontoen?'), findsOneWidget, reason: 'the sheet stays when the server said no');
+    expect(find.text('Fikk ikke slettet kontoen. Prøv igjen.'), findsOneWidget);
+    expect(find.text('Slett konto'), findsWidgets);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('Konto «Varsler om krysningen» off takes the lock-screen card away and keeps it off (v3 T1 NTF-07)', (tester) async {

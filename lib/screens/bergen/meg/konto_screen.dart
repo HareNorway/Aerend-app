@@ -32,6 +32,9 @@ import '../sporing/hjelp_sheet.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import 'konto_utseende.dart';
+import 'meg_ark.dart' show showMegArk, MegArkButton;
+import '../../common/base_dl.dart' show BaseModel;
+import '../../common/editProfile/edit_profile_repo.dart';
 import '../kasse/kasse_sheets.dart' show kBetVipps, kBetKort, kBetApple, kBetGoogle, kPrefBetaling, kasseValgtBetaling, kasseBetalingNavn;
 
 /// «Varsler om krysningen · Live på låseskjermen» off — the order's lock-screen card ([NtfLiveCard.av]).
@@ -47,13 +50,16 @@ const String kPrefA3Rolig = 'a3_konto_rolig';
 /// personvern), then «Logg ut». The existing address, card and profile
 /// screens do the editing; nothing here touches how an order is paid.
 class KontoScreen extends StatefulWidget {
-  const KontoScreen({super.key, this.feedRepo, this.cusApi});
+  const KontoScreen({super.key, this.feedRepo, this.cusApi, this.slettKonto});
 
   /// Injected in tests: the feed service behind «Nytt fra Ærend».
   final FeedRepo? feedRepo;
 
   /// Customer v2 Step 4, injected in tests: the saved cards behind cus.ai.linked_checkout.
   final CusApi? cusApi;
+
+  /// V2-KON-02, injected in tests: deletes the account on the server (true = deleted).
+  final Future<bool> Function()? slettKonto;
 
   @override
   State<KontoScreen> createState() => _KontoScreenState();
@@ -182,6 +188,25 @@ class _KontoScreenState extends State<KontoScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _slettKonto() async {
+    await visSlettKonto(
+      context,
+      slett: widget.slettKonto ?? _slettPaaServer,
+      ferdig: () {
+        if (mounted) logout(context);
+      },
+    );
+  }
+
+  static Future<bool> _slettPaaServer() async {
+    try {
+      final svar = BaseModel.fromJson(await EditProfileRepo().deleteAccountApi());
+      return svar.status == 1;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -342,6 +367,19 @@ class _KontoScreenState extends State<KontoScreen> {
                 onTap: _logout,
               ),
             ),
+            // V2-KON-02 (App Store 5.1.1(v)): delete the account from Konto. It was only behind the
+            // name pill, in the old profile screen with a white Material dialog and raw error text.
+            const SizedBox(height: 10),
+            MegLysKort(
+              child: _Rad(
+                key: const Key('konto-slett'),
+                tittel: KontoTekst.slett,
+                under: KontoTekst.slettSub,
+                farge: const Color(0xFFC4491A),
+                siste: true,
+                onTap: _slettKonto,
+              ),
+            ),
           ],
         ),
       ),
@@ -495,7 +533,60 @@ class _Bryter extends StatelessWidget {
 }
 
 /// Copy for Konto that A3MegCopy does not carry.
+/// V2-KON-02: «Slette kontoen?» — the dark Meg Ark with the red key (as «Koble fra» / «Slett bioen»).
+/// [slett] answers whether the server deleted the account; only then the sheet closes and [ferdig] runs
+/// (log out). While it waits the key reads «Sletter …» and does nothing (no second delete); a failure keeps
+/// the sheet open with a toast, never raw error text.
+Future<void> visSlettKonto(BuildContext context, {required Future<bool> Function() slett, required VoidCallback ferdig}) async {
+  var laster = false;
+  var slettet = false;
+  StateSetter? oppdater;
+  await showMegArk<void>(
+    context,
+    key: const Key('konto-slett-ark'),
+    mork: true,
+    title: KontoTekst.slettTittel,
+    subtitle: KontoTekst.slettLinje,
+    body: (ctx, setState) {
+      oppdater = setState;
+      return const SizedBox.shrink();
+    },
+    primaryBuilder: (ctx) => MegArkButton(
+      key: const Key('konto-slett-cta'),
+      label: laster ? KontoTekst.sletter : KontoTekst.slett,
+      rod: !laster,
+      av: laster,
+      onTap: () async {
+        if (laster) return;
+        oppdater?.call(() => laster = true);
+        final ok = await slett();
+        if (!ctx.mounted) return;
+        if (ok) {
+          slettet = true;
+          Navigator.of(ctx).pop();
+        } else {
+          oppdater?.call(() => laster = false);
+          showBergenToast(ctx, KontoTekst.slettFeil);
+        }
+      },
+    ),
+    secondary: MegArkButton(label: KontoTekst.avbryt, onTap: () => Navigator.of(context).pop()),
+  );
+  if (slettet) ferdig();
+}
+
 abstract final class KontoTekst {
+  static bool get _en => resolveSelectedLanguage() == 'en';
+  // V2-KON-02: delete account (nb + en).
+  static String get slett => _en ? 'Delete account' : 'Slett konto';
+  static String get slettSub => _en ? 'Your account and your data are deleted' : 'Kontoen og dataene dine slettes';
+  static String get slettTittel => _en ? 'Delete your account?' : 'Slette kontoen?';
+  static String get slettLinje => _en
+      ? 'You are logged out, and the account cannot be restored.'
+      : 'Du blir logget ut, og kontoen kan ikke hentes tilbake.';
+  static String get avbryt => _en ? 'Cancel' : 'Avbryt';
+  static String get sletter => _en ? 'Deleting …' : 'Sletter …';
+  static String get slettFeil => _en ? "Couldn't delete the account. Try again." : 'Fikk ikke slettet kontoen. Prøv igjen.';
   static const String utseende = 'Utseende';
   // Insights v1.0 (spec §4): under the switch, and the link to what is collected (the consent text).
   static const String innsiktSub = 'Skjermer, knapper og søk · aldri reklame';
