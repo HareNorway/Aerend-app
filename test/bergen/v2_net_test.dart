@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aerend_customer/data/points/points_models.dart';
+import 'package:aerend_customer/data/aegil/aegil_app_models.dart';
 import 'package:aerend_customer/screens/common/manageAddress/manage_address_dl.dart';
 import 'package:aerend_customer/screens/bergen/meg/a3_services.dart';
 import 'package:aerend_customer/screens/bergen/meg/meg_screen.dart';
 import 'package:aerend_customer/screens/bergen/kit/laster_dra.dart';
 import 'package:aerend_customer/screens/bergen/poeng/premiehylla_screen.dart';
+
+import 'package:aerend_customer/utils/shared_pref_utill.dart';
 
 import '../a3/a3_fakes.dart';
 
@@ -22,6 +25,17 @@ class _Nede extends FakePointsApi {
 
   @override
   Future<Premiehylla?> shelf() => nede ? Future<Premiehylla?>.error(Exception('GET points/shelf: 500')) : super.shelf();
+}
+
+class _UtenBillett extends FakePointsApi {
+  bool nede = true;
+  int kall = 0;
+
+  @override
+  Future<Referral?> referral() {
+    kall++;
+    return nede ? Future<Referral?>.error(Exception('GET points/referral: 500')) : super.referral();
+  }
 }
 
 void main() {
@@ -100,5 +114,42 @@ void main() {
     await vent();
     expect(under(), contains('2 bestillinger'), reason: 'a failed refresh keeps the orders');
     expect(under('meg-rad-adresser'), contains('Torggaten 9'), reason: 'and the addresses');
+  });
+
+  testWidgets('V2-NET-05: Gullbilletten without a code (no answer, none saved) is not opened, copied or shared — it says so; with an answer it opens', (tester) async {
+    tester.view.physicalSize = const Size(440, 3400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final p = _UtenBillett();
+    // No code saved at login either (a3Bootstrap saves KARI200).
+    await prefSetString(prefReferralCode, '');
+    addTearDown(() => prefSetString(prefReferralCode, 'KARI200'));
+    await tester.pumpWidget(a3App(MegScreenBody(api: p, aegil: FakeAegilApi(), aegilRepo: FakeAegilRepo())));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(seconds: 2));
+    final forLast = p.kall;
+
+    await tester.tap(find.byKey(const Key('meg-gullbillett')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(p.kall, forLast + 1, reason: 'asked once more');
+    expect(find.text('Fikk ikke hentet gullbilletten. Prøv igjen.'), findsOneWidget);
+    expect(find.byKey(const Key('meg-billett-kode')), findsNothing, reason: 'no ticket with an empty code');
+    await tester.pump(const Duration(seconds: 4));
+
+    await tester.tap(find.byKey(const Key('meg-del')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Fikk ikke hentet gullbilletten. Prøv igjen.'), findsOneWidget, reason: '«Del» does not share an empty code');
+    await tester.pump(const Duration(seconds: 4));
+
+    p.nede = false;
+    await tester.tap(find.byKey(const Key('meg-gullbillett')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byKey(const Key('meg-billett-kode')), findsOneWidget);
+    expect(find.text('KARI200'), findsWidgets);
+    await tester.pump(const Duration(seconds: 4));
   });
 }

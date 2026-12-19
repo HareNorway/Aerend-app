@@ -158,6 +158,8 @@ abstract final class A4MegCopy {
   static String get a4_meg_ordrer_tom => _t('Ingen bestillinger ennå', 'No orders yet');
   // V2-NET-02: the server has not answered yet (offline, 5xx) — not «no orders».
   static String get v2_meg_ordrer_ukjent => _t('Fikk ikke hentet bestillingene', 'Could not load your orders');
+  // V2-NET-05: Gullbilletten has no code (no answer, none saved).
+  static String get v2_meg_billett_feil => _t('Fikk ikke hentet gullbilletten. Prøv igjen.', 'Could not load your golden ticket. Try again.');
   static String a4_meg_ordrer_sub(int n, String sist) => _t('$n ${n == 1 ? 'bestilling' : 'bestillinger'} · sist $sist', '$n ${n == 1 ? 'order' : 'orders'} · last $sist');
   static String a4_meg_sparte(int kr) => 'Ægil sparte deg ${_nf(kr)} kr';
   static String a4_meg_tillit_sub(int n) => 'Tillitsregnskap · $n råd mot egen interesse';

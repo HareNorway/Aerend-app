@@ -552,12 +552,28 @@ class _MegScreenBodyState extends State<MegScreenBody> {
 
   String get _code => _referral?.code ?? a3Pref(prefReferralCode);
 
+  /// V2-NET-05: without an answer and without the code saved at login, the ticket had an empty code that «Kopier»
+  /// and «Del» still sent — ask once more, else say so (false).
+  Future<bool> _harKode() async {
+    if (_referral != null || _code.trim().isNotEmpty) return true;
+    final svar = await a3Try(_api.referral);
+    if (!mounted) return false;
+    if (svar == null || svar.code.trim().isEmpty) {
+      showBergenToast(context, A4MegCopy.v2_meg_billett_feil, icon: Icons.wifi_off_rounded);
+      return false;
+    }
+    setState(() => _referral = svar);
+    return true;
+  }
+
   Future<void> _copyCode() async {
+    if (!await _harKode()) return;
     await Clipboard.setData(ClipboardData(text: _code));
     if (mounted) showBergenToast(context, A4MegCopy.a4_meg_kopiert(_code), icon: Icons.copy_rounded);
   }
 
   Future<void> _openBillett() async {
+    if (!await _harKode() || !mounted) return;
     final r = _referral ?? Referral(code: _code);
     await MegSheets.billett(context, referral: r, onCopy: _copyCode, onShare: _share);
   }
@@ -625,6 +641,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
   }
 
   Future<void> _share() async {
+    if (!await _harKode() || !mounted) return;
     aeConfirm();
     final code = _code;
     final text = A4MegCopy.a4_meg_del_tekst(_referral?.pointsForThem ?? 200, code, _referral?.link);
