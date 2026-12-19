@@ -425,6 +425,8 @@ abstract final class AiArk {
     // the assistant's app); back in front it is asked once at once.
     BergenPoll? poll;
     var lukket = false;
+    // V2-AI-02: a failed code stops here (the body used to ask again on every rebuild, non-stop); «Prøv igjen» clears it.
+    var feil = false;
     Future<void> hent(void Function(void Function()) setState) async {
       if (_store.harness) {
         kode = CusAiKode(code: 'ÆR-7K2Q', raw: '7K2Q', status: 'pending', expiresAt: DateTime.now().add(const Duration(minutes: 10)), linkUrl: 'https://aerend.no/koble/7k2q');
@@ -432,9 +434,10 @@ abstract final class AiArk {
         try {
           kode = await _api.aiLinkCode(clientId: AiNavn.clientId(navn), prefs: prefs);
         } catch (_) {
-          kode = null; // the tiles show dots; «Tilbake» stands
+          kode = null;
         }
       }
+      feil = kode == null;
       if (!lukket) setState(() {});
     }
     return showMegArk<String>(
@@ -445,7 +448,7 @@ abstract final class AiArk {
       titleBuilder: () => AiCopy.cus_ai_qr_tittel(navn),
       subtitleBuilder: () => m == 'mobil' ? AiCopy.cus_ai_qr_linje_mobil(navn) : AiCopy.cus_ai_qr_linje_qr(navn),
       body: (ctx, setState) {
-        if (kode == null && !lukket) {
+        if (kode == null && !lukket && !feil) {
           kode = const CusAiKode(code: '', raw: '', status: 'pending');
           unawaited(hent(setState));
           poll ??= BergenPoll(const Duration(seconds: 3), () async {
@@ -474,6 +477,16 @@ abstract final class AiArk {
         }
         final k = kode ?? const CusAiKode(code: '', raw: '', status: 'pending');
         final tegn = k.raw.isEmpty ? ['·', '·', '·', '·'] : k.raw.split('');
+        // V2-AI-02: the line and the pill that stand in for the copy buttons / the QR when the code failed.
+        Widget feilRad() => Column(key: const Key('cus-ai-kode-feil'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(AiCopy.cus_ai_kode_feil, textAlign: TextAlign.center, style: inter(12.5, height: 1.4, weight: FontWeight.w700, color: ctx.aiTittel)),
+          const SizedBox(height: 10),
+          AePress(
+            onTap: () => setState(() => feil = false),
+            dy: 1.5,
+            child: Container(key: const Key('cus-ai-kode-prov-igjen'), height: 40, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), gradient: const LinearGradient(colors: [Color(0xFFF9A273), Color(0xFFF26D3D)])), child: Row(mainAxisSize: MainAxisSize.min, children: [const AeIkon(AiIk.oppdater, size: 13, stroke: 2.6, color: Colors.white), const SizedBox(width: 6), Text(AiCopy.cus_ai_prov_igjen, style: inter(13, weight: FontWeight.w800, color: Colors.white))])),
+          ),
+        ]);
         final steg = m == 'mobil' ? AiCopy.cus_ai_qr_steg_mobil(navn) : AiCopy.cus_ai_qr_steg_qr(navn);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
@@ -509,6 +522,7 @@ abstract final class AiArk {
                 for (final (i, c) in tegn.indexed) AeOnce(kind: AeInn.stigOpp, ms: 400, delay: 180.0 + i * 70, child: Container(key: Key('cus-ai-kode-$i'), width: 40, height: 48, margin: const EdgeInsets.symmetric(horizontal: 3), alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: ctx.aeM(const Color.fromRGBO(0, 0, 0, .25), LysPalett.hvit), border: Border.all(color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .22), LysPalett.kantFarge))), child: Text(c, style: jakarta(24, weight: FontWeight.w800, color: ctx.aeM(Colors.white, LysPalett.fjord))))),
               ]),
               const SizedBox(height: 10),
+              if (feil) feilRad() else ...[
               Text(AiCopy.cus_ai_lim_inn(navn), textAlign: TextAlign.center, style: inter(12, height: 1.4, color: ctx.aiSek(const Color.fromRGBO(255, 255, 255, .75)))),
               const SizedBox(height: 10),
               Row(children: [
@@ -538,12 +552,15 @@ abstract final class AiArk {
                   child: Container(key: const Key('cus-ai-kopier-lenke'), height: 40, padding: const EdgeInsets.symmetric(horizontal: 12), alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .1), LysPalett.dis), border: Border.all(color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge))), child: Row(mainAxisSize: MainAxisSize.min, children: [AeIkon(AiIk.kobling, size: 13, stroke: 2.4, color: ctx.aiStrek(Colors.white)), const SizedBox(width: 6), Flexible(child: Text((k.linkUrl ?? '').replaceFirst(RegExp(r'^https?://'), ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(12, weight: FontWeight.w700, color: ctx.aiSek(Colors.white))))])),
                 )),
               ]),
-              if (venter) ...[
+              ],
+              if (venter && !feil) ...[
                 const SizedBox(height: 10),
                 // Lys: `.mked` text `--lys-mint-tekst`.
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: ctx.aiStrek(const Color(0xFF7FF0CB)))), const SizedBox(width: 8), Flexible(child: Text(AiCopy.cus_ai_venter(navn), key: const Key('cus-ai-venter'), maxLines: 2, style: inter(12, weight: FontWeight.w700, color: ctx.aiMint)))]),
               ],
             ])),
+          ] else if (feil) ...[
+            AiKort(child: feilRad()),
           ] else ...[
             Center(child: Container(
               key: const Key('cus-ai-qr-bilde'),

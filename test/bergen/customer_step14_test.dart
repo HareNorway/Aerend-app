@@ -29,6 +29,7 @@ class _Cus extends CusApi {
   bool confirmOk = true;
   String? confirmFeil;
   bool revokeFails = false; // V2-AI-01
+  bool codeFails = false; // V2-AI-02
 
   @override
   Future<List<CusAiLink>?> aiLinks() async => links;
@@ -67,7 +68,7 @@ class _Cus extends CusApi {
   @override
   Future<String?> aiRequestWaitlist(String id) async { calls.add('waitlist:$id'); return 'wl_1'; }
   @override
-  Future<CusAiKode?> aiLinkCode({String? clientId, CusAiPrefs? prefs}) async { calls.add('code:$clientId:${prefs?.capPerOrderKr}:${prefs?.scopes.join('+')}'); return const CusAiKode(code: 'ÆR-7K2Q', raw: '7K2Q', status: 'pending', linkUrl: 'https://aerend.no/koble/7k2q'); }
+  Future<CusAiKode?> aiLinkCode({String? clientId, CusAiPrefs? prefs}) async { calls.add('code:$clientId:${prefs?.capPerOrderKr}:${prefs?.scopes.join('+')}'); if (codeFails) return null; return const CusAiKode(code: 'ÆR-7K2Q', raw: '7K2Q', status: 'pending', linkUrl: 'https://aerend.no/koble/7k2q'); }
   @override
   Future<CusAiKode?> aiLinkCodeStatus(String code) async => const CusAiKode(code: 'ÆR-7K2Q', raw: '7K2Q', status: 'pending');
 }
@@ -233,6 +234,41 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.byKey(const Key('cus-ai-inngang')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('V2-AI-02: a failed code asks once, says «Fikk ikke laget en kode», and «Prøv igjen» brings it (both modes)', (tester) async {
+    phone(tester, h: 3200);
+    cus.codeFails = true;
+    await tester.pumpWidget(_host((c) => AiArk.qr(c, 'Claude')));
+    await open(tester);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(cus.calls.where((c) => c.startsWith('code:')).length, 1, reason: cus.calls.join(','));
+    expect(find.byKey(const Key('cus-ai-kode-feil')), findsOneWidget);
+    expect(find.text(AiCopy.cus_ai_kode_feil), findsOneWidget);
+    expect(find.byKey(const Key('cus-ai-kopier-kode')), findsNothing);
+    // «Annen enhet»: the same line instead of an endless spinner.
+    await tester.tap(find.byKey(const Key('cus-ai-qr-modus-qr')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('cus-ai-qr-bilde')), findsNothing);
+    expect(find.byKey(const Key('cus-ai-kode-feil')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cus-ai-qr-modus-mobil')));
+    await tester.pump(const Duration(milliseconds: 300));
+    cus.codeFails = false;
+    await tester.ensureVisible(find.byKey(const Key('cus-ai-kode-prov-igjen')));
+    await tester.tap(find.byKey(const Key('cus-ai-kode-prov-igjen')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(cus.calls.where((c) => c.startsWith('code:')).length, 2);
+    expect(find.byKey(const Key('cus-ai-kode-feil')), findsNothing);
+    expect(find.text('7'), findsWidgets);
+    expect(find.byKey(const Key('cus-ai-kopier-kode')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('cus-ai-qr-tilbake')));
+    await tester.tap(find.byKey(const Key('cus-ai-qr-tilbake')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpWidget(const SizedBox());
   });
 
