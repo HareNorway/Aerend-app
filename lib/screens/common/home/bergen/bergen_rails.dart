@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../../ui/kit/ae_haptic.dart';
+import '../../../../ui/kit/kfolelse.dart';
 import '../../auth/onboarding_kit.dart';
 import 'bergen_copy.dart';
 import 'bergen_kit.dart';
@@ -16,6 +17,7 @@ import '../../auth/launch/lf_css.dart' show cssEaseInOut;
 import '../../auth/launch/lf_motion.dart' show LfLoop;
 import '../../../bergen/kit/bergen_lagring.dart' show BergenLagringLive;
 import '../../../bergen/kit/bergen_perf.dart';
+import '../../../bergen/kit/bergen_skjelett.dart';
 import '../../../bergen/kit/delivery_line.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../../theme/lys/lys_palett.dart';
@@ -1654,7 +1656,13 @@ class BergenRailSkeleton extends StatelessWidget {
           maxWidth: double.infinity,
           child: Padding(
             padding: EdgeInsets.fromLTRB(16 * s, 8 * s, 0, 0),
-            child: MediaQuery.disableAnimationsOf(context)
+            // V3-P1-02: the design's skeleton card (BergenSkjelett: dark + Lys, heat takt, still under Reduce Motion).
+            child: KFolelse.skjelett
+                ? Row(children: [
+                    for (var i = 0; i < 3; i++)
+                      BergenSkjelett(bredde: cardWidth * s, hoyde: (height - 24) * s, radius: 20 * s, forsinkelseMs: 150.0 * i, margin: EdgeInsets.only(right: 12 * s)),
+                  ])
+                : MediaQuery.disableAnimationsOf(context)
                 ? cards
                 : Shimmer.fromColors(
                     baseColor: const Color(0x1FFFFFFF),
