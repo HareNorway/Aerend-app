@@ -24,6 +24,8 @@ import 'ai_tilbud.dart';
 import '../../../services/customer/beacons.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../../../ui/kit/kfolelse.dart';
+import '../kit/bergen_skjelett.dart';
 
 /// Customer plan Step 14 — «Handlekurv fra assistent» (design 8060–8187,
 /// `skjerm: 'aiKurv'`, route `/bergen/ai/foresporsel/{id}`, the hand-off
@@ -350,8 +352,12 @@ class _AiKurvScreenState extends State<AiKurvScreen> with WidgetsBindingObserver
                   if (s == 'laster' && r != null) ...[
                     AiTilbud(key: const Key('cus-ai-kurv-laster'), r: r, venter: false, laster: true, visFrist: false),
                     const SizedBox(height: 10),
-                    // Lys (app-only placeholders): `--lys-dis-ull`.
-                    for (var i = 0; i < 3; i++) Container(height: 54, margin: const EdgeInsets.only(bottom: 8), decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: context.aeM(const Color.fromRGBO(255, 255, 255, .06), LysPalett.disUll))),
+                    // V3-P1-01: the design's «Laster» cards (L9947: `.mk90` 64 / 64 / 120 with the `aiSkim` sweep).
+                    if (KFolelse.skjelett)
+                      const BergenSkjelettListe(hoyder: [64, 64, 120])
+                    else
+                      // Lys (app-only placeholders): `--lys-dis-ull`.
+                      for (var i = 0; i < 3; i++) Container(height: 54, margin: const EdgeInsets.only(bottom: 8), decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: context.aeM(const Color.fromRGBO(255, 255, 255, .06), LysPalett.disUll))),
                   ] else if (s == 'gjest') ...[
                     AiKort(key: const Key('cus-ai-kurv-gjest'), padding: const EdgeInsets.all(18), child: Column(children: [
                       // Lys («Handlekurv · logg inn»): `.mk96` (`--lys-dis`), `.mku`, `.mkb`, `.mk1p`.
