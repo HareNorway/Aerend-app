@@ -20,6 +20,8 @@ import 'produkt_sheet.dart';
 import 'restaurant_body.dart';
 import '../hjem/hjem_ny.dart';
 import '../kit/laster_skjerm.dart';
+import '../kit/bergen_css.dart';
+import '../../common/auth/onboarding_kit.dart' show OnbPressable;
 
 export 'restaurant_body.dart'
     show RestaurantButikkBody, RestaurantButikkBodyState;
@@ -75,6 +77,9 @@ class _ButikkScreenState extends State<ButikkScreen> {
   String _from = 'other';
   BergenStoreInfo? _store;
   bool _missing = false;
+
+  /// V1-NET-02: the read failed on the way (offline, 5xx) — «Prøv igjen», not «Fant ikke butikken».
+  bool _feilet = false;
   final GlobalKey<RestaurantButikkBodyState> _bodyKey = GlobalKey();
 
   @override
@@ -118,11 +123,13 @@ class _ButikkScreenState extends State<ButikkScreen> {
   }
 
   Future<void> _load() async {
-    final store = await _api.store(_id, categoryHint: _category);
+    final api = _api;
+    final store = await api.store(_id, categoryHint: _category);
     if (!mounted) return;
     setState(() {
       _store = store;
       _missing = store == null;
+      _feilet = store == null && api.lastStoreFeilet;
     });
     if (store != null) Insights.i.track('store.opened', <String, Object?>{'from': _from, 'closed': !store.open}, null, _id > 0 ? _id : null);
     _openRequestedProduct();
@@ -175,6 +182,53 @@ class _ButikkScreenState extends State<ButikkScreen> {
   @override
   Widget build(BuildContext context) => BergenSkjermLaster(aktiv: _store == null && !_missing, navn: 'Butikken', child: _bygg(context));
 
+  /// V1-NET-02: the store could not be read (offline, 5xx) — say so, as Kassen's «Fikk ikke hentet kurven», and try
+  /// again on the key.
+  Widget _feilKort(BuildContext context, bool lys) {
+    final s = context.bs;
+    return Padding(
+      key: const Key('v1_butikk_feil'),
+      padding: EdgeInsets.symmetric(horizontal: 32 * s),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            ButikkCopy.a1_butikk_feil_title,
+            textAlign: TextAlign.center,
+            style: bDisplay(context, 17, letterSpacingEm: -.015, color: lys ? LysPalett.tittel : Colors.white),
+          ),
+          SizedBox(height: 6 * s),
+          Text(
+            ButikkCopy.a1_butikk_feil_text,
+            textAlign: TextAlign.center,
+            style: bText(context, 13, weight: FontWeight.w600, height: 1.45, color: lys ? LysPalett.sekundar : rgba(255, 255, 255, .66)),
+          ),
+          SizedBox(height: 16 * s),
+          OnbPressable(
+            onTap: () {
+              setState(() {
+                _missing = false;
+                _feilet = false;
+              });
+              _load();
+            },
+            pressDy: 3,
+            child: Container(
+              key: const Key('v1_butikk_feil_cta'),
+              padding: EdgeInsets.symmetric(horizontal: 22 * s, vertical: 12 * s),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16 * s),
+                gradient: cssLinear(160, const [Color(0xFFF2884E), Color(0xFFE0662C)]),
+                boxShadow: [BoxShadow(color: rgba(150, 60, 15, .8), offset: Offset(0, 3 * s))],
+              ),
+              child: Text(ButikkCopy.a1_butikk_feil_cta, style: bDisplay(context, 13.5, letterSpacingEm: 0)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bygg(BuildContext context) {
     final store = _store;
     // Not in the design: in Lys the empty / loading page takes the store
@@ -189,16 +243,18 @@ class _ButikkScreenState extends State<ButikkScreen> {
           foregroundColor: lys ? LysPalett.fjord : Colors.white,
         ),
         body: Center(
-          child: Text(
-            ButikkCopy.a1_butikk_not_found,
-            key: const Key('a1_butikk_not_found'),
-            style: bText(
-              context,
-              13,
-              weight: FontWeight.w700,
-              color: lys ? LysPalett.tittel : Colors.white,
-            ),
-          ),
+          child: _feilet
+              ? _feilKort(context, lys)
+              : Text(
+                  ButikkCopy.a1_butikk_not_found,
+                  key: const Key('a1_butikk_not_found'),
+                  style: bText(
+                    context,
+                    13,
+                    weight: FontWeight.w700,
+                    color: lys ? LysPalett.tittel : Colors.white,
+                  ),
+                ),
         ),
       );
     }

@@ -27,6 +27,19 @@ import '../layout/reduced_motion_harness.dart';
 
 /// AGIL-1 v2 Phase 4: Kategori, the two store pages, the three sheets, the
 /// Dreieskiven and Poseautomaten — rendering from injected data, and the
+/// V1-NET-02: the store read fails on the way the first time (offline), then answers.
+class _FeilButikk extends OpsButikkApi {
+  _FeilButikk(this.info);
+  final BergenStoreInfo info;
+  int kall = 0;
+  @override
+  Future<BergenStoreInfo?> store(int storeId, {String? categoryHint}) async {
+    kall++;
+    lastStoreFeilet = kall == 1;
+    return kall == 1 ? null : info;
+  }
+}
+
 /// route map carrying all three names.
 class _FakeButikk extends OpsButikkApi {
   _FakeButikk({this.stores = const []});
@@ -522,6 +535,32 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(mva, findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('V1-NET-02: a store read that fails offline says «Fikk ikke hentet butikken» and «Prøv igjen» loads it', (tester) async {
+      _frame(tester);
+      final api = _FeilButikk(_restaurant());
+      await tester.pumpWidget(_app(ButikkScreen(storeId: 7, api: api, customerApi: _FakeCustomer(), kasseApi: _FakeKasse())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const Key('v1_butikk_feil')), findsOneWidget);
+      expect(find.text(ButikkCopy.a1_butikk_not_found), findsNothing);
+      await tester.tap(find.byKey(const Key('v1_butikk_feil_cta')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(api.kall, 2);
+      expect(find.byKey(const Key('v1_butikk_feil')), findsNothing);
+      expect(find.byKey(const Key('a1_butikk_seilas')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('V1-NET-02: a store the server does not know still says «Fant ikke butikken»', (tester) async {
+      _frame(tester);
+      await tester.pumpWidget(_app(ButikkScreen(storeId: 7, api: _FakeButikk(), customerApi: _FakeCustomer(), kasseApi: _FakeKasse())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(ButikkCopy.a1_butikk_not_found), findsOneWidget);
+      expect(find.byKey(const Key('v1_butikk_feil')), findsNothing);
     });
 
     testWidgets('V1-BUT-02: a store with nothing to unlock has no NESTE FORDEL band', (tester) async {

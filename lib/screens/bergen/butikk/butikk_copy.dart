@@ -75,6 +75,11 @@ abstract final class ButikkCopy {
   static String a1_butikk_per_kjop(int n) => _t('+$n per kjøp', '+$n per order');
   static String get a1_butikk_tilbud => _t('Tilbud', 'Offers');
 
+  /// V1-NET-02: the store page could not be read (offline, 5xx).
+  static String get a1_butikk_feil_title => _t('Fikk ikke hentet butikken', 'Could not load the store');
+  static String get a1_butikk_feil_text => _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
+  static String get a1_butikk_feil_cta => _t('Prøv igjen', 'Try again');
+
   /// V1-SW-02: «Levering … ⌄» with nothing from this store in the basket.
   static String get a1_butikk_tid_tom =>
       _t('Legg noe i kurven, så velger du tid i kassen.', 'Add something to your basket, then pick a time at checkout.');

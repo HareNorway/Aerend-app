@@ -82,7 +82,11 @@ class OpsButikkApi {
     OpsButikkApi().store(storeId);
   }
 
+  /// V1-NET-02: the last [store] read failed on the way (no network, a timeout, a 5xx) — not «no such store».
+  bool lastStoreFeilet = false;
+
   Future<BergenStoreInfo?> store(int storeId, {String? categoryHint}) async {
+    lastStoreFeilet = false;
     if (_off) return null;
     final n = _nylig[storeId];
     if (n != null && DateTime.now().millisecondsSinceEpoch - n.$2 < 90000) {
@@ -104,6 +108,7 @@ class OpsButikkApi {
       _nylig[storeId] = (info, DateTime.now().millisecondsSinceEpoch);
       return info;
     } catch (_) {
+      lastStoreFeilet = true;
       return null;
     }
   }
