@@ -85,6 +85,26 @@ void main() {
     }
   }
 
+  test('V2-HJ-01: a poll that brings the customer\'s own message while the answer is «typing» does not show it twice', () {
+    final store = SupportStore.instance..reset(api: _Api());
+    final s = SupportSamtale(id: 1, tema: SupportTema.support, emne: 'Support', serverId: 110);
+    // Shown at once (no id yet) — then the 5 s poll lands before the send has answered.
+    store.legg(s, SupportMelding(SupportAvsender.du, 'Hvor lang tid tar refusjon?'));
+    store.flett(s, {'messages': [
+      {'id': 149, 'author': 'customer', 'body': 'Hvor lang tid tar refusjon?'},
+      {'id': 150, 'author': 'assistant', 'body': 'Vipps er vanligvis samme dag.'},
+    ]});
+    expect(s.meldinger.where((m) => m.fra == SupportAvsender.du).length, 1);
+    expect(s.meldinger.first.id, 149, reason: 'the bubble took the server id');
+    expect(s.sisteId, 150);
+    // The next poll repeats nothing.
+    store.flett(s, {'messages': [{'id': 149, 'author': 'customer', 'body': 'Hvor lang tid tar refusjon?'}]});
+    expect(s.meldinger.length, 2);
+    // A second, equal message the customer sends later is its own bubble.
+    store.legg(s, SupportMelding(SupportAvsender.du, 'Hvor lang tid tar refusjon?', id: 151));
+    expect(s.meldinger.where((m) => m.fra == SupportAvsender.du).length, 2);
+  });
+
   group('the payload', () {
     test('can_rate and csat_score are read off the conversation', () {
       final store = SupportStore.instance..reset(api: _Api());

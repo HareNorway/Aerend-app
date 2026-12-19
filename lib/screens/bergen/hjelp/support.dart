@@ -324,6 +324,17 @@ class SupportStore {
 
   void legg(SupportSamtale s, SupportMelding m) {
     if (m.id != null && s.meldinger.any((x) => x.id == m.id)) return;
+    // V2-HJ-01: the server's copy of the customer's own message (a poll that lands while the answer is still
+    // «typing») takes over the bubble shown at once instead of standing under it a second time.
+    if (m.fra == SupportAvsender.du && m.id != null) {
+      final i = s.meldinger.lastIndexWhere((x) => x.fra == SupportAvsender.du && x.id == null && x.tekst.trim() == m.tekst.trim());
+      if (i >= 0) {
+        final l = s.meldinger[i];
+        s.meldinger[i] = SupportMelding(l.fra, l.tekst, kort: l.kort, chips: l.chips, navn: l.navn, at: l.at, id: m.id);
+        endret.value++;
+        return;
+      }
+    }
     s.meldinger.add(m);
     endret.value++;
   }
