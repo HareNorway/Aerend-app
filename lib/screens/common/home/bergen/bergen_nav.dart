@@ -548,7 +548,7 @@ class _BergenBottomNavState extends State<BergenBottomNav> {
   /// `sbKnFn`: with text, search (`sokGaa`); empty, Ægil (`gaa('agent')`).
   Widget _sokKnapp(BuildContext context, bool fok, bool har) {
     final s = context.bs;
-    return OnbPressable(
+    return Semantics(container: true, button: true, label: har ? BergenCopy.sok : BergenCopy.sporAegil, child: OnbPressable(
       key: const Key('a1_sok_knapp'),
       onTap: () {
         if (har) {
@@ -700,7 +700,7 @@ class _BergenBottomNavState extends State<BergenBottomNav> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _orb(BuildContext context, bool fok) {
@@ -828,6 +828,20 @@ class _BergenBottomNavState extends State<BergenBottomNav> {
 
   Widget _orbFlate(BuildContext context) {
     final s = context.bs;
+    // V2-A11Y-01: the orb works on tap-down / tap-up (the hold for Ægil), which gives a screen reader no tap action
+    // and no name; «Søk» with a tap (open search) and a long press (Ægil).
+    return Semantics(
+      container: true,
+      button: true,
+      label: _search ? BergenCopy.lukk : BergenCopy.sok,
+      excludeSemantics: true,
+      onTap: _toggleSearch,
+      onLongPress: () => widget.onAegil(_query.text.trim()),
+      child: _orbTrykk(context, s),
+    );
+  }
+
+  Widget _orbTrykk(BuildContext context, double s) {
     return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) {

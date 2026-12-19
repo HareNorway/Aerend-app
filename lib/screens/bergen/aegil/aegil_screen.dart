@@ -2184,7 +2184,7 @@ class _Lukk extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
     key: const Key('a1_aegil_lukk'),
     onTap: onTap,
     child: RepaintBoundary(
@@ -2205,7 +2205,7 @@ class _Lukk extends StatelessWidget {
         ),
       ),
     ),
-  );
+  ));
 }
 
 /// `aeKnSvev` (translateY 0 → −5 → 0) with the soft shadow below

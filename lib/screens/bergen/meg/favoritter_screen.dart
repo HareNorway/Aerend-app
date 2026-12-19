@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
 import 'dart:async';
 import '../kasse/kasse_copy.dart' show KasseCopy;
 import 'dart:convert';
@@ -346,7 +347,7 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
     child: Row(
       children: [
-        AePress(
+        Semantics(container: true, button: true, label: BergenCopy.tilbake, child: AePress(
           key: const Key('fav-tilbake'),
           onTap: () => Navigator.of(context).maybePop(),
           dy: 0,
@@ -367,7 +368,7 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
             ], mka5.light!.skygge!),
             child: Center(child: AeIkon('M15 6l-6 6 6 6', size: 20, stroke: 2.6, color: context.aeM(Colors.white, const Color(0xFF1E4F5C)))),
           ),
-        ),
+        )),
         const SizedBox(width: 12),
         // `.mkb`.
         Text(A3MegCopy.a3_meg_fav_title, style: jakarta(22, em: -.03, color: context.aeM(Colors.white, mkb.light!.farge!))),

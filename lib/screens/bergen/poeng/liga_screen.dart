@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -674,12 +675,12 @@ class _Hode extends StatelessWidget {
                 top: 12 + dy,
                 child: Row(
                   children: [
-                    _GlassKnapp(
+                    Semantics(container: true, button: true, label: BergenCopy.tilbake, child: _GlassKnapp(
                       key: const Key('liga-tilbake'),
                       onTap: onTilbake,
                       width: 40,
                       child: const AeIkon('M15 6l-6 6 6 6', size: 15, stroke: 2.2, color: Color(0xFFF5F3EF)),
-                    ),
+                    )),
                     const Spacer(),
                     CssBox(
                       key: const Key('liga-dager'),

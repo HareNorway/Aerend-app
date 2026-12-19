@@ -26,6 +26,11 @@ abstract final class BergenCopy {
   /// V1-SW-01: the round back buttons' VoiceOver / TalkBack label.
   static String get tilbake => _t('Tilbake', 'Back');
 
+  /// V2-A11Y-01: the round close keys' (✕) and the search orb's screen-reader labels.
+  static String get lukk => _t('Lukk', 'Close');
+  static String get sok => _t('Søk', 'Search');
+  static String get sporAegil => _t('Spør Ægil', 'Ask Ægil');
+
   // Forundringspose card (L3177).
   static String get poseKortTittel => 'Forundringspose';
   static String get poseTittel => _t('Det som er igjen i kveld', 'What is left tonight');

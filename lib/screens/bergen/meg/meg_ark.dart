@@ -1,4 +1,5 @@
 
+import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -477,7 +478,7 @@ class _CloseSquare extends StatelessWidget {
   Widget build(BuildContext context) {
     if (mork && context.lys) {
       // Lys tone (mkd6/mkd7): `--am-knapp-*` — white, a 1px `--lys-kant-farge` ring, the card shadow; the fjord ✕.
-      return GestureDetector(
+      return Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
         key: const Key('meg-ark-lukk'),
         onTap: aeTrykkTikk(onTap),
         child: CssBox(
@@ -489,11 +490,11 @@ class _CloseSquare extends StatelessWidget {
           shadows: ArkTone.lys.knappSh,
           child: Center(child: AeIkon('M6 6l12 12M18 6L6 18', size: 14, stroke: 2.8, color: ArkTone.lys.ikon)),
         ),
-      );
+      ));
     }
     if (mork) {
       // Dark: glass (`.22 → .08`), a .28 white ring, the white ✕.
-      return GestureDetector(
+      return Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
         key: const Key('meg-ark-lukk'),
         onTap: aeTrykkTikk(onTap),
         child: const CssBox(
@@ -508,9 +509,9 @@ class _CloseSquare extends StatelessWidget {
           ],
           child: Center(child: AeIkon('M6 6l12 12M18 6L6 18', size: 14, stroke: 2.8, color: Colors.white)),
         ),
-      );
+      ));
     }
-    return GestureDetector(
+    return Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
       key: const Key('meg-ark-lukk'),
       onTap: aeTrykkTikk(onTap),
       child: const CssBox(
@@ -524,7 +525,7 @@ class _CloseSquare extends StatelessWidget {
         ],
         child: Center(child: AeIkon('M6 6l12 12M18 6L6 18', size: 14, stroke: 2.8, color: Color(0xFF1E4F5C))),
       ),
-    );
+    ));
   }
 }
 

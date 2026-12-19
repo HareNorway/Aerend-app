@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -144,7 +145,7 @@ class _Hode extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                AePress(
+                Semantics(container: true, button: true, label: BergenCopy.tilbake, child: AePress(
                   key: const Key('torg-tilbake'),
                   onTap: () => Navigator.of(context).maybePop(),
                   dy: 0,
@@ -157,7 +158,7 @@ class _Hode extends StatelessWidget {
                     border: Border.fromBorderSide(BorderSide(color: Color.fromRGBO(255, 255, 255, .75))),
                     child: Center(child: AeIkon('M15 6l-6 6 6 6', size: 15, stroke: 2.2, color: MegTorgSkjerm.blekk)),
                   ),
-                ),
+                )),
                 const SizedBox(width: 10),
                 Flexible(
                   child: GestureDetector(

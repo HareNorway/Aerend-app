@@ -9,6 +9,8 @@ import 'package:aerend_customer/screens/bergen/kit/laster_skjerm.dart';
 import 'package:aerend_customer/screens/bergen/kit/vann_overganger.dart';
 import 'package:aerend_customer/screens/bergen/meg/meg_ark.dart';
 
+import '../layout/reduced_motion_harness.dart';
+
 // Bergen 29 Oct: the loaders and the water transitions.
 
 Widget _host(Widget child, {bool rolig = false}) => MaterialApp(
@@ -21,6 +23,8 @@ Widget _host(Widget child, {bool rolig = false}) => MaterialApp(
 );
 
 void main() {
+  // V2-A11Y-01: the Meg Ark's ✕ now has a screen-reader name (Bergen copy follows the language pref).
+  setUpAll(bootstrapGlobals);
   setUp(() {
     BergenSkjermLaster.nullstill();
     BergenOverganger.ark = ArkOvergang.bolge;

@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
 import 'package:aerend_insights/aerend_insights.dart' show Insights;
 import 'dart:math' as math;
 import '../lopet/lopet_laast_rad.dart';
@@ -673,7 +674,7 @@ class HyllaTilbake extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Semantics(container: true, button: true, label: BergenCopy.tilbake, child: GestureDetector(
     key: const Key('hylla-tilbake'),
     onTap: onTap,
     child: RepaintBoundary(
@@ -727,7 +728,7 @@ class HyllaTilbake extends StatelessWidget {
         },
       ),
     ),
-  );
+  ));
 }
 
 /// The points pill (`data-phpoeng`): the gold coin turning every 4 s, the

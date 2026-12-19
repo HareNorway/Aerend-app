@@ -1,3 +1,4 @@
+import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -1513,7 +1514,7 @@ class _Lukk extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => LfPress(
+  Widget build(BuildContext context) => Semantics(container: true, button: true, label: BergenCopy.lukk, child: LfPress(
     key: const Key('a1_sporing_hjelp_lukk'),
     onTap: onTap,
     scale: .92,
@@ -1528,7 +1529,7 @@ class _Lukk extends StatelessWidget {
       ),
       child: Center(child: spIkon(kSpIkonKryss, size: 12, width: 2.6, color: _hjFjord(context))),
     ),
-  );
+  ));
 }
 
 class _Tilbake extends StatelessWidget {
