@@ -184,6 +184,10 @@ void main() {
     await tester.pumpWidget(_app(LopetScreen(orderId: 42, api: _FakeApi(null), pollEvery: const Duration(hours: 1))));
     await _settle(tester);
     expect(find.byKey(const Key('lopet-stengt')), findsOneWidget);
+    // V2-LOP-01: the line is centred, not at the top under the stripe (390 × 844 logical).
+    final y = tester.getCenter(find.text(LopetCopy.stengt)).dy;
+    expect(y, greaterThan(300));
+    expect(y, lessThan(544));
   });
 
   test('the end screen points: the highest threshold, +personal best once, capped', () {

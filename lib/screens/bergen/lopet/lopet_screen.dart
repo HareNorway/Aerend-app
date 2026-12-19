@@ -1312,7 +1312,15 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
   Widget _start() {
     final s = _s;
     if (s == null || _stengt) {
-      return SafeArea(child: _Melding(key: const Key('lopet-stengt'), tekst: LopetCopy.stengt, knapp: LopetCopy.tilSporing, onTap: _tilSporing));
+      // V2-LOP-01: centred under the stripe; a top-aligned Column put the line and «Til sporing» behind the header.
+      return SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: _Melding(key: const Key('lopet-stengt'), tekst: LopetCopy.stengt, knapp: LopetCopy.tilSporing, onTap: _tilSporing),
+          ),
+        ),
+      );
     }
     // Gamification plan Step 5: the quay is drawn edge to edge (the hill behind the status bar, as the design's frame);
     // everything on it keeps the safe area.
@@ -2438,6 +2446,7 @@ class _Melding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(tekst, textAlign: TextAlign.center, style: BergenTokens.text(15, weight: FontWeight.w800, color: Colors.white)),
           const SizedBox(height: 12),
