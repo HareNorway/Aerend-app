@@ -201,6 +201,14 @@ abstract final class PushDeepLink {
 
   // ── cold start ──────────────────────────────────────────────────────────
 
+  /// V2-AI-04: an app link that launched the app — `aerendapp://bergen/<path>?<query>` (the assistant hand-off,
+  /// the shortcuts; `aerend://` too) — as the route the shell opens once it is up. The query stays
+  /// (`/bergen/hurtig?mod=forrige`). Null for any other link.
+  static PushRoute? fromAppLink(Uri uri) {
+    if (!((uri.scheme == 'aerendapp' || uri.scheme == 'aerend') && uri.host == 'bergen')) return null;
+    return PushRoute.bergen('/bergen${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}');
+  }
+
   /// A destination that arrived before the shell was up (a tap that launched
   /// the app: `getInitialMessage` can answer before `runApp`, and Splash
   /// replaces whatever is pushed under it). The shell takes it once it builds.

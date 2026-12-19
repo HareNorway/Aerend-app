@@ -34,6 +34,7 @@ import 'screens/common/login/login.dart';
 import 'screens/common/splash/splash.dart';
 import 'screens/common/vipps/vipps_login_link_handler.dart';
 import 'screens/common/vipps/vipps_return_screens.dart';
+import 'services/push_deep_link.dart';
 import 'services/push_notification_service.dart';
 import 'services/oppstart.dart';
 import 'theme/bundled_fonts.dart';
@@ -554,8 +555,10 @@ class MyBehavior extends ScrollBehavior {
 }
 
 /// 03 test pass (CUS-A38 a): `aerendapp://bergen/...` (the shortcuts, the assistant hand-off) while the app is already
-/// running. A cold start goes through `onGenerateRoute`; a warm one used to be ignored, so a shortcut tapped with
-/// the app in the background did nothing. The stream also repeats the cold-start link once — that one is skipped.
+/// running; a warm one used to be ignored, so a shortcut tapped with the app in the background did nothing.
+/// V2-AI-04: the cold-start link too. It never reaches `onGenerateRoute` (app_links takes the URL; the stream only
+/// repeats it, and that repeat is skipped), and Splash clears the stack when it leaves anyway, so it was lost:
+/// an assistant's request opened from a closed app landed on Hjem. It is held for the shell, like a launching push.
 abstract final class _BergenLenker {
   static StreamSubscription<Uri>? _sub;
 
@@ -566,11 +569,15 @@ abstract final class _BergenLenker {
     try {
       forste = await links.getInitialLink();
     } catch (_) {}
+    if (forste != null) {
+      if (PushDeepLink.fromAppLink(forste) case final r?) PushNotificationService.openPushRoute(r, isReplace: true);
+    }
     final t0 = DateTime.now();
     _sub = links.uriLinkStream.listen((uri) {
-      if (!((uri.scheme == appUrlScheme || uri.scheme == 'aerend') && uri.host == 'bergen')) return;
+      final rute = PushDeepLink.fromAppLink(uri);
+      if (rute == null) return;
       if (forste != null && uri == forste && DateTime.now().difference(t0) < const Duration(seconds: 5)) return;
-      final r = BergenRoutes.generate(RouteSettings(name: '/bergen${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}', arguments: const {'from': 'link'}));
+      final r = BergenRoutes.generate(RouteSettings(name: rute.name, arguments: const {'from': 'link'}));
       if (r != null) navigatorKey.currentState?.push(r);
     }, onError: (_) {});
   }

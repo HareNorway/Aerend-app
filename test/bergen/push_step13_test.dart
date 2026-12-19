@@ -197,6 +197,16 @@ void main() {
       expect(PushDeepLink.takePending(now: t.add(const Duration(minutes: 1))), const PushRoute.swipe());
     });
 
+    test('V2-AI-04: an app link that launched the app is held for the shell (it used to be dropped)', () {
+      expect(PushDeepLink.fromAppLink(Uri.parse('aerendapp://bergen/ai/foresporsel/q_1')), const PushRoute.bergen('/bergen/ai/foresporsel/q_1'));
+      expect(PushDeepLink.fromAppLink(Uri.parse('aerend://bergen/hurtig?mod=forrige')), const PushRoute.bergen('/bergen/hurtig?mod=forrige'));
+      expect(PushDeepLink.fromAppLink(Uri.parse('aerendapp://payment/vipps?orderId=3')), isNull);
+      expect(PushDeepLink.fromAppLink(Uri.parse('https://aerend.no/bergen/x')), isNull);
+      // No shell yet (Splash): the route waits, and the shell takes it once.
+      expect(PushNotificationService.openPushRoute(PushDeepLink.fromAppLink(Uri.parse('aerendapp://bergen/ai/foresporsel/q_1'))!, isReplace: true), isFalse);
+      expect(PushDeepLink.takePending(), const PushRoute.bergen('/bergen/ai/foresporsel/q_1'));
+    });
+
     test('an ignored link is never held', () {
       expect(PushNotificationService.openPushRoute(const PushRoute.ignore(), isReplace: true), isFalse);
       expect(PushDeepLink.hasPending, isFalse);
