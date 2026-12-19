@@ -28,6 +28,7 @@ class _Cus extends CusApi {
   CusAiRequest? request;
   bool confirmOk = true;
   String? confirmFeil;
+  bool revokeFails = false; // V2-AI-01
 
   @override
   Future<List<CusAiLink>?> aiLinks() async => links;
@@ -44,9 +45,9 @@ class _Cus extends CusApi {
   @override
   Future<CusAiLink?> aiLinkUpdate(int id, {List<String>? scopes, int? capPerOrderKr, int? capPerDayKr, String? paymentPref, String? addressPref, bool? shareBio}) async { calls.add('update:$id:${capPerOrderKr ?? '-'}:${scopes?.join('+') ?? '-'}'); return links.firstWhere((l) => l.id == id); }
   @override
-  Future<bool> aiLinkRevoke(int id) async { calls.add('revoke:$id'); links = [for (final l in links) if (l.id == id) AiStore.harnessLink(l.name, active: false) else l]; return true; }
+  Future<bool> aiLinkRevoke(int id) async { calls.add('revoke:$id'); if (revokeFails) return false; links = [for (final l in links) if (l.id == id) AiStore.harnessLink(l.name, active: false) else l]; return true; }
   @override
-  Future<int?> aiLinksRevokeAll() async { calls.add('revokeAll'); links = [for (final l in links) AiStore.harnessLink(l.name, active: false)]; return links.length; }
+  Future<int?> aiLinksRevokeAll() async { calls.add('revokeAll'); if (revokeFails) return null; links = [for (final l in links) AiStore.harnessLink(l.name, active: false)]; return links.length; }
   @override
   Future<({CusAiBetaling? betaling, String? feil, CusAiRequest? request})> aiRequestConfirm(String id, {String payment = 'vipps', bool overLimitOk = false, String? paymentMethod}) async {
     calls.add('confirm:$id:$payment${overLimitOk ? ':over' : ''}');
@@ -168,6 +169,30 @@ void main() {
     expect(cus.calls, contains('revoke:1'));
     expect(find.byKey(const Key('cus-ai-koblede')), findsOneWidget);
     expect(find.text(AiCopy.cus_ai_frakoblet), findsWidgets);
+  });
+
+  testWidgets('V2-AI-01: a failed «Koble fra» / «Koble fra alle» says so and keeps the sheet open', (tester) async {
+    phone(tester);
+    cus.links = [AiStore.harnessLink('Claude')];
+    cus.revokeFails = true;
+    await AiStore.instance.load(force: true);
+    for (final alle in [false, true]) {
+      await tester.pumpWidget(_host((c) => AiArk.kobleFra(c, link: alle ? null : AiStore.instance.alle.first, alle: alle)));
+      await open(tester);
+      expect(find.byKey(const Key('cus-ai-koble-fra')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cus-ai-koble-fra-cta')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(cus.calls.last, alle ? 'revokeAll' : 'revoke:1');
+      expect(find.text(AiCopy.cus_ai_fra_feil), findsOneWidget, reason: 'alle=$alle');
+      expect(find.text(AiCopy.cus_ai_alle_koblet_fra), findsNothing);
+      expect(find.text(AiCopy.cus_ai_er_koblet_fra('Claude')), findsNothing);
+      expect(find.byKey(const Key('cus-ai-koble-fra')), findsOneWidget, reason: 'sheet stays open, alle=$alle');
+      expect(AiStore.instance.alle.first.active, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   testWidgets('aiSamtykke → the code with the choices → aiQr shows ÆR-7K2Q, copy and the waiting line', (tester) async {
