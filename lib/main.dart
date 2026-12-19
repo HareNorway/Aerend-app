@@ -578,7 +578,13 @@ abstract final class _BergenLenker {
       if (rute == null) return;
       if (forste != null && uri == forste && DateTime.now().difference(t0) < const Duration(seconds: 5)) return;
       final r = BergenRoutes.generate(RouteSettings(name: rute.name, arguments: const {'from': 'link'}));
-      if (r != null) navigatorKey.currentState?.push(r);
+      final nav = navigatorKey.currentState;
+      if (r != null) {
+        nav?.push(r);
+      } else if (nav != null && nav.mounted) {
+        // V2-DL-01: a link to a page this version does not know said nothing at all.
+        showBergenToast(nav.context, BergenRoutes.lenkeUkjent, overlay0: nav.overlay);
+      }
     }, onError: (_) {});
   }
 }

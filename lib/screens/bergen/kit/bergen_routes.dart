@@ -35,6 +35,9 @@ abstract final class BergenRoutes {
   static const String provIgjen = 'Det gikk ikke akkurat nå. Prøv igjen.';
   static const String ikkeSendt = 'Fikk ikke sendt. Prøv igjen.';
   static const String ikkeLagret = 'Fikk ikke lagret. Prøv igjen.';
+
+  /// V2-DL-01: an app link or a push names a page this version does not have.
+  static const String lenkeUkjent = 'Fant ikke siden lenken peker til.';
   static const String ikkeIKurven = 'Fikk ikke lagt varene i kurven. Prøv igjen.';
 
   /// The registered key for [name]: query removed, and the last path segment

@@ -26,6 +26,7 @@ import '../screens/feed/postDetail/post_detail.dart';
 import '../screens/feed/storeProfile/store_profile.dart';
 import '../screens/common/wallet/walletTransaction/wallet_transaction.dart';
 import '../screens/bergen/kit/bergen_routes.dart';
+import '../screens/bergen/kit/bergen_toast.dart';
 import '../screens/deliveryService/trackOrder/track_order.dart';
 import '../screens/rideService/rideDetail/ride_detail.dart';
 import '../utils/utils.dart';
@@ -649,8 +650,10 @@ class PushNotificationService {
         );
         if (page != null) {
           nav.push(page);
-        } else if (shellUp) {
-          shell.switchToTab(0);
+        } else {
+          if (shellUp) shell.switchToTab(0);
+          // V2-DL-01: say the page was not found instead of landing on Hjem without a word.
+          showBergenToast(nav.context, BergenRoutes.lenkeUkjent, overlay0: nav.overlay);
         }
       case PushRouteKind.post:
         openScreen(ctx, PostDetailScreen(postId: route.postId!));

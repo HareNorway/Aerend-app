@@ -1,4 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:aerend_customer/main.dart' as app;
 
 import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
 import 'package:aerend_customer/screens/bergen/kit/bergen_routes.dart';
@@ -205,6 +208,19 @@ void main() {
       // No shell yet (Splash): the route waits, and the shell takes it once.
       expect(PushNotificationService.openPushRoute(PushDeepLink.fromAppLink(Uri.parse('aerendapp://bergen/ai/foresporsel/q_1'))!, isReplace: true), isFalse);
       expect(PushDeepLink.takePending(), const PushRoute.bergen('/bergen/ai/foresporsel/q_1'));
+    });
+
+    testWidgets('V2-DL-01: a link to a page this version does not have says so (it used to say nothing)', (tester) async {
+      await tester.pumpWidget(MaterialApp(navigatorKey: app.navigatorKey, home: const Scaffold()));
+      final r = PushDeepLink.fromAppLink(Uri.parse('aerendapp://bergen/finnesikke'))!;
+      expect(BergenRoutes.generate(RouteSettings(name: r.name)), isNull);
+      expect(PushNotificationService.openPushRoute(r), isTrue);
+      await tester.pump();
+      expect(find.text(BergenRoutes.lenkeUkjent), findsOneWidget);
+      // The line goes away by itself.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text(BergenRoutes.lenkeUkjent), findsNothing);
     });
 
     test('an ignored link is never held', () {
