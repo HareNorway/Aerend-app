@@ -241,6 +241,8 @@ class _ButikkScreenState extends State<ButikkScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           foregroundColor: lys ? LysPalett.fjord : Colors.white,
+          // V1-NET-03: the app theme's AppBar icon colour won over foregroundColor — a dark purple chevron on teal.
+          iconTheme: IconThemeData(color: lys ? LysPalett.fjord : Colors.white),
         ),
         body: Center(
           child: _feilet
