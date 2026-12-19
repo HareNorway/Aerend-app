@@ -20,7 +20,7 @@ import 'kasse_copy.dart';
 import 'kurv_parts.dart' show kurvLysSkygger;
 import '../kit/bergen_perf.dart';
 import '../kit/vann_overganger.dart';
-import '../adresse/adr_ark.dart' show adrMerke;
+import '../adresse/adr_ark.dart' show adrMerkeVis;
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
@@ -46,7 +46,7 @@ Future<AddressListItem?> showAdresseSheet(
     rows: [
       for (final a in addresses)
         BergenArkRow(
-          label: '${a.type.isEmpty ? '' : adrMerke(a.type)} · ${a.address.split(',').first}'.replaceFirst(RegExp(r'^ · '), ''),
+          label: '${a.type.isEmpty ? '' : adrMerkeVis(a.type)} · ${a.address.split(',').first}'.replaceFirst(RegExp(r'^ · '), ''),
           value: [if (a.flatNo.isNotEmpty) a.flatNo, if (a.landmark.isNotEmpty) a.landmark].join(' · '),
           icon: a.addressId == selectedId ? Icons.check_circle_rounded : Icons.place_outlined,
           onTap: () => Navigator.of(context).pop(a),

@@ -36,7 +36,7 @@ import '../kit/bergen_css.dart';
 import '../kit/bergen_motion.dart';
 import '../../common/home/bergen/bergen_adr_kilde.dart';
 import '../../common/home/home_bloc.dart';
-import '../adresse/adr_ark.dart' show adrMerke, visAdresseArk;
+import '../adresse/adr_ark.dart' show adrMerkeVis, visAdresseArk;
 import '../hjem/hjem_harness.dart';
 import 'hent_kart_sheet.dart';
 import 'fee_breakdown_sheet.dart';
@@ -1946,7 +1946,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                     // «Hjem · Nygårdsgaten 5, 3. etasje»: the API's type (home/work/…) as the sheet names it, the
                     // street and the flat.
                     : [
-                        if (address.type.isNotEmpty) adrMerke(address.type),
+                        if (address.type.isNotEmpty) adrMerkeVis(address.type),
                         [address.address.split(',').first, if (KasseValg.flatNo(address.flatNo) case final f?) f].join(', '),
                       ].join(' · '),
                 line: _pickup

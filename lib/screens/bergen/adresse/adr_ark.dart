@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../data/aegil/aegil_app_models.dart';
+import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
@@ -132,6 +133,20 @@ String adrMerke(String type) {
   if (t.contains('hytte') || t.contains('cabin')) return 'Hytte';
   if (t.contains('hjem') || t.contains('home')) return 'Hjem';
   return 'Annet';
+}
+
+/// V1 Step 9 (English sweep): [adrMerke] for display outside this sheet (Kassen's address row and picker). The
+/// Norwegian words stay the sheet's keys ([adrType] reads them back), so only what is shown follows the language.
+String adrMerkeVis(String type) {
+  final m = adrMerke(type);
+  bool en;
+  try {
+    en = resolveSelectedLanguage() == 'en';
+  } catch (_) {
+    en = false;
+  }
+  if (!en) return m;
+  return switch (m) { 'Hjem' => 'Home', 'Jobb' => 'Work', 'Hytte' => 'Cabin', _ => 'Other' };
 }
 
 /// The API's `type` vocabulary (`home|work|cabin|other`); the sheet's
