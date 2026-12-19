@@ -5,6 +5,7 @@ import '../../../networking/ops/ops_customer_api.dart';
 import '../../common/home/bergen/bergen_kit.dart';
 import '../kit/bergen_kit.dart';
 import '../sporing/hjelp_sheet.dart';
+import '../sporing/sporing_copy.dart' show SporingCopy;
 import 'kasse_copy.dart';
 
 /// Bestillingsdetaljer (≈L5641 in `Ærend Kunde Bergen.dc.html`) at
@@ -151,7 +152,7 @@ class _BestillingScreenState extends State<BestillingScreen> {
               SizedBox(width: 10 * s),
               Expanded(
                 child: Text(
-                  '${o['stage_label'] ?? ''}',
+                  SporingCopy.stadieEtikett('${o['stage_label'] ?? ''}', stage: (o['stage'] as num?)?.toInt() ?? 0, pickup: o['mode'] == 'pickup'),
                   key: const Key('a1_kasse_best_stage'),
                   style: bDisplay(
                     context,
@@ -343,7 +344,7 @@ class _BestillingScreenState extends State<BestillingScreen> {
                 children: [
                   _Kicker(KasseCopy.a1_kasse_best_status),
                   Text(
-                    '${o['stage_label'] ?? ''}',
+                    SporingCopy.stadieEtikett('${o['stage_label'] ?? ''}', stage: (o['stage'] as num?)?.toInt() ?? 0, pickup: o['mode'] == 'pickup'),
                     style: bText(
                       context,
                       13,

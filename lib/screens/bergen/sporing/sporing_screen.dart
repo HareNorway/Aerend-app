@@ -2154,9 +2154,10 @@ class _MinuttPille extends StatelessWidget {
   );
 }
 
-/// V1-SPO-03: the server's stage label, or the step's own name when the payload has none.
+/// V1-SPO-03: the server's stage label, or the step's own name when the payload has none. V1 Step 9: in English
+/// the label is the app's own word for it (the server sends Norwegian).
 String _stegNavn(OpsTracking t, bool hent, int s) {
-  if (t.stageLabel.trim().isNotEmpty) return t.stageLabel;
+  if (t.stageLabel.trim().isNotEmpty) return SporingCopy.stadieEtikett(t.stageLabel, stage: s, pickup: hent);
   final navn = SporingCopy.stages(hent);
   return navn[s.clamp(0, navn.length - 1)];
 }

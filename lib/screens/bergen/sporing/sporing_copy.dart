@@ -156,6 +156,32 @@ abstract final class SporingCopy {
   static List<String> stages(bool pickup) => pickup
       ? [_t('Bekreftet', 'Confirmed'), _t('Tilberedes', 'Preparing'), _t('Klar for henting', 'Ready for pickup'), _t('Hentet', 'Picked up')]
       : [_t('Bekreftet', 'Confirmed'), _t('Tilberedes', 'Preparing'), _t('På vei', 'On its way'), _t('Levert', 'Delivered')];
+
+  /// V1 Step 9 (English sweep): the server's `stage_label` is Norwegian only (`CustomerTrackingReadModel::LABELS`
+  /// and its «Klar · …» / «Avbestilt» labels). Norwegian shows it as sent; English shows the app's own words for
+  /// the labels the server knows, else the step's name by [stage]. An empty label stays empty (the caller's fallback).
+  static String stadieEtikett(String serverLabel, {required int stage, required bool pickup}) {
+    final l = serverLabel.trim();
+    if (!_en || l.isEmpty) return serverLabel;
+    final kjent = switch (l) {
+      'Bekreftet' => 'Confirmed',
+      'Tilberedes' => 'Preparing',
+      'På vei' => 'On its way',
+      'Levert' => 'Delivered',
+      'Klar for henting' => 'Ready for pickup',
+      'Hentet' => 'Picked up',
+      'Avbestilt' => 'Cancelled',
+      'Klar' => 'Ready',
+      'Klar · budet henter' => 'Ready · courier collecting',
+      'Klar · finner bud' => 'Ready · finding a courier',
+      'Klar · butikken kjører snart' => 'Ready · the shop delivers soon',
+      _ => null,
+    };
+    if (kjent != null) return kjent;
+    final navn = stages(pickup);
+    return navn[stage.clamp(0, navn.length - 1)];
+  }
+
   static String a1_sporing_steg(int n, int of) => languages.ops_sporing_steg(n, of);
   static String a1_sporing_pluss_poeng(int n) => languages.ops_sporing_pluss_poeng(n);
 

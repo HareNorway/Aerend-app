@@ -634,7 +634,7 @@ class _HjelpScreenState extends State<HjelpScreen> {
     final tr = t;
     final min = tr?.minutesLeft(DateTime.now());
     // V1-SPO-06: a late courier read «0 min unna»; past the window the minutes are left out.
-    final under = [if (tr != null) tr.stageLabel, if (min != null && min > 0 && !(tr?.isPickup ?? false)) SporingCopy.a1_sporing_min_unna(min), if (!_tilButikk && tr?.courier?.vehicle == 'sykkel') SporingCopy.a1_sporing_sykler_siden(tr?.courier?.since)].join(' · ');
+    final under = [if (tr != null) SporingCopy.stadieEtikett(tr.stageLabel, stage: tr.stage, pickup: tr.isPickup), if (min != null && min > 0 && !(tr?.isPickup ?? false)) SporingCopy.a1_sporing_min_unna(min), if (!_tilButikk && tr?.courier?.vehicle == 'sykkel') SporingCopy.a1_sporing_sykler_siden(tr?.courier?.since)].join(' · ');
     // The courier's average customer rating (backend plan Step 4); no chip without one.
     final rating = _tilButikk ? null : tr?.courier?.rating;
     return Column(
