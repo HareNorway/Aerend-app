@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 /// UI Polish V3 (UI-Polish/V3/AEREND-UI-POLISH-V3-PLAN.md): the switches for
 /// the approved polish menu P1–P12 (master plan §6, D5), set from the debug /
@@ -59,18 +60,34 @@ abstract final class KFolelse {
   /// Reads the switches from a harness map.
   static void sett(Map<String, dynamic> m) {
     final alle = m['folelse'] != false;
+    var endret = false;
     for (var n = 1; n <= 12; n++) {
-      _p[n] = alle && m['folP$n'] != false;
+      final v = alle && m['folP$n'] != false;
+      endret |= v != _p[n];
+      _p[n] = v;
     }
     RammeLogg.sett(m['rammeLogg'] == true);
+    // Screens built before the harness file was read (Hjem's rails) would keep
+    // the old look until their next rebuild: rebuild everything, as a hot
+    // reload does (debug / profile only; state is kept).
+    if (endret) _ombygg();
+  }
+
+  static void _ombygg() {
+    if (kReleaseMode) return;
+    try {
+      WidgetsBinding.instance.reassembleApplication();
+    } catch (_) {}
   }
 
   /// No harness file: everything on, as shipped.
   static void nullstill() {
+    final endret = _p.skip(1).any((v) => !v);
     for (var n = 1; n <= 12; n++) {
       _p[n] = true;
     }
     RammeLogg.sett(false);
+    if (endret) _ombygg();
   }
 }
 
