@@ -316,6 +316,8 @@ abstract final class AiArk {
           ny = null;
         }
       }
+      // V2-AI-03: a failed code used to leave both pills dead; say it.
+      if (ny?.linkUrl == null && ctx.mounted) showBergenToast(ctx, AiCopy.cus_ai_kode_feil);
       return ny;
     }
 
@@ -343,6 +345,7 @@ abstract final class AiArk {
           const SizedBox(width: 8),
           knapp(const Key('cus-ai-inngang-qr-vis'), AiIk.qr, AiCopy.cus_ai_vis_qr, () async {
             final ny = await kode();
+            if (ny?.linkUrl == null) return;
             setState(() => sett((navn: navn, kode: ny, qr: !visQr)));
           }),
         ]),

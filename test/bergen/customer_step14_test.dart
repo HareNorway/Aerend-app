@@ -272,6 +272,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('V2-AI-03: «Kopier kobling» / «Vis QR-kode» on the entry say so when the code fails', (tester) async {
+    phone(tester, h: 3200);
+    cus.codeFails = true;
+    await tester.pumpWidget(_host((c) => AiArk.flyt(c, 'inngang', navn: 'Claude')));
+    await open(tester);
+    await tester.ensureVisible(find.byKey(const Key('cus-ai-inngang-kopier')));
+    await tester.tap(find.byKey(const Key('cus-ai-inngang-kopier')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AiCopy.cus_ai_kode_feil), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byKey(const Key('cus-ai-inngang-qr-vis')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AiCopy.cus_ai_kode_feil), findsOneWidget);
+    expect(find.byKey(const Key('cus-ai-inngang-qr-kode')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    cus.codeFails = false;
+    await tester.tap(find.byKey(const Key('cus-ai-inngang-qr-vis')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('cus-ai-inngang-qr-kode')), findsOneWidget);
+    expect(find.text(AiCopy.cus_ai_kode_feil), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('aiVelg lists the four with Koble til / Bestill; aiFeil ikkeKoblet → samtykke', (tester) async {
     phone(tester);
     cus.links = [AiStore.harnessLink('Claude')];
