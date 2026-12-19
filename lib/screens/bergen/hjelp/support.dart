@@ -786,7 +786,8 @@ abstract final class SupportAssistent {
 
   /// «Snakk med et menneske» (`scEskaler`): into the queue, the whole thread
   /// goes along. On the server a person takes it from the panel inbox.
-  static Future<bool> eskaler(SupportSamtale s, {required void Function(bool) skriver, Duration tenk = const Duration(milliseconds: 1200)}) async {
+  /// [lokalKo]: the debug harness's queue on the device (no server).
+  static Future<bool> eskaler(SupportSamtale s, {required void Function(bool) skriver, Duration tenk = const Duration(milliseconds: 1200), bool lokalKo = false}) async {
     if (s.erMenneske || s.iKo) return false;
     final store = SupportStore.instance;
     final id = s.serverId;
@@ -799,6 +800,13 @@ abstract final class SupportAssistent {
         store.flett(s, c);
         return true;
       }
+    }
+    // V2-HJ-03: only the server's inbox has people in it. When it did not take the conversation (offline, or the
+    // escalate failed) the chat says so and keeps «Snakk med et menneske» to try again — never «Du står i kø» for
+    // a queue no one can see. The device queue is for the harness and the tests (network off).
+    if (!lokalKo && OpsCustomerApi.networkEnabled) {
+      store.legg(s, SupportMelding(SupportAvsender.assistent, SupportCopy.ingenForbindelse, chips: const [SupportCopy.menneske]));
+      return false;
     }
     s.iKo = true;
     store.legg(s, SupportMelding(SupportAvsender.system, SupportCopy.eskalert));

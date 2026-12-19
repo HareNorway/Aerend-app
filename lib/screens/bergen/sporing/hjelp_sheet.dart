@@ -475,7 +475,7 @@ class _HjelpScreenState extends State<HjelpScreen> {
       await SupportAssistent.svar(s, t, hentOrdre: _hentOrdre, skriver: (_) {});
     }
     if (menneske) {
-      await SupportAssistent.eskaler(s, skriver: (_) {});
+      await SupportAssistent.eskaler(s, skriver: (_) {}, lokalKo: true);
       SupportAssistent.taOver(s, 'Kari N.', _fornavn);
     }
   }

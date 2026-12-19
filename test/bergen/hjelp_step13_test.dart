@@ -56,6 +56,37 @@ class _Api extends OpsCustomerApi {
   }
 }
 
+/// V2-HJ-03: the server does not answer (offline). [aapen] opens a server
+/// conversation first, so only the escalate fails.
+class _Nede extends _Api {
+  _Nede({super.rows, this.aapen = false});
+
+  final bool aapen;
+  int eskaleringer = 0;
+
+  @override
+  Future<Map<String, dynamic>?> supportConfig() async => null;
+
+  @override
+  Future<Map<String, dynamic>?> supportConversations({String? guestToken}) async => null;
+
+  @override
+  Future<Map<String, dynamic>?> supportCases({String? guestToken}) async => null;
+
+  @override
+  Future<Map<String, dynamic>?> supportPoll(int id, int after, {String? guestToken}) async => null;
+
+  @override
+  Future<Map<String, dynamic>?> supportOpen({required String topic, int? orderId, String? guestToken}) async =>
+      aapen ? {'conversation': {'id': 501, 'topic': 'support', 'state': 'assistant', 'messages': const []}} : null;
+
+  @override
+  Future<Map<String, dynamic>?> supportEscalate(int id, {String? guestToken}) async {
+    eskaleringer++;
+    return null;
+  }
+}
+
 Map<String, dynamic> _ordre(int id, String state, {bool paid = true}) => {
   'order_id': id,
   'code': 'Æ-$id',
@@ -242,6 +273,36 @@ void main() {
     expect(find.text(SupportCopy.iSamtalen('Kari N.')), findsOneWidget);
     expect(find.text(SupportCopy.menneskeUnder('Kari N.')), findsOneWidget);
   });
+
+  for (final aapen in [false, true]) {
+    testWidgets('V2-HJ-03: «Snakk med et menneske» with no server (${aapen ? 'escalate fails' : 'offline chat'}) says so — no queue no one sees', (tester) async {
+      phone(tester);
+      await _login();
+      OpsCustomerApi.networkEnabled = true;
+      addTearDown(() => OpsCustomerApi.networkEnabled = false);
+      final api = _Nede(rows: [_ordre(275, 'delivered')], aapen: aapen);
+      SupportStore.instance.reset(api: api);
+      await tester.pumpWidget(MaterialApp(home: HjelpScreen(api: api, initial: HjelpState.chat)));
+      await settle(tester);
+      final s = SupportStore.instance.aapen!;
+      expect(s.serverId, aapen ? 501 : null);
+
+      await tester.tap(find.byKey(const Key('a1_hjelp_chat_menneske')));
+      await svar(tester);
+      expect(api.eskaleringer, aapen ? 1 : 0);
+      expect(find.text(SupportCopy.ingenForbindelse), findsOneWidget);
+      expect(find.text(SupportCopy.eskalert), findsNothing);
+      expect(find.textContaining('Du står i kø for et menneske'), findsNothing);
+      expect(s.iKo, isFalse);
+      // The key stays a retry, not «Du står allerede i kø».
+      await tester.tap(find.byKey(const Key('a1_hjelp_chat_menneske')));
+      await svar(tester);
+      expect(find.text(SupportCopy.allerede), findsNothing);
+      expect(find.text(SupportCopy.ingenForbindelse), findsNWidgets(2));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 
   testWidgets('Guest: order number, then the code; wrong ones show the 422 line', (tester) async {
     phone(tester);
