@@ -19,6 +19,7 @@ import '../kit/bergen_kit.dart';
 import '../../../ui/kit/ae_haptic.dart';
 import '../meg/a3_services.dart';
 import '../poeng/napp_entry.dart';
+import '../poeng/poeng_feil.dart' show CusPoengFeil;
 import 'fiske_cards.dart';
 import 'fiske_controls.dart';
 import 'fiske_copy.dart';
@@ -471,7 +472,7 @@ class _FjordfiskeScreenState extends State<FjordfiskeScreen> {
       context,
       ok
           ? FiskeCopy.a1_fiske_toast_din(_premie?.prizeName ?? '')
-          : (r?.error ?? FiskeCopy.a1_fiske_toast_kunne_ikke),
+          : CusPoengFeil.tekst(r?.error, ellers: FiskeCopy.a1_fiske_toast_kunne_ikke),
       icon: Icons.redeem_rounded,
     );
     if (!ok) return;
