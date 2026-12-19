@@ -508,6 +508,8 @@ void main() {
     await settle(tester);
 
     expect(find.text('Kari · Vipps-verifisert'), findsOneWidget);
+    // V2-KON-06: the title on the Torg scene is white (the design's dark ink sank into the water).
+    expect(tester.widget<Text>(find.byKey(const Key('torg-tittel'))).style?.color, Colors.white);
     expect(find.text('Hjem · Nygårdsgaten 5, 3. etasje'), findsOneWidget);
     expect(find.text('Ring på hos Kari'), findsOneWidget);
     expect(find.text('Jobb · Solheimsgaten 7'), findsOneWidget);

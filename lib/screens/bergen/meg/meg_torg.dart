@@ -185,7 +185,19 @@ class _Hode extends StatelessWidget {
             left: 20,
             right: 20,
             top: y + 54,
-            child: Text(tittel, maxLines: 1, style: jakarta(22, em: -.02, color: MegTorgSkjerm.blekk)),
+            // V2-KON-06 (user, 2026-12-19): the design's dark title sat on the scene's dark water and
+            // boats and read as a smudge; white with a soft shadow, like the titles on the other scenes.
+            child: Text(
+              tittel,
+              key: const Key('torg-tittel'),
+              maxLines: 1,
+              style: jakarta(22, em: -.02, color: Colors.white).copyWith(
+                shadows: const [
+                  Shadow(color: Color.fromRGBO(10, 30, 38, .55), offset: Offset(0, 1), blurRadius: 6),
+                  Shadow(color: Color.fromRGBO(10, 30, 38, .35), offset: Offset(0, 0), blurRadius: 14),
+                ],
+              ),
+            ),
           ),
         ],
       ),
