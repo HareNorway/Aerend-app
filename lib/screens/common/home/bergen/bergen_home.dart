@@ -1770,7 +1770,8 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   }
 
   void _openArk() {
-    HapticFeedback.selectionClick();
+    // V2-HAP-01: through AeHaptikk, so Konto's «Vibrasjon» off silences it (a raw selectionClick ignored it).
+    AeHaptikk.tikk(gammel: HapticFeedback.selectionClick);
     setState(() => _arkOpen = true);
   }
 

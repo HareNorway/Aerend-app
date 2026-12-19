@@ -14,6 +14,9 @@ void main() {
     final funn = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.dart') || f.path.endsWith('ui/kit/ae_haptic.dart')) continue;
+      // V2-HAP-01: Fjordløpet's iPhone «Standard» tier plays Flutter's HapticFeedback on purpose, and only after
+      // `GameHaptics.play` has checked Konto's «Vibrasjon» (`virkelig` is off when `appPaa` is false).
+      if (f.path.endsWith('game/fjordlopet/haptics/game_haptics.dart')) continue;
       final linjer = f.readAsLinesSync();
       for (var i = 0; i < linjer.length; i++) {
         if (kall.hasMatch(linjer[i])) funn.add('${f.path}:${i + 1}: ${linjer[i].trim()}');
