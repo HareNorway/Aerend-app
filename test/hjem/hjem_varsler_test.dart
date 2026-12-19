@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aerend_customer/data/aegil/aegil_app_models.dart';
 import 'package:aerend_customer/screens/bergen/hjem/hjem_varsler.dart';
 import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart';
+import 'package:aerend_customer/screens/common/auth/launch/lf_css.dart';
 import 'package:aerend_customer/screens/common/notifications/notifications_dl.dart';
+import 'package:aerend_customer/theme/lys/lys_palett.dart';
+import 'package:aerend_customer/theme/lys/modus_scope.dart';
 
 import '../layout/reduced_motion_harness.dart';
 
@@ -145,6 +148,55 @@ void main() {
     await tester.pump();
     expect(find.text('PÅ VEI NÅ'), findsNothing);
   });
+
+  // V2-VAR-01: the panel follows Lys (`.mkad`, the card `kort()` colours, `vsFiltre`); dark stays as it was.
+  for (final lys in [false, true]) {
+    testWidgets('V2-VAR-01: panel, chips, cards and «PÅ VEI NÅ» in ${lys ? 'Lys' : 'dark'}', (tester) async {
+      phone(tester);
+      hjemLiveOrdre.value = (orderId: 276, data: const HjemLiveData(stadie: 2, restSek: 600));
+      kilde(
+        pushes: [MassNotificationItem(id: 1, title: 'Mye regn i kveld', message: 'Vinduene kan bli videre.', datetime: '2026-10-13 17:20:00')],
+        aegil: [AwayItem(id: 7, text: 'Fant pad thai på tilbud', action: 'suggestion.add', at: DateTime(2026, 10, 13, 17, 44))],
+        ordre: const VarselOrdre(orderId: 276, kode: 'Æ-2E8', tittel: 'Kommer 18:12–18:22', linje: 'Aditya er på vei fra Holy Cow'),
+      );
+      await tester.pumpWidget(host(BergenModusScope(lys: lys, child: VarslerPanel(naa: naa))));
+      await tester.pump();
+
+      CssBox boks(Finder f) => tester.widget<CssBox>(find.ancestor(of: f, matching: find.byType(CssBox)).first);
+      Color farge(String tekst) => tester.widget<Text>(find.text(tekst)).style!.color!;
+
+      final panel = tester.widget<CssBox>(find.byKey(const Key('varsler-panel')));
+      final valgt = boks(find.text('Alle'));
+      final ledig = boks(find.text('Tilbud'));
+      final paaVei = boks(find.text('PÅ VEI NÅ'));
+      if (lys) {
+        expect((panel.bg.single as CssSolid).color, LysPalett.ull);
+        expect(panel.shadows, LysPalett.arkskygge);
+        expect(farge('Varsler'), LysPalett.tittel);
+        expect(farge('Mye regn i kveld'), LysPalett.tittel);
+        expect(farge('Vinduene kan bli videre.'), LysPalett.sekundar);
+        expect(valgt.bg, LysPalett.fjordFyll);
+        expect((ledig.bg.single as CssSolid).color, LysPalett.hvit);
+        expect(farge('Tilbud'), LysPalett.brod);
+        expect((paaVei.bg.single as CssSolid).color, LysPalett.mintDis);
+        expect(farge('PÅ VEI NÅ'), LysPalett.mintTekst);
+        expect(farge('Innstillinger for varsler'), LysPalett.tittel);
+      } else {
+        expect(panel.bg.length, 2);
+        expect(panel.bg.last, isA<CssLinear>());
+        expect((panel.bg.last as CssLinear).colors, const [Color(0xFF2A6272), Color(0xFF1E4F5C), Color(0xFF173E48)]);
+        expect(farge('Varsler'), Colors.white);
+        expect(farge('Mye regn i kveld'), Colors.white);
+        expect(farge('Vinduene kan bli videre.'), const Color(0xFFDCE9EC));
+        expect(valgt.bg.single, isA<CssLinear>());
+        expect((valgt.bg.single as CssLinear).colors.first, const Color(0xFFF9A273));
+        expect(farge('Tilbud'), const Color.fromRGBO(255, 255, 255, .75));
+        expect(paaVei.bg.single, isA<CssLinear>());
+        expect(farge('PÅ VEI NÅ'), const Color(0xFF9FD9CC));
+        expect(farge('Innstillinger for varsler'), Colors.white);
+      }
+    });
+  }
 
   test('copy: summary words, card times, the order line', () {
     expect(VarslerCopy.oppsummering(0), 'Ingenting nytt siden sist.');

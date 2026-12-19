@@ -13,6 +13,8 @@ import '../../../networking/ops/cus_api.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import '../../../services/push_deep_link.dart';
 import '../../../services/push_notification_service.dart';
+import '../../../theme/lys/lys_palett.dart';
+import '../../../theme/lys/modus_scope.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart';
@@ -834,11 +836,12 @@ class _VarslerPanelState extends State<VarslerPanel> {
       key: const Key('varsler-panel'),
       radius: const BorderRadius.vertical(top: Radius.circular(30)),
       clip: true,
-      bg: const [
+      // V2-VAR-01: Lys = `.mkad` light (`--lys-ull`, `--lys-arkskygge`, L737).
+      bg: context.aeM(const [
         CssRadial([Color.fromRGBO(255, 255, 255, .18), Color.fromRGBO(255, 255, 255, 0)], stops: [0, .6], rx: .8, ry: .5, cx: .14, cy: 0),
         CssLinear(180, [Color(0xFF2A6272), Color(0xFF1E4F5C), Color(0xFF173E48)], [0, .42, 1]),
-      ],
-      shadows: const [CssShadow(0, -26, 50, -22, Color.fromRGBO(4, 18, 26, .9))],
+      ], const [CssSolid(LysPalett.ull)]),
+      shadows: context.aeM(const [CssShadow(0, -26, 50, -22, Color.fromRGBO(4, 18, 26, .9))], LysPalett.arkskygge),
       child: Stack(
         children: [
           // ── Header (96 px) ─────────────────────────────────────────────
@@ -859,7 +862,12 @@ class _VarslerPanelState extends State<VarslerPanel> {
                       child: Container(
                         width: 44,
                         height: 5,
-                        decoration: BoxDecoration(color: const Color.fromRGBO(255, 255, 255, .4), borderRadius: BorderRadius.circular(3)),
+                        // `.mkae` (L739): white with a 1px `--lys-kant-farge` ring in Lys.
+                        decoration: BoxDecoration(
+                          color: context.aeM(const Color.fromRGBO(255, 255, 255, .4), LysPalett.hvit),
+                          borderRadius: BorderRadius.circular(3),
+                          boxShadow: context.lys ? const [BoxShadow(color: LysPalett.kantFarge, spreadRadius: 1)] : null,
+                        ),
                       ),
                     ),
                   ),
@@ -871,12 +879,12 @@ class _VarslerPanelState extends State<VarslerPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(VarslerCopy.tittel, style: jakarta(22, em: -.025, height: 1.05)),
+                      Text(VarslerCopy.tittel, style: jakarta(22, em: -.025, height: 1.05, color: context.aeM(Colors.white, LysPalett.tittel))),
                       const SizedBox(height: 4),
                       Text(
                         _lastet ? VarslerCopy.oppsummering(n) : ' ',
                         key: const Key('varsler-oppsummering'),
-                        style: inter(11.5, weight: FontWeight.w700, color: const Color(0xFF9FD3DE)),
+                        style: inter(11.5, weight: FontWeight.w700, color: context.aeM(const Color(0xFF9FD3DE), LysPalett.sekundar)),
                       ),
                     ],
                   ),
@@ -955,12 +963,13 @@ class _VarslerPanelState extends State<VarslerPanel> {
             bottom: 0,
             child: Container(
               padding: EdgeInsets.fromLTRB(16, 14, 16, 18 + bunn),
-              decoration: const BoxDecoration(
+              // `.mkak` (L751): fades into `--lys-ull` in Lys.
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color.fromRGBO(23, 62, 72, 0), Color(0xFF173E48)],
-                  stops: [0, .42],
+                  colors: context.aeM(const [Color.fromRGBO(23, 62, 72, 0), Color(0xFF173E48)], const [Color.fromRGBO(247, 251, 253, 0), LysPalett.ull]),
+                  stops: const [0, .42],
                 ),
               ),
               child: Column(
@@ -994,6 +1003,16 @@ const _oransjeSkygge = [
   CssShadow(0, 10, 18, -8, Color.fromRGBO(242, 109, 61, .8)),
 ];
 
+/// Lys: the chosen chip's and «Følger»'s lift (`0 4px 8px -5px rgba(23,62,72,.5)`, L19837 / L19804).
+const _fjordSkygge = [CssShadow(0, 4, 8, -5, Color.fromRGBO(23, 62, 72, .5))];
+
+/// Lys: «Velg» on a `valg` card keeps the orange, with a softer glow (`hSh`, L19802).
+const _oransjeSkyggeLys = [
+  CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .45)),
+  CssShadow(0, 3, 0, 0, Color.fromRGBO(160, 60, 20, .55)),
+  CssShadow(0, 10, 18, -8, Color.fromRGBO(242, 109, 61, .5)),
+];
+
 const _kPil =
     '<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
@@ -1020,19 +1039,21 @@ class _LukkKnapp extends StatelessWidget {
     onTap: onTap,
     child: CssBox(
       radius: BorderRadius.circular(999),
-      bg: _hvitGlass,
-      border: Border.all(color: const Color.fromRGBO(255, 255, 255, .25)),
-      shadows: _hvitSkygge,
+      // `.mkaf` (L741) and the cross's `.mku` (L75) in Lys.
+      bg: context.aeM(_hvitGlass, const [CssSolid(LysPalett.hvit)]),
+      border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .25), LysPalett.kantFarge)),
+      shadows: context.aeM(_hvitSkygge, const <CssShadow>[]),
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 13),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(VarslerCopy.lukk, style: inter(11.5, weight: FontWeight.w800)),
+          Text(VarslerCopy.lukk, style: inter(11.5, weight: FontWeight.w800, color: context.aeM(Colors.white, LysPalett.tittel))),
           const SizedBox(width: 5),
           SvgPicture.string(
             '<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
             width: 11,
             height: 11,
+            colorFilter: context.lys ? const ColorFilter.mode(LysPalett.fjord, BlendMode.srcIn) : null,
           ),
         ],
       ),
@@ -1053,19 +1074,22 @@ class _Filter extends StatelessWidget {
     onTap: onTap,
     child: CssBox(
       radius: BorderRadius.circular(999),
+      // `vsFiltre` (L19837): Lys = fjord fill when chosen, white with the kant when idle.
       bg: valgt
-          ? _oransje
-          : const [
+          ? context.aeM(_oransje, LysPalett.fjordFyll)
+          : context.aeM(const [
               CssLinear(180, [Color.fromRGBO(255, 255, 255, .16), Color.fromRGBO(255, 255, 255, .07)]),
-            ],
-      border: Border.all(color: Color.fromRGBO(255, 255, 255, valgt ? .3 : .2)),
+            ], const [CssSolid(LysPalett.hvit)]),
+      border: Border.all(
+        color: context.aeM(Color.fromRGBO(255, 255, 255, valgt ? .3 : .2), valgt ? const Color.fromRGBO(30, 79, 92, 0) : LysPalett.kantFarge),
+      ),
       shadows: valgt
-          ? _oransjeSkygge
-          : const [CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .25)), CssShadow(0, 3, 0, 0, Color.fromRGBO(4, 18, 26, .35))],
+          ? context.aeM(_oransjeSkygge, _fjordSkygge)
+          : context.aeM(const [CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .25)), CssShadow(0, 3, 0, 0, Color.fromRGBO(4, 18, 26, .35))], const <CssShadow>[]),
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 13),
       child: Text(
         tekst,
-        style: inter(11.5, weight: FontWeight.w800, color: valgt ? Colors.white : const Color.fromRGBO(255, 255, 255, .75)),
+        style: inter(11.5, weight: FontWeight.w800, color: valgt ? Colors.white : context.aeM(const Color.fromRGBO(255, 255, 255, .75), LysPalett.brod)),
       ),
     ),
   );
@@ -1090,11 +1114,12 @@ class _PaaVeiKort extends StatelessWidget {
         CssBox(
           radius: BorderRadius.circular(20),
           clip: true,
-          bg: const [
+          // `.mkag` (L743): `--lys-mint-dis`, no shadow, in Lys.
+          bg: context.aeM(const [
             CssLinear(160, [Color.fromRGBO(92, 224, 184, .22), Color.fromRGBO(92, 224, 184, .08)]),
-          ],
+          ], const [CssSolid(LysPalett.mintDis)]),
           border: Border.all(color: const Color.fromRGBO(92, 224, 184, .45)),
-          shadows: const [CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .3)), CssShadow(0, 16, 26, -16, Color.fromRGBO(4, 18, 26, .9))],
+          shadows: context.aeM(const [CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .3)), CssShadow(0, 16, 26, -16, Color.fromRGBO(4, 18, 26, .9))], const <CssShadow>[]),
           child: Stack(
             children: [
               const Positioned(
@@ -1137,7 +1162,7 @@ class _PaaVeiKort extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           VarslerCopy.paaVei,
-                          style: inter(9.5, weight: FontWeight.w800, em: .1, color: const Color(0xFF9FD9CC)),
+                          style: inter(9.5, weight: FontWeight.w800, em: .1, color: context.aeM(const Color(0xFF9FD9CC), LysPalett.mintTekst)),
                         ),
                         const Spacer(),
                         Text(
@@ -1145,13 +1170,13 @@ class _PaaVeiKort extends StatelessWidget {
                           style: inter(
                             10.5,
                             weight: FontWeight.w800,
-                            color: const Color(0xFFDCE9EC),
+                            color: context.aeM(const Color(0xFFDCE9EC), LysPalett.sekundar),
                           ).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()]),
                         ),
                       ],
                     ),
                     const SizedBox(height: 7),
-                    Text(ordre.tittel, style: jakarta(16, em: -.02)),
+                    Text(ordre.tittel, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
                     const SizedBox(height: 9),
                     Row(
                       children: [
@@ -1160,7 +1185,7 @@ class _PaaVeiKort extends StatelessWidget {
                             ordre.linje,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: inter(11, weight: FontWeight.w700, color: const Color(0xFFB9CBD5)),
+                            style: inter(11, weight: FontWeight.w700, color: context.aeM(const Color(0xFFB9CBD5), LysPalett.dempet)),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1197,11 +1222,17 @@ class _Overskrift extends StatelessWidget {
       children: [
         Text(
           tekst,
-          style: inter(9.5, weight: FontWeight.w800, em: .12, color: const Color.fromRGBO(255, 255, 255, .55)),
+          style: inter(9.5, weight: FontWeight.w800, em: .12, color: context.aeM(const Color.fromRGBO(255, 255, 255, .55), LysPalett.dempet)),
         ),
         const SizedBox(width: 9),
-        const Expanded(
-          child: SizedBox(height: 1, child: ColoredBox(color: Color.fromRGBO(255, 255, 255, .14))),
+        // `.mk3s` (L278): in Lys a white rule with a 1px `--lys-kant-farge` ring.
+        Expanded(
+          child: SizedBox(
+            height: 1,
+            child: context.lys
+                ? const DecoratedBox(decoration: BoxDecoration(color: LysPalett.hvit, boxShadow: [BoxShadow(color: LysPalett.kantFarge, spreadRadius: 1)]))
+                : const ColoredBox(color: Color.fromRGBO(255, 255, 255, .14)),
+          ),
         ),
       ],
     ),
@@ -1270,7 +1301,8 @@ class _Kort extends StatelessWidget {
   Widget build(BuildContext context) {
     final (stBg, ik, rot) = _kVst[v.type] ?? (const Color(0xFFDCE9EC), 'Merke', 0.0);
     final fjord = v.type == 'aerend';
-    final mFg = fjord ? const Color(0xFF9FE0C8) : const Color(0xFF9FD3DE);
+    // `kort()` (L19795–19799): Lys colours for the title, body and meta line.
+    final mFg = fjord ? context.aeM(const Color(0xFF9FE0C8), LysPalett.mintTekst) : context.aeM(const Color(0xFF9FD3DE), LysPalett.sekundar);
     final str = _kIkonStr[ik]!;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
@@ -1285,18 +1317,22 @@ class _Kort extends StatelessWidget {
           CssBox(
             radius: BorderRadius.circular(20),
             bg: fjord
-                ? const [
+                ? context.aeM(const [
                     CssLinear(160, [Color.fromRGBO(92, 224, 184, .2), Color.fromRGBO(92, 224, 184, .07)]),
-                  ]
-                : const [
+                  ], const [CssSolid(LysPalett.mintDis)])
+                : context.aeM(const [
                     CssLinear(180, [Color.fromRGBO(255, 255, 255, .14), Color.fromRGBO(255, 255, 255, .06)]),
-                  ],
-            border: Border.all(color: fjord ? const Color.fromRGBO(92, 224, 184, .45) : const Color.fromRGBO(255, 255, 255, .2)),
-            shadows: const [
+                  ], const [CssSolid(LysPalett.hvit)]),
+            border: Border.all(
+              color: fjord
+                  ? context.aeM(const Color.fromRGBO(92, 224, 184, .45), const Color.fromRGBO(11, 107, 87, .25))
+                  : context.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge),
+            ),
+            shadows: context.aeM(const [
               CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .26)),
               CssShadow(0, 2, 0, 0, Color.fromRGBO(4, 18, 26, .25)),
               CssShadow(0, 16, 26, -18, Color.fromRGBO(4, 18, 26, .9)),
-            ],
+            ], LysPalett.kortskygge),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1326,8 +1362,11 @@ class _Kort extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(v.tittel, style: inter(13.5, weight: FontWeight.w800, em: -.01, height: 1.25)),
-                      if (v.grunn.isNotEmpty) ...[const SizedBox(height: 3), Text(v.grunn, style: inter(11.5, height: 1.4, color: const Color(0xFFDCE9EC)))],
+                      Text(v.tittel, style: inter(13.5, weight: FontWeight.w800, em: -.01, height: 1.25, color: context.aeM(Colors.white, LysPalett.tittel))),
+                      if (v.grunn.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(v.grunn, style: inter(11.5, height: 1.4, color: context.aeM(const Color(0xFFDCE9EC), LysPalett.sekundar))),
+                      ],
                       const SizedBox(height: 6),
                       Row(
                         children: [
@@ -1416,7 +1455,7 @@ class _Kort extends StatelessWidget {
                     const SizedBox(width: 8),
                   ],
                   Expanded(
-                    child: _RikKnapp(key: const Key('varsel-se-meny'), tekst: VarslerCopy.seMeny, onTap: onSeMeny ?? onTap),
+                    child: _RikKnapp(key: const Key('varsel-se-meny'), tekst: VarslerCopy.seMeny, meny: true, onTap: onSeMeny ?? onTap),
                   ),
                 ],
               ),
@@ -1442,12 +1481,12 @@ class _Tomt extends StatelessWidget {
       children: [
         Image.asset('assets/images/dashboard/rear.png', width: 74),
         const SizedBox(height: 12),
-        Text(VarslerCopy.tomTittel, textAlign: TextAlign.center, style: jakarta(16)),
+        Text(VarslerCopy.tomTittel, textAlign: TextAlign.center, style: jakarta(16, color: context.aeM(Colors.white, LysPalett.tittel))),
         const SizedBox(height: 4),
         Text(
           VarslerCopy.tomSub,
           textAlign: TextAlign.center,
-          style: inter(12, color: const Color(0xFF9FD3DE)),
+          style: inter(12, color: context.aeM(const Color(0xFF9FD3DE), LysPalett.sekundar)),
         ),
       ],
     ),
@@ -1469,15 +1508,16 @@ class _Innstillinger extends StatelessWidget {
       16,
       CssBox(
         radius: BorderRadius.circular(16),
-        bg: const [
+        // `.mkal` (L753), the gear's `.mk1i` (L118), the chevron's `.mk4f` (L322) in Lys.
+        bg: context.aeM(const [
           CssLinear(180, [Color.fromRGBO(255, 255, 255, .16), Color.fromRGBO(255, 255, 255, .07)]),
-        ],
-        border: Border.all(color: const Color.fromRGBO(255, 255, 255, .22)),
-        shadows: const [
+        ], const [CssSolid(LysPalett.hvit)]),
+        border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .22), LysPalett.kantFarge)),
+        shadows: context.aeM(const [
           CssShadow.inset(0, 1.5, 0, 0, Color.fromRGBO(255, 255, 255, .28)),
           CssShadow(0, 3, 0, 0, Color.fromRGBO(4, 18, 26, .4)),
           CssShadow(0, 12, 20, -14, Color.fromRGBO(4, 18, 26, .9)),
-        ],
+        ], LysPalett.kortskygge),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
         child: Row(
           children: [
@@ -1485,12 +1525,13 @@ class _Innstillinger extends StatelessWidget {
               '<svg viewBox="0 0 24 24" fill="none" stroke="#5CE0B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.9 19l-.1.1A2 2 0 1 1 5 16.3l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5 7.9L4.9 7.8A2 2 0 1 1 7.7 5l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1A2 2 0 1 1 20.1 7l-.1.1a1.6 1.6 0 0 0-.3 1.8"/></svg>',
               width: 15,
               height: 15,
+              colorFilter: context.lys ? const ColorFilter.mode(Color(0xFF0B6B57), BlendMode.srcIn) : null,
             ),
             const SizedBox(width: 9),
             Expanded(
-              child: Text(VarslerCopy.innstillinger, style: inter(12.5, weight: FontWeight.w800)),
+              child: Text(VarslerCopy.innstillinger, style: inter(12.5, weight: FontWeight.w800, color: context.aeM(Colors.white, LysPalett.tittel))),
             ),
-            _pil(const Color.fromRGBO(255, 255, 255, .55)),
+            _pil(context.aeM(const Color.fromRGBO(255, 255, 255, .55), const Color.fromRGBO(30, 79, 92, .55))),
           ],
         ),
       ),
@@ -1552,12 +1593,18 @@ class _SveipKortState extends State<_SveipKort> {
                     GestureDetector(
                       key: const Key('varsel-demp'),
                       onTap: widget.onDemp,
+                      // `.mkai` (L747): white, `--lys-tittel`, a 1px kant ring in Lys.
                       child: Container(
                         width: 92,
                         alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        color: const Color.fromRGBO(255, 255, 255, .14),
-                        child: Text(VarslerCopy.ikkeSlike, textAlign: TextAlign.center, style: inter(10, weight: FontWeight.w800, height: 1.25)),
+                        color: context.lys ? null : const Color.fromRGBO(255, 255, 255, .14),
+                        decoration: context.lys ? const BoxDecoration(color: LysPalett.hvit, boxShadow: [BoxShadow(color: LysPalett.kantFarge, spreadRadius: 1)]) : null,
+                        child: Text(
+                          VarslerCopy.ikkeSlike,
+                          textAlign: TextAlign.center,
+                          style: inter(10, weight: FontWeight.w800, height: 1.25, color: context.aeM(Colors.white, LysPalett.tittel)),
+                        ),
                       ),
                     ),
                     GestureDetector(
@@ -1672,11 +1719,15 @@ class _Handling extends StatelessWidget {
     child: CssBox(
       height: 44,
       radius: BorderRadius.circular(999),
-      bg: oransje ? _oransje : _hvitGlass,
+      // `hBg` / `hSh` / `hFg` (L19801–19802): `--lys-dis` with `--lys-fjord` text in Lys; orange stays orange.
+      bg: oransje ? _oransje : context.aeM(_hvitGlass, const [CssSolid(LysPalett.dis)]),
       border: Border.all(color: const Color.fromRGBO(255, 255, 255, .25)),
-      shadows: oransje ? _oransjeSkygge : _hvitSkygge,
+      shadows: oransje ? context.aeM(_oransjeSkygge, _oransjeSkyggeLys) : context.aeM(_hvitSkygge, const <CssShadow>[]),
       padding: const EdgeInsets.symmetric(horizontal: 15),
-      child: Center(widthFactor: 1, child: Text(tekst, style: inter(11.5, weight: FontWeight.w800))),
+      child: Center(
+        widthFactor: 1,
+        child: Text(tekst, style: inter(11.5, weight: FontWeight.w800, color: oransje ? Colors.white : context.aeM(Colors.white, LysPalett.fjord))),
+      ),
     ),
   );
 }
@@ -1719,23 +1770,49 @@ class _Bilder extends StatelessWidget {
 
 /// «Følg» / «Følger» (orange) and «Se meny».
 class _RikKnapp extends StatelessWidget {
-  const _RikKnapp({super.key, required this.tekst, required this.onTap, this.oransje = false});
+  const _RikKnapp({super.key, required this.tekst, required this.onTap, this.oransje = false, this.meny = false});
 
   final String tekst;
   final VoidCallback onTap;
   final bool oransje;
 
+  /// «Se meny» (`.mkaj`); else «Følg» / «Følger» (`folgBg` / `folgSh` / `folgFg`).
+  final bool meny;
+
   @override
-  Widget build(BuildContext context) => LfPress(
-    scale: .97,
-    onTap: onTap,
-    child: CssBox(
-      height: 44,
-      radius: BorderRadius.circular(999),
-      bg: oransje ? _oransje : _hvitGlass,
-      border: Border.all(color: Color.fromRGBO(255, 255, 255, oransje ? .28 : .22)),
-      shadows: oransje ? _oransjeSkygge : _hvitSkygge,
-      child: Center(child: Text(tekst, style: inter(12.5, weight: FontWeight.w800))),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final lys = context.lys;
+    // Lys (L749, L19803–19804): «Se meny» on `--lys-dis`; «Følg» white with a kant ring, «Følger» the fjord fill.
+    final List<CssBg> bg;
+    final List<CssShadow> sh;
+    final Color kant, fg;
+    if (!lys) {
+      bg = oransje ? _oransje : _hvitGlass;
+      kant = Color.fromRGBO(255, 255, 255, oransje ? .28 : .22);
+      sh = oransje ? _oransjeSkygge : _hvitSkygge;
+      fg = Colors.white;
+    } else if (meny) {
+      bg = const [CssSolid(LysPalett.dis)];
+      kant = LysPalett.kantFarge;
+      sh = const [];
+      fg = LysPalett.tittel;
+    } else {
+      bg = oransje ? LysPalett.fjordFyll : const [CssSolid(LysPalett.hvit)];
+      kant = const Color.fromRGBO(255, 255, 255, .28);
+      sh = oransje ? _fjordSkygge : const [CssShadow(0, 0, 0, 1, LysPalett.kantFarge)];
+      fg = oransje ? Colors.white : LysPalett.fjord;
+    }
+    return LfPress(
+      scale: .97,
+      onTap: onTap,
+      child: CssBox(
+        height: 44,
+        radius: BorderRadius.circular(999),
+        bg: bg,
+        border: Border.all(color: kant),
+        shadows: sh,
+        child: Center(child: Text(tekst, style: inter(12.5, weight: FontWeight.w800, color: fg))),
+      ),
+    );
+  }
 }
