@@ -75,7 +75,8 @@ abstract final class MegSheets {
 
   /// `vilkaar`: the points terms, stated as the backend enforces them (dark).
   static Future<void> vilkaar(BuildContext context, {Referral? referral}) {
-    const ik = {'Verving': MorkIk.person, 'Grenser': MorkIk.opp, 'Poeng': MorkIk.stjerne, 'Ligaen': MorkIk.pokal};
+    // V2 English: the rows' titles follow the language, so the icons go by position (Verving, Grenser, Poeng, Ligaen).
+    const ik = [MorkIk.person, MorkIk.opp, MorkIk.stjerne, MorkIk.pokal];
     return showMegArk<void>(
       context,
       key: const Key('meg-vilkaar-sheet'),
@@ -87,7 +88,7 @@ abstract final class MegSheets {
         children: [
           for (final (i, r) in A4MegCopy.a4_meg_vilkaar_rader(referral).indexed) ...[
             if (i > 0) const SizedBox(height: 8),
-            MorkRad(delayMs: i * 40.0, ikon: ik[r[0]] ?? MorkIk.bok, navn: r[0], under: r[1], onTap: () {}),
+            MorkRad(delayMs: i * 40.0, ikon: i < ik.length ? ik[i] : MorkIk.bok, navn: r[0], under: r[1], onTap: () {}),
           ],
         ],
       ),

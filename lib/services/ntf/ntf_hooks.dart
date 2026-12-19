@@ -111,7 +111,7 @@ abstract final class NtfHooks {
     try {
       final ctx = navigatorKey.currentContext;
       final m = ctx == null ? null : ScaffoldMessenger.maybeOf(ctx);
-      m?.showSnackBar(const SnackBar(content: Text(VarslerCopy.faerreSlikeOk), duration: Duration(seconds: 3)));
+      m?.showSnackBar(SnackBar(content: Text(VarslerCopy.faerreSlikeOk), duration: const Duration(seconds: 3)));
     } catch (_) {}
     return true;
   }

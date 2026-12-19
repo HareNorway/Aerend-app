@@ -103,7 +103,7 @@ class MegNivaaCard extends StatelessWidget {
                         blendMode: BlendMode.srcIn,
                         shaderCallback: (r) => _goldText.createShader(r),
                         child: Text(
-                          b.tierName.toUpperCase(),
+                          A4MegCopy.nivaaVis(b.tierName).toUpperCase(),
                           key: const Key('meg-tier-name'),
                           style: BergenTokens.display(
                             30,
@@ -140,7 +140,7 @@ class MegNivaaCard extends StatelessWidget {
                                 ),
                               ),
                               TextSpan(
-                                text: 'poeng til ',
+                                text: A4MegCopy.a4_meg_poeng_til_kort,
                                 style: BergenTokens.text(
                                   11.5,
                                   weight: FontWeight.w800,
@@ -148,7 +148,7 @@ class MegNivaaCard extends StatelessWidget {
                                 ),
                               ),
                               TextSpan(
-                                text: b.nextTierName,
+                                text: A4MegCopy.nivaaVis(b.nextTierName!),
                                 style: BergenTokens.text(
                                   11.5,
                                   weight: FontWeight.w800,

@@ -115,38 +115,49 @@ abstract final class GbSendt {
 // ── Gullbilletten (Bergen Step 8, new Bergen L9844–9859, L9963–10017) ──────
 
 abstract final class GbCopy {
-  static const String billetteneDine = 'BILLETTENE DINE';
-  static const String ingenGrense = 'Ingen grense';
-  static String avCap(int n, int cap) => '$n av $cap denne måneden';
-  static const String vennerVervet = 'venner vervet';
-  static const String vennVervet = 'venn vervet';
-  static String hentetInn(int poeng, int per) => '${_nf(poeng)} poeng hentet inn · $per for hver ny';
-  static const String nesteVenn = 'Neste venn';
-  static String pluss(int n) => '+$n poeng';
-  static const String lastetNed = 'Lastet ned';
+  // V2 English: the sheet followed Norwegian only.
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  static String get billetteneDine => _t('BILLETTENE DINE', 'YOUR TICKETS');
+  static String get ingenGrense => _t('Ingen grense', 'No limit');
+  static String avCap(int n, int cap) => _t('$n av $cap denne måneden', '$n of $cap this month');
+  static String get vennerVervet => _t('venner vervet', 'friends invited');
+  static String get vennVervet => _t('venn vervet', 'friend invited');
+  static String hentetInn(int poeng, int per) => _t('${_nf(poeng)} poeng hentet inn · $per for hver ny', '${_nf(poeng)} points earned · $per for each new one');
+  static String get nesteVenn => _t('Neste venn', 'Next friend');
+  static String pluss(int n) => _t('+$n poeng', '+$n points');
+  static String get lastetNed => _t('Lastet ned', 'Downloaded');
   // Points plan Step 10 (points spec §9): over the month's or the year's limit the friend joins with no points; a
   // rejected referral (same phone, card or device) says so without the reason.
-  static const String utenPoeng = 'Uten poeng';
-  static const String ikkeGodkjent = 'Ikke godkjent';
-  static const String nyVenn = 'Ny venn';
-  static const String akkuratNaa = 'Akkurat nå';
-  static const String billettSendt = 'Billett sendt';
+  static String get utenPoeng => _t('Uten poeng', 'No points');
+  static String get ikkeGodkjent => _t('Ikke godkjent', 'Not approved');
+  static String get nyVenn => _t('Ny venn', 'New friend');
+  static String get akkuratNaa => _t('Akkurat nå', 'Just now');
+  static String get billettSendt => _t('Billett sendt', 'Ticket sent');
 
   // The celebration.
-  static const String gullbillett = 'GULLBILLETT';
-  static String tilBegge(int n) => '$n poeng til dere begge';
-  static const String poeng = 'POENG';
-  static const String delt = 'DELT';
-  static const String lenken = 'LENKEN ER SENDT';
-  static const String lenkenKopiert = 'LENKEN ER KOPIERT';
-  static const String duHarDelt = 'Du har delt ';
-  static const String gullbilletten = 'gullbilletten';
-  static const String din = ' din!';
-  static String naarVennen(int n) => 'Når vennen din får første bestilling levert, får dere $n poeng hver.';
-  static const String du = 'Du';
-  static const String vennen = 'Vennen';
-  static const String delMedFlere = 'Del med flere';
-  static const String ferdig = 'Ferdig';
+  static String get gullbillett => _t('GULLBILLETT', 'GOLDEN TICKET');
+  static String tilBegge(int n) => _t('$n poeng til dere begge', '$n points for you both');
+  static String get poeng => _t('POENG', 'POINTS');
+  static String get delt => _t('DELT', 'SHARED');
+  static String get lenken => _t('LENKEN ER SENDT', 'THE LINK IS SENT');
+  static String get lenkenKopiert => _t('LENKEN ER KOPIERT', 'THE LINK IS COPIED');
+  static String get duHarDelt => _t('Du har delt ', 'You have shared ');
+  static String get gullbilletten => _t('gullbilletten', 'your golden ticket');
+  static String get din => _t(' din!', '!');
+  static String naarVennen(int n) => _t('Når vennen din får første bestilling levert, får dere $n poeng hver.', 'When your friend gets their first order delivered, you both get $n points.');
+  static String get du => _t('Du', 'You');
+  static String get vennen => _t('Vennen', 'Friend');
+  static String get delMedFlere => _t('Del med flere', 'Share with more');
+  static String get ferdig => _t('Ferdig', 'Done');
 
   static String _nf(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
 }
@@ -1183,7 +1194,7 @@ class _GbDeltState extends State<GbDelt> with SingleTickerProviderStateMixin {
       Text.rich(
         TextSpan(
           children: [
-            const TextSpan(text: GbCopy.duHarDelt),
+            TextSpan(text: GbCopy.duHarDelt),
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
@@ -1194,7 +1205,7 @@ class _GbDeltState extends State<GbDelt> with SingleTickerProviderStateMixin {
                 child: Text(GbCopy.gullbilletten, style: jakarta(27, em: -.03, height: 1.12)),
               ),
             ),
-            const TextSpan(text: GbCopy.din),
+            TextSpan(text: GbCopy.din),
           ],
         ),
         textAlign: TextAlign.center,

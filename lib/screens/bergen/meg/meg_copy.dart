@@ -3,15 +3,27 @@
 /// wording (`meg`, `favoritter`, `konto`, `varsler`, `borte`) verbatim.
 // ignore: unused_import
 import '../../../main.dart' show languages;
+import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 
 abstract final class A3MegCopy {
+  // V2 English: Konto and Favoritter followed Norwegian only.
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
   // Header (≈L5942)
   static String a3_meg_fra(String name, String bydel) => languages.meg_fra(name, bydel);
   static const String a3_meg_bydel_sub = 'Bergenhus';
   static const String a3_meg_premie_boble = 'Premie: gratis levering';
-  static const String a3_meg_gullbillett = 'Gullbilletten';
-  static const String a3_meg_gullbillett_sub = 'Gi 200 · få 200 poeng';
-  static const String a3_meg_del = 'Del';
+  static String get a3_meg_gullbillett => _t('Gullbilletten', 'Golden ticket');
+  static String get a3_meg_gullbillett_sub => _t('Gi 200 · få 200 poeng', 'Give 200 · get 200 points');
+  static String get a3_meg_del => _t('Del', 'Share');
   static String a3_meg_gullbillett_kode(int give, int get, String code) => languages.meg_gullbillett_kode(give, get, code);
 
   // Poeng card
@@ -51,30 +63,30 @@ abstract final class A3MegCopy {
   ];
 
   // Favoritter (≈L6699)
-  static const String a3_meg_fav_title = 'Favoritter';
-  static const String a3_meg_fav_tom = 'Ingen favoritter ennå';
-  static const String a3_meg_fav_tom_sub = 'Trykk på hjertet der du liker deg — eller kast ut i Fjordfiske.';
-  static const String a3_meg_fav_kast = 'Kast ut';
-  static const String a3_meg_fav_fot = 'Favorittene dine dukker opp først i «Bestill igjen» — og gir poeng hver gang.';
+  static String get a3_meg_fav_title => _t('Favoritter', 'Favourites');
+  static String get a3_meg_fav_tom => _t('Ingen favoritter ennå', 'No favourites yet');
+  static String get a3_meg_fav_tom_sub => _t('Trykk på hjertet der du liker deg — eller kast ut i Fjordfiske.', 'Tap the heart wherever you like it — or cast out in Fjordfiske.');
+  static String get a3_meg_fav_kast => _t('Kast ut', 'Cast out');
+  static String get a3_meg_fav_fot => _t('Favorittene dine dukker opp først i «Bestill igjen» — og gir poeng hver gang.', 'Your favourites show up first in «Order again» — and earn points every time.');
 
   // Konto (≈L6746)
-  static const String a3_meg_konto_title = 'Konto';
-  static const String a3_meg_konto_verifisert = 'Vipps-verifisert';
-  static const String a3_meg_konto_adresser = 'Adresser';
-  static const String a3_meg_konto_legg_adresse = 'Legg til adresse';
-  static const String a3_meg_konto_betaling = 'Betaling';
-  static const String a3_meg_konto_vipps_std = 'Standard — raskest i Norge';
-  static const String a3_meg_konto_innstillinger = 'Innstillinger';
-  static const String a3_meg_konto_varsler = 'Varsler om krysningen';
-  static const String a3_meg_konto_varsler_sub = 'Live på låseskjermen';
-  static const String a3_meg_konto_rolig = 'Roligere bevegelse';
-  static const String a3_meg_konto_rolig_sub = 'Færre animasjoner i byen';
+  static String get a3_meg_konto_title => _t('Konto', 'Account');
+  static String get a3_meg_konto_verifisert => _t('Vipps-verifisert', 'Vipps-verified');
+  static String get a3_meg_konto_adresser => _t('Adresser', 'Addresses');
+  static String get a3_meg_konto_legg_adresse => _t('Legg til adresse', 'Add address');
+  static String get a3_meg_konto_betaling => _t('Betaling', 'Payment');
+  static String get a3_meg_konto_vipps_std => _t('Standard — raskest i Norge', 'Default — fastest in Norway');
+  static String get a3_meg_konto_innstillinger => _t('Innstillinger', 'Settings');
+  static String get a3_meg_konto_varsler => _t('Varsler om krysningen', 'Notifications about the crossing');
+  static String get a3_meg_konto_varsler_sub => _t('Live på låseskjermen', 'Live on the lock screen');
+  static String get a3_meg_konto_rolig => _t('Roligere bevegelse', 'Calmer motion');
+  static String get a3_meg_konto_rolig_sub => _t('Færre animasjoner i byen', 'Fewer animations in the city');
   // Kunde Glatt D5: the «Vibrasjon» switch.
   static String get a3_meg_konto_vibrasjon => languages.meg_konto_vibrasjon;
   static String get a3_meg_konto_vibrasjon_sub => languages.meg_konto_vibrasjon_sub;
-  static const String a3_meg_konto_hjelp = 'Hjelp og personvern';
-  static const String a3_meg_konto_data = 'Dine data lagres i Norge';
-  static const String a3_meg_konto_logg_ut = 'Logg ut';
+  static String get a3_meg_konto_hjelp => _t('Hjelp og personvern', 'Help and privacy');
+  static String get a3_meg_konto_data => _t('Dine data lagres i Norge', 'Your data is stored in Norway');
+  static String get a3_meg_konto_logg_ut => _t('Logg ut', 'Log out');
 
   // Bestillinger
   static const String a3_meg_best_title = 'Bestillinger';

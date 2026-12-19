@@ -245,7 +245,7 @@ class PushNotificationService {
         number: badgeForTray > 0 ? badgeForTray : null,
         // Step 13: «Færre slike» on an INSIGHT push (Android; iOS needs a registered category — Mac work).
         actions: NtfPayload.offersLess(notificationData)
-            ? const [AndroidNotificationAction(NtfPayload.lessAction, VarslerCopy.faerreSlike, showsUserInterface: true, cancelNotification: true)]
+            ? [AndroidNotificationAction(NtfPayload.lessAction, VarslerCopy.faerreSlike, showsUserInterface: true, cancelNotification: true)]
             : null,
       ),
       iOS: DarwinNotificationDetails(

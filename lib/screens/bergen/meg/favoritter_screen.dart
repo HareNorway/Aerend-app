@@ -642,7 +642,7 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
           child: Center(child: CircularProgressIndicator(color: context.aeM(Colors.white, LysPalett.fjord), strokeWidth: 2)),
         );
       }
-      return const _Tom(key: Key('fav-produkter-tom'), tittel: FavTekst.ingenProdukter, linje: FavTekst.ingenProdukterLinje);
+      return _Tom(key: const Key('fav-produkter-tom'), tittel: FavTekst.ingenProdukter, linje: FavTekst.ingenProdukterLinje);
     }
     final sum = produkter.fold<double>(0, (a, p) => a + p.priceKr);
     final antButikker = produkter.map((p) => p.storeId).toSet().length;
@@ -1289,32 +1289,35 @@ const Map<_Slag, String> _ikoner = {
 };
 
 abstract final class FavTekst {
-  static String steder(int n) => '$n ${n == 1 ? 'sted' : 'steder'}';
-  static const String aapen = 'Åpen nå';
-  static const String stengt = 'Stengt nå';
+  // V2 English sweep: the Favoritter copy follows the language (it was Norwegian-only).
+  static bool get _en => resolveSelectedLanguage() == 'en';
+  static String _t(String no, String en) => _en ? en : no;
+  static String steder(int n) => _t('$n ${n == 1 ? 'sted' : 'steder'}', '$n ${n == 1 ? 'place' : 'places'}');
+  static String get aapen => _t('Åpen nå', 'Open now');
+  static String get stengt => _t('Stengt nå', 'Closed now');
   static String aapenMin(int min) => aapenMed('$min min');
-  static String aapenMed(String linje) => 'Åpen · $linje';
+  static String aapenMed(String linje) => _t('Åpen · $linje', 'Open · $linje');
   static String min(int min) => '$min min';
   // V2-ORE-01: øre kept («Levering 39,50 kr»), as Kassen.
-  static String levering(double kr) => 'Levering ${KasseCopy.kr(kr)}';
-  static const String gratisLevering = 'Gratis levering';
+  static String levering(double kr) => _t('Levering ${KasseCopy.kr(kr)}', 'Delivery ${KasseCopy.kr(kr)}');
+  static String get gratisLevering => _t('Gratis levering', 'Free delivery');
   /// V1 Step 9: [dag] is `OhCopy.dag`, which follows the language now; the words around it follow it too.
   static String sistBestilt(String dag) => '${resolveSelectedLanguage() == 'en' ? 'LAST ORDERED' : 'SIST BESTILT'} · ${dag.toUpperCase()}';
   // V2-ORE-01: was rounded to whole kroner (699,95 → «700 kr»); now Kassen's formatter («699,95 kr», «1 299 kr»).
   static String kr(num v) => KasseCopy.kr(v);
-  static String bestillIgjen(double sum) => 'Bestill igjen · ${kr(sum)}';
-  static const String lagtIKurvenKort = 'Lagt i kurven ✓';
-  static const String leggIKurven = 'Legg i kurven';
-  static String lagtIKurven(String vare, String butikk) => '$vare fra $butikk er lagt i kurven';
-  static String fjernet(String navn) => '$navn er fjernet fra favoritter';
-  static String fjernAria(String navn) => 'Fjern $navn fra favoritter';
-  static const String butikker = 'Butikker';
-  static const String produkter = 'Produkter';
-  static const String ingenButikker = 'Ingen favorittbutikker ennå';
-  static const String ingenButikkerLinje = 'Trykk på hjertet i en butikk, så havner den her med «Bestill igjen».';
-  static const String finnButikker = 'Finn butikker';
-  static const String ingenProdukter = 'Ingen favorittprodukter ennå';
-  static const String ingenProdukterLinje = 'Trykk på hjertet på et produkt, så kan du legge det i kurven herfra med ett trykk.';
-  static String antallProdukter(int n) => '$n ${n == 1 ? 'favorittprodukt' : 'favorittprodukter'}';
-  static String altSammen(String sum, int butikker) => 'Alt sammen: $sum · fra $butikker ${butikker == 1 ? 'butikk' : 'butikker'}';
+  static String bestillIgjen(double sum) => _t('Bestill igjen · ${kr(sum)}', 'Order again · ${kr(sum)}');
+  static String get lagtIKurvenKort => _t('Lagt i kurven ✓', 'Added to basket ✓');
+  static String get leggIKurven => _t('Legg i kurven', 'Add to basket');
+  static String lagtIKurven(String vare, String butikk) => _t('$vare fra $butikk er lagt i kurven', '$vare from $butikk is in your basket');
+  static String fjernet(String navn) => _t('$navn er fjernet fra favoritter', '$navn was removed from favourites');
+  static String fjernAria(String navn) => _t('Fjern $navn fra favoritter', 'Remove $navn from favourites');
+  static String get butikker => _t('Butikker', 'Stores');
+  static String get produkter => _t('Produkter', 'Products');
+  static String get ingenButikker => _t('Ingen favorittbutikker ennå', 'No favourite stores yet');
+  static String get ingenButikkerLinje => _t('Trykk på hjertet i en butikk, så havner den her med «Bestill igjen».', 'Tap the heart in a store and it lands here with «Order again».');
+  static String get finnButikker => _t('Finn butikker', 'Find stores');
+  static String get ingenProdukter => _t('Ingen favorittprodukter ennå', 'No favourite products yet');
+  static String get ingenProdukterLinje => _t('Trykk på hjertet på et produkt, så kan du legge det i kurven herfra med ett trykk.', 'Tap the heart on a product and you can add it to your basket from here in one tap.');
+  static String antallProdukter(int n) => _t('$n ${n == 1 ? 'favorittprodukt' : 'favorittprodukter'}', '$n ${n == 1 ? 'favourite product' : 'favourite products'}');
+  static String altSammen(String sum, int butikker) => _t('Alt sammen: $sum · fra $butikker ${butikker == 1 ? 'butikk' : 'butikker'}', 'All together: $sum · from $butikker ${butikker == 1 ? 'store' : 'stores'}');
 }

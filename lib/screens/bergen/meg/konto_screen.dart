@@ -14,7 +14,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/editProfile/edit_profile.dart';
 import '../../common/home/bergen/bergen_adr_kilde.dart';
 import '../../common/home/home_bloc.dart';
-import '../adresse/adr_ark.dart' show visAdresseArk;
+import '../adresse/adr_ark.dart' show visAdresseArk, adrMerkeVis;
 import 'meg_sheets.dart' show MegSheets;
 import '../../common/manageAddress/manage_address_dl.dart';
 import '../../../networking/ops/cus_api.dart';
@@ -234,9 +234,9 @@ class _KontoScreenState extends State<KontoScreen> {
           ],
           children: [
             // Lys plan Step 2: «Utseende» first, above Adresser.
-            const _Overskrift(KontoTekst.utseende, top: 0),
+            _Overskrift(KontoTekst.utseende, top: 0),
             const MegLysKort(key: Key('konto-utseende'), child: KontoUtseende()),
-            const _Overskrift(A3MegCopy.a3_meg_konto_adresser),
+            _Overskrift(A3MegCopy.a3_meg_konto_adresser),
             MegLysKort(
               key: const Key('konto-adresser'),
               child: Column(
@@ -261,7 +261,7 @@ class _KontoScreenState extends State<KontoScreen> {
                 ],
               ),
             ),
-            const _Overskrift(A3MegCopy.a3_meg_konto_betaling),
+            _Overskrift(A3MegCopy.a3_meg_konto_betaling),
             MegLysKort(
               key: const Key('konto-betaling'),
               child: Column(
@@ -285,7 +285,7 @@ class _KontoScreenState extends State<KontoScreen> {
                 ],
               ),
             ),
-            const _Overskrift(A3MegCopy.a3_meg_konto_innstillinger),
+            _Overskrift(A3MegCopy.a3_meg_konto_innstillinger),
             MegLysKort(
               child: Column(
                 children: [
@@ -593,30 +593,31 @@ abstract final class KontoTekst {
   static String get avbryt => _en ? 'Cancel' : 'Avbryt';
   static String get sletter => _en ? 'Deleting …' : 'Sletter …';
   static String get slettFeil => _en ? "Couldn't delete the account. Try again." : 'Fikk ikke slettet kontoen. Prøv igjen.';
-  static const String utseende = 'Utseende';
+  static String get utseende => _en ? 'Appearance' : 'Utseende';
   // Insights v1.0 (spec §4): under the switch, and the link to what is collected (the consent text).
-  static const String innsiktSub = 'Skjermer, knapper og søk · aldri reklame';
-  static const String innsiktHva = 'Hva samler vi inn?';
+  static String get innsiktSub => _en ? 'Screens, buttons and search · never ads' : 'Skjermer, knapper og søk · aldri reklame';
+  static String get innsiktHva => _en ? 'What do we collect?' : 'Hva samler vi inn?';
   static const String applePay = 'Apple Pay';
-  static const String applePaySub = 'Face ID ved betaling';
-  static const String kortUnder = 'Lagret kort';
-  static const String leggKort = 'Legg til kort';
+  static String get applePaySub => _en ? 'Face ID when you pay' : 'Face ID ved betaling';
+  static String get kortUnder => _en ? 'Saved card' : 'Lagret kort';
+  static String get leggKort => _en ? 'Add card' : 'Legg til kort';
   // V2-NET-04: the lists did not answer.
   static String get adrFeil => _en ? 'Could not load your addresses' : 'Fikk ikke hentet adressene';
   static String get kortFeil => _en ? 'Could not load your cards' : 'Fikk ikke hentet kortene';
   static String get provIgjen => _en ? 'Tap to try again' : 'Trykk for å prøve igjen';
 
   /// «Nytt fra Ærend» — the push when Ærend publishes in the feed.
-  static const String aerend = 'Nytt fra Ærend';
-  static const String aerendSub = 'Varsel når Ærend legger ut noe nytt';
-  static const String aerendFeil = 'Fikk ikke lagret varselet. Prøv igjen.';
+  static String get aerend => _en ? 'News from Ærend' : 'Nytt fra Ærend';
+  static String get aerendSub => _en ? 'A notification when Ærend posts something new' : 'Varsel når Ærend legger ut noe nytt';
+  static String get aerendFeil => _en ? "Couldn't save the notification setting. Try again." : 'Fikk ikke lagret varselet. Prøv igjen.';
 
   /// Just «Vipps» — the phone number after it read as a random number (as at checkout).
   static const String vipps = 'Vipps';
 
   /// «Hjem · Nygårdsgaten 5, 3. etasje».
   static String adresse(AddressListItem a) {
-    final type = switch (a.type) { home => 'Hjem', work => 'Jobb', _ => 'Annen' };
+    // V2 English: the type as the address sheet shows it in English (V1-EN-05); Norwegian as before.
+    final type = _en ? adrMerkeVis(a.type) : switch (a.type) { home => 'Hjem', work => 'Jobb', _ => 'Annen' };
     final linje = _rens(a.address).replaceAll(RegExp(r'(,\s*N/A)+$', caseSensitive: false), '');
     final flat = _rens(a.flatNo);
     return '$type · $linje${flat.isEmpty ? '' : ', $flat'}';

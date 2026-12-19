@@ -9,6 +9,7 @@ import '../../../ui/kit/ae_haptic.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../aegil/aegil_bits.dart' show AeIkon;
 import '../hjem/hjem_harness.dart';
+import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 import 'meg_torg.dart';
 
 /// Lys plan Step 2: Konto › «Utseende» (design region `Utseende`,
@@ -19,7 +20,16 @@ import 'meg_torg.dart';
 class KontoUtseende extends StatelessWidget {
   const KontoUtseende({super.key});
 
-  static const String fotnote = 'Hjem, sporing og Fjordfiske er fjordfarget i begge.';
+  // V2 English: the footnote and the two cards follow the language («Fjord» / «Skydans» are names).
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String get fotnote => _en ? 'Home, tracking and Fjordfiske are fjord-coloured in both.' : 'Hjem, sporing og Fjordfiske er fjordfarget i begge.';
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +112,7 @@ class _ValgState extends State<_Valg> {
     return Semantics(
       button: true,
       selected: v,
-      label: widget.lys ? 'Lys modus' : 'Mørk modus',
+      label: KontoUtseende._en ? (widget.lys ? 'Light mode' : 'Dark mode') : (widget.lys ? 'Lys modus' : 'Mørk modus'),
       child: GestureDetector(
         key: Key(widget.lys ? 'konto-modus-lys' : 'konto-modus-mork'),
         behavior: HitTestBehavior.opaque,
@@ -140,7 +150,7 @@ class _ValgState extends State<_Valg> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(widget.lys ? 'Lys' : 'Mørk', style: inter(12.5, weight: FontWeight.w800, color: blekk)),
+                              Text(KontoUtseende._en ? (widget.lys ? 'Light' : 'Dark') : (widget.lys ? 'Lys' : 'Mørk'), style: inter(12.5, weight: FontWeight.w800, color: blekk)),
                               Text(widget.lys ? 'Skydans' : 'Fjord', style: inter(10.5, weight: FontWeight.w400, color: const Color(0xFF6E6862))),
                             ],
                           ),

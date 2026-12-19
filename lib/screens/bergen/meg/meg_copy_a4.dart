@@ -24,47 +24,63 @@ abstract final class A4MegCopy {
   static String get a4_meg_boble_ingen => _t('Sett et mål på Premiehylla.', 'Set a goal on the prize shelf.');
 
   // Header
-  static String a4_meg_fra(String name, String bydel) => '$name fra $bydel';
+  static String a4_meg_fra(String name, String bydel) => _t('$name fra $bydel', '$name from $bydel');
   static const String a4_meg_bydel = 'Møhlenpris';
   static const String a4_meg_region = 'Bergenhus';
-  static const String a4_meg_premie_levering = 'Premie: gratis levering';
-  static String a4_meg_premie(String navn) => 'Premie: ${navn.isEmpty ? navn : navn[0].toLowerCase() + navn.substring(1)}';
-  static const String a4_meg_gullbilletten = 'Gullbilletten';
-  static String a4_meg_gi_faa(int give, int get) => 'Gi $give · få $get poeng';
+  static String get a4_meg_premie_levering => _t('Premie: gratis levering', 'Prize: free delivery');
+  static String a4_meg_premie(String navn) => _t('Premie: ${navn.isEmpty ? navn : navn[0].toLowerCase() + navn.substring(1)}', 'Prize: ${navn.isEmpty ? navn : navn[0].toLowerCase() + navn.substring(1)}');
+  static String get a4_meg_gullbilletten => _t('Gullbilletten', 'Golden ticket');
+  static String a4_meg_gi_faa(int give, int get) => _t('Gi $give · få $get poeng', 'Give $give · get $get points');
   // With points off there is no reward to promise (T3 PTS-A12).
-  static const String a4_meg_del_uten_poeng = 'Del Ærend med en venn';
-  static String a4_meg_gi_faa_kode(int give, int get, String code) => 'Gi $give poeng, få $get poeng · $code';
-  static const String a4_meg_del = 'Del';
-  static String a4_meg_del_tekst(int points, String code, String? link) => 'Her er en gullbillett til Ærend: bruk koden $code, så får vi $points poeng hver når din første bestilling er levert.${link == null ? '' : ' $link'}';
-  static String a4_meg_kopiert(String code) => 'Gullbilletten $code er kopiert';
+  static String get a4_meg_del_uten_poeng => _t('Del Ærend med en venn', 'Share Ærend with a friend');
+  static String a4_meg_gi_faa_kode(int give, int get, String code) => _t('Gi $give poeng, få $get poeng · $code', 'Give $give points, get $get points · $code');
+  static String get a4_meg_del => _t('Del', 'Share');
+  static String a4_meg_del_tekst(int points, String code, String? link) => _t(
+      'Her er en gullbillett til Ærend: bruk koden $code, så får vi $points poeng hver når din første bestilling er levert.${link == null ? '' : ' $link'}',
+      'Here is a golden ticket to Ærend: use the code $code and we both get $points points when your first order is delivered.${link == null ? '' : ' $link'}');
+  static String a4_meg_kopiert(String code) => _t('Gullbilletten $code er kopiert', 'Golden ticket $code is copied');
 
   // Poeng card
-  static const String a4_meg_ditt_nivaa = 'DITT NIVÅ';
-  static String a4_meg_til_neste(int n, String next) => '${_nf(n)} poeng til $next';
+  static String get a4_meg_ditt_nivaa => _t('DITT NIVÅ', 'YOUR TIER');
+  static String a4_meg_til_neste(int n, String next) => _t('${_nf(n)} poeng til $next', '${_nf(n)} points to ${nivaaVis(next)}');
   static String get a4_meg_hoyeste => _t('Høyeste nivå', 'Highest level');
-  static const String a4_meg_naa = 'NÅ';
-  static const String a4_meg_poeng_bruke = 'POENG Å BRUKE';
-  static String a4_meg_opptjent(int n) => 'Opptjent i alt: ${_nf(n)} poeng';
-  static const String a4_meg_poeng = 'poeng';
-  static String a4_meg_kommer(int n) => '+${_nf(n)} kommer når ordren er levert';
+  static String get a4_meg_naa => _t('NÅ', 'NOW');
+  static String get a4_meg_poeng_bruke => _t('POENG Å BRUKE', 'POINTS TO SPEND');
+  static String a4_meg_opptjent(int n) => _t('Opptjent i alt: ${_nf(n)} poeng', 'Earned in total: ${_nf(n)} points');
+  static String get a4_meg_poeng => _t('poeng', 'points');
+  static String a4_meg_kommer(int n) => _t('+${_nf(n)} kommer når ordren er levert', '+${_nf(n)} coming when the order is delivered');
   /// Points spec P4: the balance expires after 12 months without a delivered order (`/points/me` `expiring_soon`).
-  static String a4_meg_utloper(int n, DateTime d) =>
-      '${_nf(n)} poeng utløper ${d.day}. ${cus_meg_maaneder[d.month - 1].toLowerCase()} · en levert ordre før det beholder dem';
-  static String a4_meg_maal(String label, int igjen) => 'Mål: ${label.toLowerCase()} · ${_nf(igjen)} poeng igjen';
-  static String a4_meg_maal_klar(String label) => 'Mål: ${label.toLowerCase()} · klar';
-  static const String a4_meg_hent_premien = 'Hent premien';
-  static const String a4_meg_premiehylla = 'Premiehylla';
-  static const String a4_meg_slik = 'Slik får\ndu poeng';
+  static String a4_meg_utloper(int n, DateTime d) => _t(
+      '${_nf(n)} poeng utløper ${d.day}. ${cus_meg_maaneder[d.month - 1].toLowerCase()} · en levert ordre før det beholder dem',
+      '${_nf(n)} points expire ${d.day} ${_maanederEn[d.month - 1]} · a delivered order before then keeps them');
+  static String a4_meg_maal(String label, int igjen) => _t('Mål: ${label.toLowerCase()} · ${_nf(igjen)} poeng igjen', 'Goal: ${label.toLowerCase()} · ${_nf(igjen)} points left');
+  static String a4_meg_maal_klar(String label) => _t('Mål: ${label.toLowerCase()} · klar', 'Goal: ${label.toLowerCase()} · ready');
+  static String get a4_meg_hent_premien => _t('Hent premien', 'Claim the prize');
+  static String get a4_meg_premiehylla => _t('Premiehylla', 'Prize shelf');
+  static String get a4_meg_slik => _t('Slik får\ndu poeng', 'How to earn\npoints');
 
   // Meg-rader
-  static const String a4_meg_rad_nivaa = 'Nivå';
-  static const String a4_meg_nivaa_note = 'Nivået påvirkes aldri av at du bruker poeng';
-  static String a4_meg_avstand(int n, String next) => _t('${_nf(n)} til $next', '${_nf(n)} to $next');
-  static const String a4_meg_rad_liga = 'Bergen-ligaen';
-  static const String a4_meg_liga_med = 'Du klatrer denne måneden';
-  static const String a4_meg_liga_ute = 'Ikke med · bli med når du vil';
-  static const String a4_meg_bli_med = 'Bli med';
-  static String a4_meg_plass(int rank) => '$rank. plass';
+  static String get a4_meg_rad_nivaa => _t('Nivå', 'Tier');
+  static String get a4_meg_nivaa_note => _t('Nivået påvirkes aldri av at du bruker poeng', 'Spending points never lowers your tier');
+  static String a4_meg_avstand(int n, String next) => _t('${_nf(n)} til $next', '${_nf(n)} to ${nivaaVis(next)}');
+  /// V2 English: the server's tier names as labels (Bronse/Sølv/Gull/Platina); any other name is shown as sent.
+  static String nivaaVis(String navn) => !_en
+      ? navn
+      : switch (navn.toLowerCase()) {
+          'bronse' => 'Bronze',
+          'sølv' || 'solv' => 'Silver',
+          'gull' => 'Gold',
+          'platina' => 'Platinum',
+          _ => navn,
+        };
+  /// «poeng til » before the next tier's name on the Meg level card.
+  static String get a4_meg_poeng_til_kort => _t('poeng til ', 'points to ');
+  static const List<String> _maanederEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  static String get a4_meg_rad_liga => _t('Bergen-ligaen', 'Bergen league');
+  static String get a4_meg_liga_med => _t('Du klatrer denne måneden', 'You are climbing this month');
+  static String get a4_meg_liga_ute => _t('Ikke med · bli med når du vil', 'Not in · join whenever you like');
+  static String get a4_meg_bli_med => _t('Bli med', 'Join');
+  static String a4_meg_plass(int rank) => _t('$rank. plass', '#$rank');
   static const String a4_meg_oppdrag = 'UKENS OPPDRAG';
   static const String a4_meg_godta = 'Godta';
   static const String a4_meg_ikke_dette = 'Ikke dette';
@@ -82,7 +98,7 @@ abstract final class A4MegCopy {
   static const String cus_meg_oppdrag_slik = 'Slik teller det';
   static String cus_meg_oppdrag_poeng(int points) => '+${_nf(points)} poeng når ordren er levert';
   static const String cus_meg_oppdrag_status = 'Status';
-  static const String cus_meg_oppdrag_feil = 'Fikk ikke svar fra Ægil akkurat nå.';
+  static String get cus_meg_oppdrag_feil => _t('Fikk ikke svar fra Ægil akkurat nå.', 'No answer from Ægil right now.');
   static String cus_meg_oppdrag_nytt_toast(String title) => 'Greit · nytt oppdrag: $title';
   static String cus_meg_oppsummering_rad(String maaned) => '$maaned i poeng';
   static String cus_meg_oppsummering_under(int earned, int spent, int savedKr) => '+${_nf(earned)} opptjent · ${_nf(spent)} brukt · Ægil sparte deg ${_nf(savedKr)} kr';
@@ -105,12 +121,12 @@ abstract final class A4MegCopy {
     return m >= 1 && m <= 12 ? cus_meg_maaneder[m - 1] : ym;
   }
   // Customer Step 12: the claim's «Angre» (Points spec §4.3, 24 h before fulfilment).
-  static const String cus_hylla_angre = 'Angre';
-  static String cus_hylla_angre_til(String kl) => 'Poengene kommer tilbake · til kl $kl';
-  static const String cus_hylla_angre_cta = 'Angre premien';
-  static String cus_hylla_angret(int poeng) => 'Angret · ${_nf(poeng)} poeng er tilbake';
-  static const String cus_hylla_angre_feil = 'Fikk ikke angret akkurat nå.';
-  static const String cus_hylla_maal_feil = 'Fikk ikke satt målet akkurat nå.';
+  static String get cus_hylla_angre => _t('Angre', 'Undo');
+  static String cus_hylla_angre_til(String kl) => _t('Poengene kommer tilbake · til kl $kl', 'The points come back · until $kl');
+  static String get cus_hylla_angre_cta => _t('Angre premien', 'Undo the prize');
+  static String cus_hylla_angret(int poeng) => _t('Angret · ${_nf(poeng)} poeng er tilbake', 'Undone · ${_nf(poeng)} points are back');
+  static String get cus_hylla_angre_feil => _t('Fikk ikke angret akkurat nå.', "Couldn't undo right now.");
+  static String get cus_hylla_maal_feil => _t('Fikk ikke satt målet akkurat nå.', "Couldn't set the goal right now.");
 
   // Innstillinger-rader
   static const String a4_meg_anledninger = 'Anledninger';
@@ -132,9 +148,9 @@ abstract final class A4MegCopy {
   static const String a4_meg_dora_av = 'Av · ingen notater om døra di';
   static const String a4_meg_dora_lagret_paa = 'Budet kan nå huske døra di';
   static const String a4_meg_dora_lagret_av = 'Budet lagrer ikke notater om døra di';
-  static const String a4_meg_lagret_feil = 'Fikk ikke lagret. Prøv igjen.';
+  static String get a4_meg_lagret_feil => _t('Fikk ikke lagret. Prøv igjen.', "Couldn't save. Try again.");
   static const String a4_meg_paa = 'På';
-  static const String a4_meg_nytt_pill = 'Nytt';
+  static String get a4_meg_nytt_pill => _t('Nytt', 'New');
   static const List<String> _tallord = ['Ingen', 'Én', 'To', 'Tre', 'Fire', 'Fem', 'Seks', 'Sju', 'Åtte', 'Ni', 'Ti'];
   /// «Fire nye. Du styrer selv hva som varsles.»
   static String a4_meg_varsler_linje(int n) =>
@@ -246,14 +262,15 @@ abstract final class A4MegCopy {
   static const String a4_meg_naadd_chip = 'Nådd';
 
   // Premier · Mine premier tom (new Bergen L7759–7784).
-  static const String a4_hylla_ingen_enna = 'Ingen ennå';
-  static const String a4_hylla_tom_tittel = 'Hylla di er tom, foreløpig';
-  static const String a4_hylla_tom_linje = 'Premiene du henter for poengene dine ligger her. Sett en som mål, så hjelper Ægil deg dit.';
-  static String a4_hylla_tom_nok(int k) => 'Du har allerede nok poeng til $k ${k == 1 ? 'premie' : 'premier'}. Hent en, så ligger den her.';
-  static String a4_hylla_aa_bruke(String n) => '$n poeng å bruke';
-  static const String a4_hylla_finn = 'Finn en premie';
-  static const String a4_meg_bruk_senker_aldri = 'Å bruke poeng senker aldri nivået';
-  static const String a4_meg_bruk_senker_sub = 'Nivået følger poengene du har tjent opp, ikke saldoen din';
+  static String get a4_hylla_ingen_enna => _t('Ingen ennå', 'None yet');
+  static String get a4_hylla_tom_tittel => _t('Hylla di er tom, foreløpig', 'Your shelf is empty, for now');
+  static String get a4_hylla_tom_linje => _t('Premiene du henter for poengene dine ligger her. Sett en som mål, så hjelper Ægil deg dit.', 'The prizes you claim with your points live here. Set one as a goal and Ægil helps you get there.');
+  static String a4_hylla_tom_nok(int k) => _t('Du har allerede nok poeng til $k ${k == 1 ? 'premie' : 'premier'}. Hent en, så ligger den her.',
+      'You already have enough points for $k ${k == 1 ? 'prize' : 'prizes'}. Claim one and it shows up here.');
+  static String a4_hylla_aa_bruke(String n) => _t('$n poeng å bruke', '$n points to spend');
+  static String get a4_hylla_finn => _t('Finn en premie', 'Find a prize');
+  static String get a4_meg_bruk_senker_aldri => _t('Å bruke poeng senker aldri nivået', 'Spending points never lowers your tier');
+  static String get a4_meg_bruk_senker_sub => _t('Nivået følger poengene du har tjent opp, ikke saldoen din', 'Your tier follows the points you have earned, not your balance');
 
   // Ark · Nivå
   static const String a4_meg_nivaa_title = 'Nivå';
@@ -296,8 +313,10 @@ abstract final class A4MegCopy {
     ['bydel', 'Bare min bydel', 'Bare klatrere i bydelen din ser navnet ditt'],
     ['skjult', 'Skjult', 'Du står som «Skjult klatrer» — plassen og premien er din likevel'],
   ];
+  /// V2 English: a [a4_meg_ligasyn] row's label for display (the list itself stays Norwegian: the liga sheet reads it).
+  static String a4_meg_syn_vis(String key, String no) => _t(no, switch (key) { 'alle' => 'Everyone in Bergen', 'bydel' => 'Only my district', 'skjult' => 'Hidden', _ => no });
   static const String a4_meg_lagre = 'Lagre';
-  static const String a4_meg_lagret = 'Lagret';
+  static String get a4_meg_lagret => _t('Lagret', 'Saved');
   static const String a4_meg_liga_vilkaar = 'Vilkår';
 
   // Ark · Krev alltid kode (kodeInnst)
@@ -315,7 +334,7 @@ abstract final class A4MegCopy {
   static const String a4_meg_anl_hva = 'Hva (f.eks. Bursdag)';
   static const String a4_meg_anl_dato = 'Velg dato';
   static const String a4_meg_anl_fjern = 'Fjern';
-  static const String a4_meg_lukk = 'Lukk';
+  static String get a4_meg_lukk => _t('Lukk', 'Close');
 
   // Ark · Ukeshandel / Nivå 4
   static const String a4_meg_handleliste = 'Handleliste';
@@ -387,64 +406,67 @@ abstract final class A4MegCopy {
   static const String a4_meg_om_aegil_linje = 'Ægil er en assistent laget av Ærend, ikke et menneske. Ægil gjør ingenting med pengene dine uten et trykk fra deg under nivå 3, og alt Ægil gjør kan angres i 7 dager. Ærend-innlegg i feeden skrives aldri i Ægils stemme.';
 
   // Ark · Gullbilletten din (billett) / Vilkår
-  static const String a4_meg_billett_title = 'Gullbilletten din';
-  static String a4_meg_billett_linje(int them, int me) => 'Gi $them poeng, få $me poeng når vennen din får sin første bestilling levert. Poengene lander på begge samtidig.';
-  static const String a4_meg_delingskode = 'DIN DELINGSKODE';
-  static const String a4_meg_vilkaar = 'Vilkår';
-  static const String a4_meg_del_billetten = 'Del gullbilletten';
-  static const String a4_meg_billettene_dine = 'BILLETTENE DINE';
-  static const String a4_meg_ingen_grense = 'Ingen grense';
-  static String a4_meg_maks_mnd(int n) => 'Maks $n i måneden';
-  static const String a4_meg_venner_vervet = 'venner vervet';
-  static String a4_meg_vervet_poeng(int points, int per) => '${_nf(points)} poeng hentet inn · $per for hver ny';
-  static const String a4_meg_ingen_merke = 'INGEN MERKE ENNÅ';
-  static String a4_meg_naadd(String name) => '${name.toUpperCase()} NÅDD';
-  static String a4_meg_neste_billett(String name, int at, int bonus) => '$name ved $at vervede · +${_nf(bonus)} bonus';
-  static const String a4_meg_toppen = 'Du har nådd toppen av billettstigen';
-  static String a4_meg_igjen(int n) => '$n igjen';
-  static const String a4_meg_neste_venn = 'Neste venn';
-  static const String a4_meg_lastet_ned = 'Lastet ned';
-  static String a4_meg_verv_mnd(int n, int cap) => n == 0 ? 'Ingen vervet denne måneden ennå — del billetten, så teller neste bestilling.' : 'Du har vervet $n denne måneden${cap > 0 ? ' av maks $cap' : ''}.';
-  static const String a4_meg_vilkaar_title = 'Vilkår for poeng';
-  static const String a4_meg_vilkaar_linje = 'Poeng er ikke penger og kan ikke veksles i kroner.';
+  static String get a4_meg_billett_title => _t('Gullbilletten din', 'Your golden ticket');
+  static String a4_meg_billett_linje(int them, int me) => _t('Gi $them poeng, få $me poeng når vennen din får sin første bestilling levert. Poengene lander på begge samtidig.',
+      'Give $them points, get $me points when your friend gets their first order delivered. The points land on both of you at the same time.');
+  static String get a4_meg_delingskode => _t('DIN DELINGSKODE', 'YOUR SHARE CODE');
+  static String get a4_meg_vilkaar => _t('Vilkår', 'Terms');
+  static String get a4_meg_del_billetten => _t('Del gullbilletten', 'Share the golden ticket');
+  static String get a4_meg_billettene_dine => _t('BILLETTENE DINE', 'YOUR TICKETS');
+  static String get a4_meg_ingen_grense => _t('Ingen grense', 'No limit');
+  static String a4_meg_maks_mnd(int n) => _t('Maks $n i måneden', 'Max $n a month');
+  static String get a4_meg_venner_vervet => _t('venner vervet', 'friends invited');
+  static String a4_meg_vervet_poeng(int points, int per) => _t('${_nf(points)} poeng hentet inn · $per for hver ny', '${_nf(points)} points earned · $per for each new one');
+  static String get a4_meg_ingen_merke => _t('INGEN MERKE ENNÅ', 'NO BADGE YET');
+  static String a4_meg_naadd(String name) => _t('${name.toUpperCase()} NÅDD', '${name.toUpperCase()} REACHED');
+  static String a4_meg_neste_billett(String name, int at, int bonus) => _t('$name ved $at vervede · +${_nf(bonus)} bonus', '$name at $at invited · +${_nf(bonus)} bonus');
+  static String get a4_meg_toppen => _t('Du har nådd toppen av billettstigen', 'You have reached the top of the ticket ladder');
+  static String a4_meg_igjen(int n) => _t('$n igjen', '$n left');
+  static String get a4_meg_neste_venn => _t('Neste venn', 'Next friend');
+  static String get a4_meg_lastet_ned => _t('Lastet ned', 'Downloaded');
+  static String a4_meg_verv_mnd(int n, int cap) => _t(
+      n == 0 ? 'Ingen vervet denne måneden ennå — del billetten, så teller neste bestilling.' : 'Du har vervet $n denne måneden${cap > 0 ? ' av maks $cap' : ''}.',
+      n == 0 ? 'No one invited this month yet — share the ticket and the next order counts.' : 'You have invited $n this month${cap > 0 ? ' of max $cap' : ''}.');
+  static String get a4_meg_vilkaar_title => _t('Vilkår for poeng', 'Points terms');
+  static String get a4_meg_vilkaar_linje => _t('Poeng er ikke penger og kan ikke veksles i kroner.', 'Points are not money and cannot be exchanged for kroner.');
   // Points plan Step 10 (points spec §9): the Gullbillett terms from the server's numbers (`points/me/referral`); the
   // ladder is retired. Without the payload the spec's defaults are shown.
   // Points plan Step 13: the boat in Vågen.
-  static String a4_meg_baat_rad(String? navn) => navn == null || navn.isEmpty ? 'Båten din i Vågen' : 'Båten din · $navn';
+  static String a4_meg_baat_rad(String? navn) => navn == null || navn.isEmpty ? _t('Båten din i Vågen', 'Your boat in Vågen') : _t('Båten din · $navn', 'Your boat · $navn');
   static String a4_meg_baat_under(String? state, bool vist) => switch (state) {
-        null => 'Gi den et navn',
-        'pending' => 'Navnet venter på godkjenning',
-        'rejected' => 'Navnet ble ikke godkjent · prøv et annet',
-        _ => vist ? 'Ligger i Vågen på Hjem' : 'Vises på Hjem når du er Platina',
+        null => _t('Gi den et navn', 'Give it a name'),
+        'pending' => _t('Navnet venter på godkjenning', 'The name is waiting for approval'),
+        'rejected' => _t('Navnet ble ikke godkjent · prøv et annet', 'The name was not approved · try another'),
+        _ => vist ? _t('Ligger i Vågen på Hjem', 'In Vågen on Home') : _t('Vises på Hjem når du er Platina', 'Shows on Home when you are Platinum'),
       };
-  static const String a4_meg_baat_tittel = 'Gi båten din et navn';
-  static const String a4_meg_baat_linje = 'Høyst 20 tegn. En person godkjenner navnet før båten vises.';
-  static const String a4_meg_baat_lagre = 'Lagre navnet';
-  static const String a4_meg_baat_sendt = 'Navnet er sendt til godkjenning';
-  static const String a4_meg_baat_feil = 'Navnet kan ikke brukes';
+  static String get a4_meg_baat_tittel => _t('Gi båten din et navn', 'Name your boat');
+  static String get a4_meg_baat_linje => _t('Høyst 20 tegn. En person godkjenner navnet før båten vises.', '20 characters at most. A person approves the name before the boat is shown.');
+  static String get a4_meg_baat_lagre => _t('Lagre navnet', 'Save the name');
+  static String get a4_meg_baat_sendt => _t('Navnet er sendt til godkjenning', 'The name is sent for approval');
+  static String get a4_meg_baat_feil => _t('Navnet kan ikke brukes', "That name can't be used");
 
   // Points plan follow-up (points spec §6.2 send).
-  static const String a4_hylla_send_adresse = 'Hvor skal premien sendes?';
-  static const String a4_hylla_send_adresse_sub = 'Butikken pakker og sender den når du har bekreftet adressen.';
-  static const String a4_hylla_send_bekreft = 'Bekreft adressen';
-  static const String a4_hylla_send_navn = 'Navn';
-  static const String a4_hylla_send_gate = 'Gateadresse';
-  static const String a4_hylla_send_postnr = 'Postnummer';
-  static const String a4_hylla_send_sted = 'Sted';
-  static const String a4_hylla_send_mangler = 'Fyll ut navn, adresse, postnummer og sted';
-  static String a4_hylla_send_bekreftet(String butikk) => butikk.isEmpty ? 'Adressen er sendt til butikken' : 'Adressen er sendt til $butikk';
-  static const String a4_hylla_send_paa_vei = 'På vei';
-  static String a4_hylla_send_sporing(String nr) => 'Sporingsnummer $nr';
-  static const String a4_hylla_send_uten_sporing = 'Butikken har sendt den';
-  static const String a4_hylla_send_mottatt = 'Jeg har fått den';
-  static const String a4_hylla_send_kos = 'Kos deg med premien';
+  static String get a4_hylla_send_adresse => _t('Hvor skal premien sendes?', 'Where should the prize be sent?');
+  static String get a4_hylla_send_adresse_sub => _t('Butikken pakker og sender den når du har bekreftet adressen.', 'The shop packs and sends it once you have confirmed the address.');
+  static String get a4_hylla_send_bekreft => _t('Bekreft adressen', 'Confirm the address');
+  static String get a4_hylla_send_navn => _t('Navn', 'Name');
+  static String get a4_hylla_send_gate => _t('Gateadresse', 'Street address');
+  static String get a4_hylla_send_postnr => _t('Postnummer', 'Postcode');
+  static String get a4_hylla_send_sted => _t('Sted', 'Town');
+  static String get a4_hylla_send_mangler => _t('Fyll ut navn, adresse, postnummer og sted', 'Fill in name, address, postcode and town');
+  static String a4_hylla_send_bekreftet(String butikk) => butikk.isEmpty ? _t('Adressen er sendt til butikken', 'The address is sent to the shop') : _t('Adressen er sendt til $butikk', 'The address is sent to $butikk');
+  static String get a4_hylla_send_paa_vei => _t('På vei', 'On its way');
+  static String a4_hylla_send_sporing(String nr) => _t('Sporingsnummer $nr', 'Tracking number $nr');
+  static String get a4_hylla_send_uten_sporing => _t('Butikken har sendt den', 'The shop has sent it');
+  static String get a4_hylla_send_mottatt => _t('Jeg har fått den', "I've received it");
+  static String get a4_hylla_send_kos => _t('Kos deg med premien', 'Enjoy your prize');
 
   // Points plan Step 12: a premiekupong from Ukens led.
-  static const String a4_hylla_kupong_tittel = 'Bruk premiekupongen?';
-  static String a4_hylla_kupong_linje(String premie, String hylle) => '$premie for 0 poeng. Kupongen gjelder én premie opp til $hylle-hylla.';
-  static const String a4_hylla_kupong_bruk = 'Bruk kupongen';
-  static const String a4_hylla_kupong_ikke = 'Ikke nå';
-  static String a4_hylla_kupong_hentet(String premie) => '$premie er din · 0 poeng';
+  static String get a4_hylla_kupong_tittel => _t('Bruk premiekupongen?', 'Use the prize coupon?');
+  static String a4_hylla_kupong_linje(String premie, String hylle) => _t('$premie for 0 poeng. Kupongen gjelder én premie opp til $hylle-hylla.', '$premie for 0 points. The coupon covers one prize up to the ${nivaaVis(hylle)} shelf.');
+  static String get a4_hylla_kupong_bruk => _t('Bruk kupongen', 'Use the coupon');
+  static String get a4_hylla_kupong_ikke => _t('Ikke nå', 'Not now');
+  static String a4_hylla_kupong_hentet(String premie) => _t('$premie er din · 0 poeng', '$premie is yours · 0 points');
 
   // Points plan Step 12: «Slik får du poeng» › Fjordløpet.
   static String a4_meg_rate_fjordlopet(List<int> p, int pb, int cap) =>
@@ -456,11 +478,11 @@ abstract final class A4MegCopy {
     final mnd = r?.monthlyCap ?? 5;
     final aar = r?.yearlyCap ?? 25;
     return [
-      ['Verving', '$hver poeng til hver når vennens første ordre med minst $kr kr i varer er levert'],
-      ['Grenser', '$mnd venner med poeng i måneden og $aar i året. Flere kan bli med, uten poeng. Samme nummer, kort eller telefon gir ingen poeng.'],
+      [_t('Verving', 'Referrals'), _t('$hver poeng til hver når vennens første ordre med minst $kr kr i varer er levert', '$hver points each when your friend\'s first order with at least $kr kr of items is delivered')],
+      [_t('Grenser', 'Limits'), _t('$mnd venner med poeng i måneden og $aar i året. Flere kan bli med, uten poeng. Samme nummer, kort eller telefon gir ingen poeng.', '$mnd friends with points a month and $aar a year. More can join, without points. The same number, card or phone gives no points.')],
       // Points plan Step 14 (§4c, points spec §3): the inactivity rule.
-      ['Poeng', 'Utløper ikke så lenge du har fått levert en ordre de siste 12 månedene'],
-      ['Ligaen', 'Krever at du melder deg på, og viser bare navnet du selv velger'],
+      [_t('Poeng', 'Points'), _t('Utløper ikke så lenge du har fått levert en ordre de siste 12 månedene', 'Never expire as long as you have had an order delivered in the last 12 months')],
+      [_t('Ligaen', 'The league'), _t('Krever at du melder deg på, og viser bare navnet du selv velger', 'You have to sign up, and it only shows the name you choose')],
     ];
   }
 
@@ -495,108 +517,119 @@ abstract final class A4MegCopy {
   static const String a4_meg_betaling_standard = 'Standard — raskest i Norge';
   static const String a4_meg_reserve = 'Reserve';
   static const String a4_meg_betaling_kort = 'Kort og betalingsmåter';
-  static const String a4_meg_adresser_linje = 'Dørteksten tolkes til chips. Samtykke styrer om budene ser den.';
+  static String get a4_meg_adresser_linje => _t('Dørteksten tolkes til chips. Samtykke styrer om budene ser den.', 'The door note is turned into chips. Consent decides whether couriers see it.');
 
   // Premiehylla (design `Premiehylla` ≈L6177)
-  static const String a4_hylla_kode = 'Kode';
-  static String a4_hylla_dager_igjen(int n) => '$n dager igjen';
-  static String a4_hylla_aktive(int n) => '$n ${n == 1 ? 'aktiv' : 'aktive'}';
-  static const String a4_hylla_intro_l = 'Prisene står i poeng. Sett én som mål, så følger Ægil deg dit.';
-  static const String a4_hylla_velger_linje_l = 'En premie som passer deg';
-  static const String a4_hylla_nivaa_kicker = 'NIVÅ';
-  static String a4_hylla_poeng_tx(int n) => '${_nf(n)} poeng';
-  static const String a4_hylla_chip_klar = 'Klar';
-  static const String a4_hylla_chip_sendt = 'Sendt';
-  static const String a4_hylla_chip_brukt = 'Brukt';
-  static const String a4_hylla_chip_utlopt = 'Utløpt';
+  static String get a4_hylla_kode => _t('Kode', 'Code');
+  static String a4_hylla_dager_igjen(int n) => _t('$n dager igjen', n == 1 ? '1 day left' : '$n days left');
+  static String a4_hylla_aktive(int n) => _t('$n ${n == 1 ? 'aktiv' : 'aktive'}', '$n active');
+  static String get a4_hylla_intro_l => _t('Prisene står i poeng. Sett én som mål, så følger Ægil deg dit.', 'Prices are in points. Set one as a goal and Ægil follows you there.');
+  static String get a4_hylla_velger_linje_l => _t('En premie som passer deg', 'A prize that suits you');
+  static String get a4_hylla_nivaa_kicker => _t('NIVÅ', 'TIER');
+  static String a4_hylla_poeng_tx(int n) => _t('${_nf(n)} poeng', '${_nf(n)} points');
+  static String get a4_hylla_chip_klar => _t('Klar', 'Ready');
+  static String get a4_hylla_chip_sendt => _t('Sendt', 'Sent');
+  static String get a4_hylla_chip_brukt => _t('Brukt', 'Used');
+  static String get a4_hylla_chip_utlopt => _t('Utløpt', 'Expired');
   // Points plan Step 3 (points spec §6.3): the rest of Mine premier's states, the hold-to-claim and the celebration.
-  static const String a4_hylla_chip_paavei = 'På vei';
+  static String get a4_hylla_chip_paavei => _t('På vei', 'On its way');
   // Points plan Step 4 (`phBong`, auto): free delivery — where it applies, and the switch for the next order.
-  static const String a4_hylla_auto_gjelder = 'Gjelder alle butikker i Ærend. Leveringen blir 0 kr';
-  static const String a4_hylla_auto_bruk = 'Bruk på neste bestilling';
-  static const String a4_hylla_auto_bruk_av = 'Spares til senere · du kan slå den på i kassen';
-  static const String a4_hylla_chip_angret = 'Angret';
-  static const String a4_hylla_chip_gitt = 'Gitt';
-  static const String a4_hylla_chip_feilet = 'Feilet';
-  static const String a4_hylla_chip_ferdig_tid = 'Ferdig';
+  static String get a4_hylla_auto_gjelder => _t('Gjelder alle butikker i Ærend. Leveringen blir 0 kr', 'Valid at every shop in Ærend. Delivery becomes 0 kr');
+  static String get a4_hylla_auto_bruk => _t('Bruk på neste bestilling', 'Use on next order');
+  static String get a4_hylla_auto_bruk_av => _t('Spares til senere · du kan slå den på i kassen', 'Saved for later · you can switch it on at checkout');
+  static String get a4_hylla_chip_angret => _t('Angret', 'Undone');
+  static String get a4_hylla_chip_gitt => _t('Gitt', 'Given');
+  static String get a4_hylla_chip_feilet => _t('Feilet', 'Failed');
+  static String get a4_hylla_chip_ferdig_tid => _t('Ferdig', 'Done');
   // A finished premie's line (T3: a used kode card still said «Kode vises her · vis den i butikken»).
   static String a4_hylla_ferdig(String status) => switch (status) {
-        'brukt' => 'Premien er brukt',
-        'angret' => 'Angret · poengene er tilbake',
-        'gitt' => 'Gitt til klubben',
-        'feilet' => 'Kunne ikke leveres · poengene er tilbake',
-        _ => 'Utløpt · kan ikke brukes lenger',
+        'brukt' => _t('Premien er brukt', 'The prize is used'),
+        'angret' => _t('Angret · poengene er tilbake', 'Undone · the points are back'),
+        'gitt' => _t('Gitt til klubben', 'Given to the club'),
+        'feilet' => _t('Kunne ikke leveres · poengene er tilbake', 'Could not be delivered · the points are back'),
+        _ => _t('Utløpt · kan ikke brukes lenger', 'Expired · can no longer be used'),
       };
-  static String a4_hylla_saldo(int n) => 'Saldo ${nf(n)}';
-  static String a4_hylla_etter(int n) => 'Etter: ${nf(n)} poeng';
-  static const String a4_hylla_hold = 'Hold for å hente';
-  static const String a4_hylla_holder = 'Hold …';
-  static const String a4_hylla_hold_hint = 'Hold inne til knappen er full';
-  static const String a4_hylla_fest_kicker = 'PREMIE HENTET';
-  static const String a4_hylla_fest_tittel = 'Den er din!';
-  static const String a4_hylla_fest_lukk = 'Se Mine premier';
-  static const String a4_premie_vilkaar_utsolgt = 'Utsolgt';
-  static const String a4_premie_vilkaar_utsolgt_sub = 'Kommer tilbake neste måned';
-  static const String a4_hylla_detaljer = 'Detaljer';
-  static const String a4_hylla_utsolgt = 'UTSOLGT';
-  static const String a4_hylla_maal_merke = 'MÅL';
-  static const String a4_hylla_title = 'Premiehylla';
-  static const String a4_hylla_sub = 'Bytt poeng i noe godt fra Bergen';
-  static const String a4_hylla_maalet_ditt = 'MÅLET DITT';
-  static const String a4_hylla_sett_maal = 'Sett en premie som mål';
-  static String a4_hylla_klar(String label) => '$label er klar å hente';
-  static String a4_hylla_til(int n, String label) => '${_nf(n)} poeng til ${label.toLowerCase()}';
-  static const String a4_hylla_mine = 'Mine premier';
-  static String a4_hylla_aapent(String tier) => 'Åpent på $tier';
-  static String a4_hylla_klare(int n) => '$n klare å hente';
-  static const String a4_hylla_intro = 'Hylla denne måneden. Prisene står i poeng — aldri i kroner. Sett én premie som mål, så følger Ægil deg dit.';
-  static const String a4_hylla_hent = 'Hent';
-  static const String a4_hylla_sett_som_maal = 'Sett som mål';
-  static const String a4_hylla_er_maal_kn = 'Dette er målet ditt';
-  static const String a4_hylla_er_maal = 'Er allerede målet ditt';
-  static String a4_hylla_satt_maal(int igjen) => 'Satt som mål · ${_nf(igjen < 0 ? 0 : igjen)} poeng igjen';
-  static const String a4_hylla_utsolgt_mnd = 'Utsolgt denne måneden';
-  static const String a4_hylla_hentet_mnd = 'Allerede hentet';
-  static const String a4_hylla_hent_kupong = 'Hent med kupong';
-  static String a4_hylla_utsolgt_toast(String name) => '$name er utsolgt denne måneden';
-  static String a4_hylla_igjen(int n) => '${_nf(n)} poeng igjen';
-  static const String a4_hylla_velger = 'Ægil velger';
-  static const String a4_hylla_velger_linje = 'Verdi minst 300 kr · en premie som passer deg';
-  static String a4_hylla_fra(int n) => 'Fra ${_nf(n)} poeng';
-  static const String a4_hylla_velger_pris_tom = 'Ægil ser på hylla';
-  static const String a4_hylla_la_aegil = 'La Ægil velge';
-  static String a4_hylla_laast(String next) => 'Låst til $next';
-  static String a4_hylla_laast_sub(String next) => 'Disse legger seg på hylla di når du når $next. Poengene du bruker nå senker aldri metallet ditt.';
-  static String a4_hylla_krav(String tier, int til) => 'Fra $tier · ${_nf(til)} poeng til';
-  static const String a4_hylla_60 = 'Premier gjelder i 60 dager fra du henter dem. Utsolgte kommer tilbake neste måned.';
-  static const String a4_hylla_dette_skjer = 'Dette skjer';
-  static const String a4_hylla_gyldighet = 'Gyldighet';
-  static const String a4_hylla_60_dager = 'Gjelder i 60 dager';
-  static String a4_hylla_gyldig_dager(int d) => 'Gjelder i $d dager';
+  static String a4_hylla_saldo(int n) => _t('Saldo ${nf(n)}', 'Balance ${nf(n)}');
+  static String a4_hylla_etter(int n) => _t('Etter: ${nf(n)} poeng', 'After: ${nf(n)} points');
+  static String get a4_hylla_hold => _t('Hold for å hente', 'Hold to claim');
+  static String get a4_hylla_holder => _t('Hold …', 'Hold …');
+  static String get a4_hylla_hold_hint => _t('Hold inne til knappen er full', 'Hold until the button is full');
+  static String get a4_hylla_fest_kicker => _t('PREMIE HENTET', 'PRIZE CLAIMED');
+  static String get a4_hylla_fest_tittel => _t('Den er din!', "It's yours!");
+  static String get a4_hylla_fest_lukk => _t('Se Mine premier', 'See My prizes');
+  static String get a4_premie_vilkaar_utsolgt => _t('Utsolgt', 'Sold out');
+  static String get a4_premie_vilkaar_utsolgt_sub => _t('Kommer tilbake neste måned', 'Back next month');
+  static String get a4_hylla_detaljer => _t('Detaljer', 'Details');
+  static String get a4_hylla_utsolgt => _t('UTSOLGT', 'SOLD OUT');
+  static String get a4_hylla_maal_merke => _t('MÅL', 'GOAL');
+  static String get a4_hylla_title => _t('Premiehylla', 'Prize shelf');
+  static String get a4_hylla_sub => _t('Bytt poeng i noe godt fra Bergen', 'Trade points for something good from Bergen');
+  static String get a4_hylla_maalet_ditt => _t('MÅLET DITT', 'YOUR GOAL');
+  static String get a4_hylla_sett_maal => _t('Sett en premie som mål', 'Set a prize as your goal');
+  static String a4_hylla_klar(String label) => _t('$label er klar å hente', '$label is ready to claim');
+  static String a4_hylla_til(int n, String label) => _t('${_nf(n)} poeng til ${label.toLowerCase()}', '${_nf(n)} points to ${label.toLowerCase()}');
+  static String get a4_hylla_mine => _t('Mine premier', 'My prizes');
+  static String a4_hylla_aapent(String tier) => _t('Åpent på $tier', 'Open at ${nivaaVis(tier)}');
+  static String a4_hylla_klare(int n) => _t('$n klare å hente', '$n ready to claim');
+  static String get a4_hylla_intro => _t('Hylla denne måneden. Prisene står i poeng — aldri i kroner. Sett én premie som mål, så følger Ægil deg dit.', "This month's shelf. Prices are in points — never in kroner. Set one prize as your goal and Ægil follows you there.");
+  static String get a4_hylla_hent => _t('Hent', 'Claim');
+  static String get a4_hylla_sett_som_maal => _t('Sett som mål', 'Set as goal');
+  static String get a4_hylla_er_maal_kn => _t('Dette er målet ditt', 'This is your goal');
+  static String get a4_hylla_er_maal => _t('Er allerede målet ditt', 'Already your goal');
+  static String a4_hylla_satt_maal(int igjen) => _t('Satt som mål · ${_nf(igjen < 0 ? 0 : igjen)} poeng igjen', 'Set as goal · ${_nf(igjen < 0 ? 0 : igjen)} points left');
+  static String get a4_hylla_utsolgt_mnd => _t('Utsolgt denne måneden', 'Sold out this month');
+  static String get a4_hylla_hentet_mnd => _t('Allerede hentet', 'Already claimed');
+  static String get a4_hylla_hent_kupong => _t('Hent med kupong', 'Claim with coupon');
+  static String a4_hylla_utsolgt_toast(String name) => _t('$name er utsolgt denne måneden', '$name is sold out this month');
+  static String a4_hylla_igjen(int n) => _t('${_nf(n)} poeng igjen', '${_nf(n)} points left');
+  static String get a4_hylla_velger => _t('Ægil velger', 'Ægil picks');
+  static String get a4_hylla_velger_linje => _t('Verdi minst 300 kr · en premie som passer deg', 'Worth at least 300 kr · a prize that suits you');
+  static String a4_hylla_fra(int n) => _t('Fra ${_nf(n)} poeng', 'From ${_nf(n)} points');
+  static String get a4_hylla_velger_pris_tom => _t('Ægil ser på hylla', 'Ægil is looking at the shelf');
+  static String get a4_hylla_la_aegil => _t('La Ægil velge', 'Let Ægil pick');
+  static String a4_hylla_laast(String next) => _t('Låst til $next', 'Locked until ${nivaaVis(next)}');
+  static String a4_hylla_laast_sub(String next) => _t('Disse legger seg på hylla di når du når $next. Poengene du bruker nå senker aldri metallet ditt.',
+      'These land on your shelf when you reach ${nivaaVis(next)}. The points you spend now never lower your metal.');
+  static String a4_hylla_krav(String tier, int til) => _t('Fra $tier · ${_nf(til)} poeng til', 'From ${nivaaVis(tier)} · ${_nf(til)} points to go');
+  static String get a4_hylla_60 => _t('Premier gjelder i 60 dager fra du henter dem. Utsolgte kommer tilbake neste måned.', 'Prizes are valid for 60 days from when you claim them. Sold-out ones come back next month.');
+  static String get a4_hylla_dette_skjer => _t('Dette skjer', 'What happens');
+  static String get a4_hylla_gyldighet => _t('Gyldighet', 'Validity');
+  static String get a4_hylla_60_dager => _t('Gjelder i 60 dager', 'Valid for 60 days');
+  static String a4_hylla_gyldig_dager(int d) => _t('Gjelder i $d dager', d == 1 ? 'Valid for 1 day' : 'Valid for $d days');
 
   // Ark · Vilkår for premier (new Bergen `premieVilkaar`, L20250; Gap Step 3)
-  static const String a4_premie_vilkaar_title = 'Vilkår for premier';
-  static const String a4_premie_vilkaar_linje = 'Poeng er ikke penger og kan ikke veksles i kroner.';
-  static const String a4_premie_vilkaar_gyldighet = 'Gyldighet';
-  static String a4_premie_vilkaar_gyldig(int d) => 'En hentet premie gjelder i $d dager';
-  static const String a4_premie_vilkaar_partner = 'Partnerpremier';
-  static const String a4_premie_vilkaar_partner_sub = 'Butikken står for varen, Ærend for poengprisen';
-  static const String a4_premie_vilkaar_poeng = 'Poeng';
-  static String a4_premie_vilkaar_poeng_sub(int m) => 'Utløper ikke så lenge du har fått levert en ordre de siste $m månedene';
-  static const String a4_hylla_poeng_etter = 'Poeng etter';
-  static String a4_hylla_hent_for(int n) => 'Hent for ${_nf(n)} poeng';
-  static String a4_hylla_hentet(String name) => '$name ligger under Mine premier';
-  static const String a4_hylla_feil = 'Kunne ikke hente premien akkurat nå.';
+  static String get a4_premie_vilkaar_title => _t('Vilkår for premier', 'Prize terms');
+  static String get a4_premie_vilkaar_linje => _t('Poeng er ikke penger og kan ikke veksles i kroner.', 'Points are not money and cannot be exchanged for kroner.');
+  static String get a4_premie_vilkaar_gyldighet => _t('Gyldighet', 'Validity');
+  static String a4_premie_vilkaar_gyldig(int d) => _t('En hentet premie gjelder i $d dager', d == 1 ? 'A claimed prize is valid for 1 day' : 'A claimed prize is valid for $d days');
+  static String get a4_premie_vilkaar_partner => _t('Partnerpremier', 'Partner prizes');
+  static String get a4_premie_vilkaar_partner_sub => _t('Butikken står for varen, Ærend for poengprisen', 'The shop provides the item, Ærend sets the points price');
+  static String get a4_premie_vilkaar_poeng => _t('Poeng', 'Points');
+  static String a4_premie_vilkaar_poeng_sub(int m) => _t('Utløper ikke så lenge du har fått levert en ordre de siste $m månedene', 'Never expire as long as you have had an order delivered in the last $m months');
+  static String get a4_hylla_poeng_etter => _t('Poeng etter', 'Points after');
+  static String a4_hylla_hent_for(int n) => _t('Hent for ${_nf(n)} poeng', 'Claim for ${_nf(n)} points');
+  static String a4_hylla_hentet(String name) => _t('$name ligger under Mine premier', '$name is under My prizes');
+  static String get a4_hylla_feil => _t('Kunne ikke hente premien akkurat nå.', "Couldn't claim the prize right now.");
   // V2-NET-01: the shelf could not be read (offline, 5xx).
   static String get v2_hylla_feil_title => _t('Fikk ikke hentet premiehylla', 'Could not load the prize shelf');
   static String get v2_hylla_feil_text => _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
   static String get v2_hylla_feil_cta => _t('Prøv igjen', 'Try again');
-  static const String a4_hylla_baat_linje = 'Båten din legges i Vågen på Hjem, med navnet på skroget. Navnet blir sett over av et menneske før båten legges ut.';
-  static const String a4_hylla_baat_hint = 'Gi båten et navn';
-  static const String a4_hylla_baat_skjer = 'Båten din legges i Vågen';
-  static const String a4_hylla_baat_gyldig = 'Ligger der så lenge du er på Platina';
-  static const String a4_hylla_baat_cta = 'Legg båten i Vågen';
-  static const String a4_hylla_baat_navn_forst = 'Gi båten et navn først';
+  static String get a4_hylla_baat_linje => _t('Båten din legges i Vågen på Hjem, med navnet på skroget. Navnet blir sett over av et menneske før båten legges ut.', 'Your boat is placed in Vågen on Home, with the name on the hull. A person checks the name before the boat goes out.');
+  static String get a4_hylla_baat_hint => _t('Gi båten et navn', 'Name the boat');
+  static String get a4_hylla_baat_skjer => _t('Båten din legges i Vågen', 'Your boat is placed in Vågen');
+  static String get a4_hylla_baat_gyldig => _t('Ligger der så lenge du er på Platina', 'Stays there as long as you are Platinum');
+  static String get a4_hylla_baat_cta => _t('Legg båten i Vågen', 'Put the boat in Vågen');
+  // V2 English: the prize sheet's name counter and how a prize is delivered (PremieArk.hvordan).
+  static String a4_hylla_baat_tegn(int n, int maks) => _t('$n av $maks tegn', '$n of $maks characters');
+  static String a4_hylla_hvordan(String art) => switch (art) {
+        'auto' => _t('Brukes automatisk på neste levering', 'Used automatically on your next delivery'),
+        'send' => _t('Pakkes og sendes med Posten', 'Packed and sent by post'),
+        'gave' => _t('Gis til klubben du velger', 'Given to the club you choose'),
+        'baat' => _t('Båten din legges i Vågen', 'Your boat is placed in Vågen'),
+        'velger' => _t('Ægil velger en premie til deg', 'Ægil picks a prize for you'),
+        _ => _t('Kode vises her · vis den i butikken', 'The code shows here · show it in the shop'),
+      };
+  static String get a4_hylla_baat_navn_forst => _t('Gi båten et navn først', 'Name the boat first');
 
   static String _nf(int n) {
     final s = n.abs().toString();

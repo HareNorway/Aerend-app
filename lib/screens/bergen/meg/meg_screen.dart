@@ -1132,7 +1132,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
                                         tile: const _GlassTile(rot: 2, d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v.01M11 11.5h1v5h1'),
                                         navn: A4MegCopy.a4_meg_bli_kjent,
                                         under: A4MegCopy.a4_meg_bli_kjent_sub,
-                                        merke: OnbStatus.instance.nyVersjon ? 'Nytt' : null,
+                                        merke: OnbStatus.instance.nyVersjon ? A4MegCopy.a4_meg_nytt_pill : null,
                                         onTap: () => OnbRunde.instance.spillAv(),
                                       ),
                                     ),
@@ -1235,7 +1235,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
                               // Hidden until each gets its design home — the list is in
                               // Hare-AdminPanel docs/four-plans/SAVED-FOR-LATER.md.
                               if (kMegFlereInnstillinger) ...[
-                              const MegGruppeHode(MegB8Copy.flere),
+                              MegGruppeHode(MegB8Copy.flere),
                               _Gruppe(
                                 key: const Key('meg-d2-rader'),
                                 children: [
@@ -1321,7 +1321,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
 
   String _synLabel(String syn) {
     for (final s in A4MegCopy.a4_meg_ligasyn) {
-      if (s[0] == syn) return s[1].toLowerCase();
+      if (s[0] == syn) return A4MegCopy.a4_meg_syn_vis(s[0], s[1]).toLowerCase();
     }
     return syn;
   }

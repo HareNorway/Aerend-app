@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aerend_customer/utils/route_names.dart';
 import '../../../services/oppstart.dart';
+import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 import '../../../theme/lys/modus_scope.dart';
 import '../bergen_routes_agil1.dart';
 import '../bergen_routes_agil3.dart';
@@ -28,17 +29,28 @@ import 'vann_overganger.dart';
 /// day) is a toast rather than a crash: the seam is the route name, and the
 /// customer should never see a red screen because two branches merge later.
 abstract final class BergenRoutes {
-  static const String kommerSnart = 'Kommer snart';
+  // V2 English: the shared toasts follow the language.
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  static String get kommerSnart => _t('Kommer snart', 'Coming soon');
 
   // What a failed call says (it used to say «Kommer snart», which reads as an
   // unbuilt feature).
-  static const String provIgjen = 'Det gikk ikke akkurat nå. Prøv igjen.';
-  static const String ikkeSendt = 'Fikk ikke sendt. Prøv igjen.';
-  static const String ikkeLagret = 'Fikk ikke lagret. Prøv igjen.';
+  static String get provIgjen => _t('Det gikk ikke akkurat nå. Prøv igjen.', "That didn't work right now. Try again.");
+  static String get ikkeSendt => _t('Fikk ikke sendt. Prøv igjen.', "Couldn't send. Try again.");
+  static String get ikkeLagret => _t('Fikk ikke lagret. Prøv igjen.', "Couldn't save. Try again.");
 
   /// V2-DL-01: an app link or a push names a page this version does not have.
-  static const String lenkeUkjent = 'Fant ikke siden lenken peker til.';
-  static const String ikkeIKurven = 'Fikk ikke lagt varene i kurven. Prøv igjen.';
+  static String get lenkeUkjent => _t('Fant ikke siden lenken peker til.', "Couldn't find the page the link points to.");
+  static String get ikkeIKurven => _t('Fikk ikke lagt varene i kurven. Prøv igjen.', "Couldn't add the items to the basket. Try again.");
 
   /// The registered key for [name]: query removed, and the last path segment
   /// dropped when it is a parameter the map does not spell.

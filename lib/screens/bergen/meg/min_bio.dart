@@ -413,22 +413,35 @@ String bioLst(List<String> a, [int m = 2]) {
 }
 
 /// `NAVN`: what Ægil calls the bond at each score.
-const List<String> bioNivaaNavn = ['Ny bekjent', 'Hilst på', 'Bekjent', 'Kjenner deg', 'Kjenner deg godt', 'Som en venn'];
+// V2 English: a getter so the names follow the language.
+List<String> get bioNivaaNavn => BioCopy._en
+    ? const ['New acquaintance', 'Said hello', 'Acquaintance', 'Knows you', 'Knows you well', 'Like a friend']
+    : const ['Ny bekjent', 'Hilst på', 'Bekjent', 'Kjenner deg', 'Kjenner deg godt', 'Som en venn'];
 
 abstract final class BioCopy {
-  static const String tittel = 'Min Bio';
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  static String get tittel => _t('Min Bio', 'My Bio');
   static const String linje = 'Ægil leser alt her og husker det. Agentene i Ærend bruker det i hele appen.';
   static const String lagre = 'Lagre i Ægils minne';
   static const String intelligence = 'Ærend Intelligence';
-  static const String kortLinje = 'Mat, allergier og kosthold. Ægil leser og husker alt.';
+  static String get kortLinje => _t('Mat, allergier og kosthold. Ægil leser og husker alt.', 'Food, allergies and diet. Ægil reads and remembers it all.');
   static const String aegil = 'Ægil: ';
-  static const String setningTom = 'Fortell meg hva du liker, så tilpasser jeg appen til deg.';
+  static String get setningTom => _t('Fortell meg hva du liker, så tilpasser jeg appen til deg.', 'Tell me what you like and I will tailor the app to you.');
   static const String aegStart = 'Fortell meg hva du liker og hva du ikke tåler. Jeg husker alt, og passer på i hele appen.';
-  static const String kjennerDeg = 'ÆGIL KJENNER DEG';
-  static const String venn = 'Nå kjenner jeg deg som en venn! Hele appen er tilpasset deg.';
-  static const String nesteFerdig = 'Ægil kjenner deg som en venn. Alt i appen er tilpasset deg.';
-  static String neste(String mangler, String navn) => 'Neste: $mangler, så blir Ægil «${navn.toLowerCase()}».';
-  static String score(int n) => '$n av 5';
+  static String get kjennerDeg => _t('ÆGIL KJENNER DEG', 'ÆGIL KNOWS YOU');
+  static String get venn => _t('Nå kjenner jeg deg som en venn! Hele appen er tilpasset deg.', 'Now I know you like a friend! The whole app is tailored to you.');
+  static String get nesteFerdig => _t('Ægil kjenner deg som en venn. Alt i appen er tilpasset deg.', 'Ægil knows you like a friend. Everything in the app is tailored to you.');
+  static String neste(String mangler, String navn) => _t('Neste: $mangler, så blir Ægil «${navn.toLowerCase()}».', 'Next: $mangler, and Ægil becomes «${navn.toLowerCase()}».');
+  static String score(int n) => _t('$n av 5', '$n of 5');
   static String nivaa(int n) => '${bioNivaaNavn[n]} · $n/5';
 
   static const String k1 = '1 · Kosthold';
@@ -509,11 +522,11 @@ String bioSetning(BioEff E) {
 String bioNeste(MinBio b, BioEff E) {
   final score = bioScore(b, E);
   final kriterier = [
-    (E.kost.isNotEmpty, 'velg kosthold'),
-    (E.all.isNotEmpty || b.ingen, 'sjekk allergiene'),
-    (E.liker.length >= 2, 'velg minst to ting du liker'),
-    (E.ikke.isNotEmpty, 'velg noe du ikke vil ha'),
-    (b.tekst.trim().length >= 20, 'skriv litt med egne ord'),
+    (E.kost.isNotEmpty, BioCopy._t('velg kosthold', 'choose your diet')),
+    (E.all.isNotEmpty || b.ingen, BioCopy._t('sjekk allergiene', 'check your allergies')),
+    (E.liker.length >= 2, BioCopy._t('velg minst to ting du liker', 'choose at least two things you like')),
+    (E.ikke.isNotEmpty, BioCopy._t('velg noe du ikke vil ha', 'choose something you don\'t want')),
+    (b.tekst.trim().length >= 20, BioCopy._t('skriv litt med egne ord', 'write a little in your own words')),
   ];
   final m = kriterier.where((k) => !k.$1).firstOrNull;
   return m == null ? BioCopy.nesteFerdig : BioCopy.neste(m.$2, bioNivaaNavn[score + 1]);

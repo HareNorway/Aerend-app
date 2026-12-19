@@ -31,7 +31,7 @@ abstract final class PremieArk {
       context,
       key: const Key('hylla-krev-sheet'),
       title: p.name,
-      subtitle: identity ? A4MegCopy.a4_hylla_baat_linje : '${A4MegCopy.nf(p.pointPrice)} poeng${p.partnerName == null ? '' : ' · ${p.partnerName}'}',
+      subtitle: identity ? A4MegCopy.a4_hylla_baat_linje : '${A4MegCopy.a4_hylla_poeng_tx(p.pointPrice)}${p.partnerName == null ? '' : ' · ${p.partnerName}'}',
       body: (ctx, setState) {
         sheetSet = setState;
         return Column(
@@ -48,7 +48,7 @@ abstract final class PremieArk {
                   style: BergenTokens.text(15, weight: FontWeight.w800, color: MegArkInk.ink),
                   decoration: InputDecoration(
                     hintText: A4MegCopy.a4_hylla_baat_hint,
-                    counterText: '${name.text.length} av 20 tegn',
+                    counterText: A4MegCopy.a4_hylla_baat_tegn(name.text.length, 20),
                     filled: true,
                     fillColor: Colors.white.withValues(alpha: .7),
                     border: OutlineInputBorder(
@@ -105,20 +105,20 @@ abstract final class PremieArk {
     switch (type) {
       case 'auto':
       case 'voucher':
-        return 'Brukes automatisk på neste levering';
+        return A4MegCopy.a4_hylla_hvordan('auto');
       case 'send':
       case 'physical':
-        return 'Pakkes og sendes med Posten';
+        return A4MegCopy.a4_hylla_hvordan('send');
       case 'gave':
       case 'donation':
-        return 'Gis til klubben du velger';
+        return A4MegCopy.a4_hylla_hvordan('gave');
       case 'baat':
       case 'identity':
-        return 'Båten din legges i Vågen';
+        return A4MegCopy.a4_hylla_hvordan('baat');
       case 'velger':
-        return 'Ægil velger en premie til deg';
+        return A4MegCopy.a4_hylla_hvordan('velger');
       default:
-        return 'Kode vises her · vis den i butikken';
+        return A4MegCopy.a4_hylla_hvordan('kode');
     }
   }
 

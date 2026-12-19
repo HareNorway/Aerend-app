@@ -6,18 +6,30 @@ import '../../../data/ops/favourite_stores.dart';
 import '../../../networking/ops/ops_customer_api.dart';
 import 'bergen_toast.dart';
 import '../../../ui/kit/ae_haptic.dart';
+import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 
 /// Copy for the store hearts (design `toggleFavBK` / `si(...)`).
 class FavCopy {
-  static const String lagtTil = 'Lagt til i favoritter';
-  static const String fjernet = 'Fjernet fra favoritter';
-  static const String loggInn = 'Logg inn for å lagre favoritter';
-  static const String feil = 'Fikk ikke lagret akkurat nå. Prøv igjen.';
-  static const String leggTil = 'Legg til i favoritter';
-  static const String fjern = 'Fjern fra favoritter';
+  // V2 English: the hearts' toasts followed Norwegian only.
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  static String get lagtTil => _t('Lagt til i favoritter', 'Added to favourites');
+  static String get fjernet => _t('Fjernet fra favoritter', 'Removed from favourites');
+  static String get loggInn => _t('Logg inn for å lagre favoritter', 'Log in to save favourites');
+  static String get feil => _t('Fikk ikke lagret akkurat nå. Prøv igjen.', "Couldn't save right now. Try again.");
+  static String get leggTil => _t('Legg til i favoritter', 'Add to favourites');
+  static String get fjern => _t('Fjern fra favoritter', 'Remove from favourites');
 
   /// 29 Oct, the category cards: «{navn} er lagret i favoritter».
-  static String lagret(String navn) => '$navn er lagret i favoritter';
+  static String lagret(String navn) => _t('$navn er lagret i favoritter', '$navn is saved in favourites');
 }
 
 /// A store heart that works wherever it sits: filled orange when the store is

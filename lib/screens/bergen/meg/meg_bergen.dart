@@ -31,12 +31,12 @@ abstract final class MegB8Copy {
 
   static String _t(String no, String en) => _en ? en : no;
 
-  static const String gullbilletten = 'GULLBILLETTEN';
-  static const String delingskode = 'DIN DELINGSKODE';
-  static const String duOgVennen = 'Du og vennen får 200 poeng hver';
-  static String duOgVennenN(int n) => 'Du og vennen får $n poeng hver';
-  static const String del = 'Del';
-  static const String kopier = 'Kopier';
+  static String get gullbilletten => _t('GULLBILLETTEN', 'GOLDEN TICKET');
+  static String get delingskode => _t('DIN DELINGSKODE', 'YOUR SHARE CODE');
+  static String get duOgVennen => _t('Du og vennen får 200 poeng hver', 'You and your friend get 200 points each');
+  static String duOgVennenN(int n) => _t('Du og vennen får $n poeng hver', 'You and your friend get $n points each');
+  static String get del => _t('Del', 'Share');
+  static String get kopier => _t('Kopier', 'Copy');
   static String get poengKicker => _t('POENG, NIVÅ OG KONKURRANSER', 'POINTS, LEVEL AND COMPETITIONS');
   static String get poeng => _t('poeng', 'points');
   static String liga(int plass) => _t('Liga · $plass. plass', 'League · #$plass');
@@ -49,7 +49,7 @@ abstract final class MegB8Copy {
 
   /// The head over the rows the design took out of Meg (D2): kept until the
   /// manager approves removing them.
-  static const String flere = 'FLERE INNSTILLINGER';
+  static String get flere => _t('FLERE INNSTILLINGER', 'MORE SETTINGS');
 }
 
 // ── shared motion ───────────────────────────────────────────────────────────

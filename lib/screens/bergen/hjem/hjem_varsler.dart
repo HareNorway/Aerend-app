@@ -36,6 +36,8 @@ import '../../common/notifications/notifications_repo.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../onboarding/onb_tips.dart';
 import '../kit/bergen_bilde.dart';
+import '../sporing/sporing_copy.dart' show SporingCopy;
+import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 
 // ── Varsler panel (Gap Step 1) ──────────────────────────────────────────────
 // New Bergen `vsAapent` (L8524–8627, logic `apneVarsler` / `varslerVals`
@@ -63,56 +65,118 @@ Future<List<MassNotificationItem>> _defaultLoader() async {
 VarslerLoader varslerLoader = _defaultLoader;
 
 abstract final class VarslerCopy {
-  static const tittel = 'Varsler';
-  static const lukk = 'Lukk';
+  // V2 (English sweep): the panel's own words follow the language; Norwegian stays as it was.
+  static bool get _en {
+    try {
+      return resolveSelectedLanguage() == 'en';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _t(String no, String en) => _en ? en : no;
+
+  static String get tittel => _t('Varsler', 'Notifications');
+  static String get lukk => _t('Lukk', 'Close');
+  /// The filter keys: stored, compared and used in widget keys — always Norwegian. Show them with [filterVis].
   static const filtre = ['Alle', 'Bestillinger', 'Tilbud', 'Nytt i byen', 'Belønninger', 'Fra Ærend'];
-  static const paaVei = 'PÅ VEI NÅ';
-  static const visSporing = 'Vis sporing';
-  static const iDag = 'I DAG', iGaar = 'I GÅR', tidligere = 'TIDLIGERE';
-  static const tomTittel = 'Ingenting nytt siden sist';
-  static const tomSub = 'Fin utsikt.';
+  static String filterVis(String f) => !_en
+      ? f
+      : switch (f) {
+          'Alle' => 'All',
+          'Bestillinger' => 'Orders',
+          'Tilbud' => 'Offers',
+          'Nytt i byen' => 'New in town',
+          'Belønninger' => 'Rewards',
+          'Fra Ærend' => 'From Ærend',
+          _ => f,
+        };
+  static String get paaVei => _t('PÅ VEI NÅ', 'ON ITS WAY');
+  static String get visSporing => _t('Vis sporing', 'Track order');
+  static String get iDag => _t('I DAG', 'TODAY');
+  static String get iGaar => _t('I GÅR', 'YESTERDAY');
+  static String get tidligere => _t('TIDLIGERE', 'EARLIER');
+  static String get tomTittel => _t('Ingenting nytt siden sist', 'Nothing new since last time');
+  static String get tomSub => _t('Fin utsikt.', 'Nice view.');
   // V2-NET-03: no source answered (offline, 5xx) — not «Ingenting nytt».
-  static const feilTittel = 'Fikk ikke hentet varslene';
-  static const feilSub = 'Sjekk nettet og prøv igjen.';
-  static const feilCta = 'Prøv igjen';
-  static const innstillinger = 'Innstillinger for varsler';
-  static const fraAerend = 'Fra Ærend';
+  static String get feilTittel => _t('Fikk ikke hentet varslene', "Couldn't load your notifications");
+  static String get feilSub => _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
+  static String get feilCta => _t('Prøv igjen', 'Try again');
+  static String get innstillinger => _t('Innstillinger for varsler', 'Notification settings');
+  static String get fraAerend => _t('Fra Ærend', 'From Ærend');
   static const aegil = 'Ægil';
-  static const ikkeSlike = 'Ikke slike varsler';
-  static const fjern = 'Fjern';
-  static const angre = 'Angre';
-  static const ikkeIUtforsk = 'Butikken er ikke i Utforsk ennå';
-  static const dempet = 'Skrudde av slike varsler';
+  static String get ikkeSlike => _t('Ikke slike varsler', 'No more like this');
+  static String get fjern => _t('Fjern', 'Remove');
+  static String get angre => _t('Angre', 'Undo');
+  static String get ikkeIUtforsk => _t('Butikken er ikke i Utforsk ennå', "This shop isn't in Explore yet");
+  static String get dempet => _t('Skrudde av slike varsler', 'Turned off notifications like this');
   // Notifications plan Step 7: the AI label, «Færre slike», «Slå av denne typen».
   static const ai = 'AI';
-  static const faerreSlike = 'Færre slike';
-  static const slaaAvType = 'Slå av denne typen';
-  static const faerreSlikeOk = 'Du får færre slike varsler';
-  static const typeAvOk = 'Skrudde av denne typen varsler';
-  static const folg = 'Følg', folger = 'Følger', seMeny = 'Se meny';
-  static String fjernet(String tittel) => 'Fjernet: $tittel';
+  static String get faerreSlike => _t('Færre slike', 'Fewer like this');
+  static String get slaaAvType => _t('Slå av denne typen', 'Turn off this type');
+  static String get faerreSlikeOk => _t('Du får færre slike varsler', "You'll get fewer notifications like this");
+  static String get typeAvOk => _t('Skrudde av denne typen varsler', 'Turned off this type of notification');
+  static String get folg => _t('Følg', 'Follow');
+  static String get folger => _t('Følger', 'Following');
+  static String get seMeny => _t('Se meny', 'See menu');
+  static String fjernet(String tittel) => _t('Fjernet: $tittel', 'Removed: $tittel');
+
+  /// The inbox's sender line is one of a few fixed labels from the server (`InboxKinds`); show those in English.
+  /// Anything else (a name) stays as sent.
+  static String avsVis(String avs) => !_en
+      ? avs
+      : switch (avs) {
+          'Fra Ærend' => 'From Ærend',
+          'Ordre' => 'Order',
+          'Budet' => 'Courier',
+          'Butikken' => 'Shop',
+          _ => avs,
+        };
+
+  /// The card's button label from the server («Velg», «Se», «Endre», «Angre», «Svar {navn}»), for display only —
+  /// the raw label still drives what the tap does.
+  static String handlingVis(String h) {
+    if (!_en) return h;
+    if (h.startsWith('Svar ')) return 'Reply to ${h.substring(5)}';
+    return switch (h) {
+      'Velg' => 'Choose',
+      'Se' => 'View',
+      'Endre' => 'Change',
+      'Angre' => 'Undo',
+      _ => h,
+    };
+  }
+
   static const _ord = ['Ingenting', 'Én', 'To', 'Tre', 'Fire', 'Fem', 'Seks', 'Sju', 'Åtte', 'Ni'];
+  static const _ordEn = ['Nothing', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
   static const _dager = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
+  static const _dagerEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _mnd = ['jan.', 'feb.', 'mars', 'apr.', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'];
+  static const _mndEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  static String oppsummering(int n) => n == 0 ? 'Ingenting nytt siden sist.' : '${n < 10 ? _ord[n] : n} ting siden sist.';
+  static String oppsummering(int n) {
+    if (_en) return n == 0 ? 'Nothing new since last time.' : '${n < 10 ? _ordEn[n] : n} ${n == 1 ? 'thing' : 'things'} since last time.';
+    return n == 0 ? 'Ingenting nytt siden sist.' : '${n < 10 ? _ord[n] : n} ting siden sist.';
+  }
 
-  static String kommer(DateTime a, DateTime? b, {required bool henting}) => '${henting ? 'Klar' : 'Kommer'} ${_hm(a)}${b == null ? '' : '–${_hm(b)}'}';
+  static String kommer(DateTime a, DateTime? b, {required bool henting}) =>
+      '${henting ? _t('Klar', 'Ready') : _t('Kommer', 'Arrives')} ${_hm(a)}${b == null ? '' : '–${_hm(b)}'}';
 
   static String paaVeiLinje({String? bud, String? butikk, required String stadie}) {
-    if (bud != null && bud.isNotEmpty && butikk != null && butikk.isNotEmpty) return '$bud er på vei fra $butikk';
+    if (bud != null && bud.isNotEmpty && butikk != null && butikk.isNotEmpty) return _t('$bud er på vei fra $butikk', '$bud is on the way from $butikk');
     return [if (butikk != null && butikk.isNotEmpty) butikk, if (stadie.isNotEmpty) stadie].join(' · ');
   }
 
   static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   /// The card's time: «17:44» today and yesterday, «Man 08:10» this week,
-  /// «3. okt.» before that.
+  /// «3. okt.» before that (English: «Mon 08:10», «3 Oct»).
   static String tid(DateTime t, DateTime naa) {
     final d = _dag(naa).difference(_dag(t)).inDays;
     if (d <= 1) return _hm(t);
-    if (d < 7) return '${_dager[t.weekday - 1]} ${_hm(t)}';
-    return '${t.day}. ${_mnd[t.month - 1]}';
+    final en = _en;
+    if (d < 7) return '${(en ? _dagerEn : _dager)[t.weekday - 1]} ${_hm(t)}';
+    return en ? '${t.day} ${_mndEn[t.month - 1]}' : '${t.day}. ${_mnd[t.month - 1]}';
   }
 
   static DateTime _dag(DateTime t) => DateTime(t.year, t.month, t.day);
@@ -370,7 +434,7 @@ class HjemVarslerKilde {
       orderId: orderId,
       kode: tr.code ?? '',
       tittel: VarslerCopy.kommer(start.toLocal(), tr.promisedStart == null ? null : tr.promisedEnd?.toLocal(), henting: tr.isPickup),
-      linje: VarslerCopy.paaVeiLinje(bud: bud, butikk: tr.store?.name, stadie: tr.stageLabel),
+      linje: VarslerCopy.paaVeiLinje(bud: bud, butikk: tr.store?.name, stadie: SporingCopy.stadieEtikett(tr.stageLabel, stage: tr.stage, pickup: tr.isPickup)),
     );
   }
 }
@@ -849,7 +913,7 @@ class _VarslerPanelState extends State<VarslerPanel> {
     for (final v in synlig) {
       grupper.putIfAbsent(VarslerCopy.gruppe(v.tid, naa), () => []).add(v);
     }
-    const navn = [VarslerCopy.iDag, VarslerCopy.iGaar, VarslerCopy.tidligere];
+    final navn = [VarslerCopy.iDag, VarslerCopy.iGaar, VarslerCopy.tidligere];
     final tomt = _lastet && synlig.isEmpty;
 
     return CssBox(
@@ -926,7 +990,7 @@ class _VarslerPanelState extends State<VarslerPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final f in VarslerCopy.filtre) ...[
-                    _Filter(key: Key('varsler-filter-$f'), tekst: f, valgt: f == _filter, onTap: () => setState(() => _filter = f)),
+                    _Filter(key: Key('varsler-filter-$f'), tekst: VarslerCopy.filterVis(f), valgt: f == _filter, onTap: () => setState(() => _filter = f)),
                     if (f != VarslerCopy.filtre.last) const SizedBox(width: 6),
                   ],
                 ],
@@ -1402,7 +1466,7 @@ class _Kort extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            v.avs,
+                            VarslerCopy.avsVis(v.avs),
                             style: inter(10, weight: FontWeight.w700, color: mFg),
                           ),
                           if (v.aiLabel) ...[
@@ -1453,7 +1517,7 @@ class _Kort extends StatelessWidget {
                         const SizedBox(width: 6),
                       ],
                       if (v.handling case final h?)
-                        _Handling(tekst: h, oransje: v.type == 'valg', onTap: onHandling ?? onTap)
+                        _Handling(tekst: VarslerCopy.handlingVis(h), oransje: v.type == 'valg', onTap: onHandling ?? onTap)
                       else if (!v.rik)
                         _pil(mFg),
                     ],

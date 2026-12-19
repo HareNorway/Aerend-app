@@ -903,7 +903,7 @@ class _NivaaMaal extends StatelessWidget {
                         // `.mk2m`.
                         style: inter(9.5, weight: FontWeight.w800, em: .14, color: context.aeM(const Color.fromRGBO(255, 255, 255, .6), LysPalett.dempet)),
                       ),
-                      Text(b.tierName, style: jakarta(17, em: -.02, height: 1.15, color: context.aeM(Colors.white, LysPalett.tittel))),
+                      Text(A4MegCopy.nivaaVis(b.tierName), style: jakarta(17, em: -.02, height: 1.15, color: context.aeM(Colors.white, LysPalett.tittel))),
                       const SizedBox(height: 1),
                       Text(
                         b.nextTierName == null || b.pointsToNextTier == null ? A4MegCopy.a4_meg_hoyeste : A4MegCopy.a4_meg_til_neste(b.pointsToNextTier!, b.nextTierName!),
