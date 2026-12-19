@@ -2700,28 +2700,37 @@ class _MenuHead extends StatelessWidget {
                     duration: const Duration(milliseconds: 420),
                     curve: const Cubic(.3, 1, .4, 1),
                     offset: Offset(open ? -.06 : 0, 0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: bDisplay(
-                            context,
-                            15,
-                            weight: FontWeight.w800,
-                            letterSpacingEm: -.01,
-                            height: 1.1,
-                            // `.mkb` / `.mkd`.
-                            color: lys ? LysPalett.tittel : Colors.white,
-                          ),
+                    // V1-SW-03: large text (the app's 1.15 cap) made the two lines 0.4 px taller than the 38 box on the
+                    // SE («BOTTOM OVERFLOWED»); they shrink to fit instead. At 1.0 they fit and nothing moves.
+                    child: SizedBox(
+                      height: 38 * s,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: bDisplay(
+                                context,
+                                15,
+                                weight: FontWeight.w800,
+                                letterSpacingEm: -.01,
+                                height: 1.1,
+                                // `.mkb` / `.mkd`.
+                                color: lys ? LysPalett.tittel : Colors.white,
+                              ),
+                            ),
+                            SizedBox(height: 2 * s),
+                            Text(
+                              ButikkCopy.a1_butikk_inkl_mva,
+                              style: bText(context, 10.5, weight: FontWeight.w600, color: lys ? LysPalett.dempet : rgba(255, 255, 255, .55)),
+                            ),
+                          ],
                         ),
-                        SizedBox(height: 2 * s),
-                        Text(
-                          ButikkCopy.a1_butikk_inkl_mva,
-                          style: bText(context, 10.5, weight: FontWeight.w600, color: lys ? LysPalett.dempet : rgba(255, 255, 255, .55)),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

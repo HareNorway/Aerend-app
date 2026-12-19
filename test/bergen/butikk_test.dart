@@ -495,6 +495,35 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
+    testWidgets('V1-SW-03: on the SE with large text (the app caps it at 1.15) the menu heading does not overflow', (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.15)),
+              child: ButikkScreen(
+                storeId: 7,
+                preloaded: _restaurant(),
+                api: _FakeButikk(),
+                customerApi: _FakeCustomer(),
+                kasseApi: _FakeKasse(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final mva = find.text(ButikkCopy.a1_butikk_inkl_mva);
+      await tester.scrollUntilVisible(mva, 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(mva, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('V1-BUT-02: a store with nothing to unlock has no NESTE FORDEL band', (tester) async {
       _frame(tester);
       await tester.pumpWidget(
