@@ -642,7 +642,11 @@ class _Hode extends StatelessWidget {
     // (the foot of the path — the month starts at 0 points).
     // Points plan Step 11: an unranked member (too few orders, or an employee) stands below the ranked list.
     final rang = (own == null || own!.rank <= 0) ? participants + 1 : own!.rank;
-    final maal = _Sti.plass(rang);
+    // V2-LIGA-01: a member who is not ranked (an employee, or too few orders) stands at the foot with no number.
+    // `participants + 1` put them on the summit as «1» whenever nobody was ranked yet («Ansatte … rangeres ikke»
+    // above, «Ingen klatrere» below).
+    final urangert = med && (own == null || own!.rank <= 0);
+    final maal = urangert ? _Sti.plass(11) : _Sti.plass(rang);
     final fra = math.max(0.0, maal - .88 / 9);
     final over = top.where((s) => s.rank == rang - 1).firstOrNull;
     final under = top.where((s) => s.rank == rang + 1).firstOrNull;
@@ -790,7 +794,7 @@ class _Hode extends StatelessWidget {
               Positioned(
                 left: p.dx - 14,
                 top: p.dy + dy - 14,
-                child: _Deg(key: const Key('liga-deg'), t: t, med: med, rang: rang),
+                child: _Deg(key: const Key('liga-deg'), t: t, med: med, rang: urangert ? 0 : rang),
               ),
               // The bubble (`ligaInn .5s 1.9s`).
               if (!med || (own != null && own!.rank > 0 && rang > 1 && over != null))
@@ -969,7 +973,7 @@ class _Deg extends StatelessWidget {
                           BoxShadow(color: Color.fromRGBO(242, 109, 61, .4), blurRadius: 10 / 2 / .57735),
                         ],
                       ),
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.all(2), child: Text('$rang', style: jakarta(12)))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.all(2), child: Text(rang > 0 ? '$rang' : '–', style: jakarta(12)))),
                     )
                   : Stack(
                       children: [

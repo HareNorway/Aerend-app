@@ -306,6 +306,27 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  // V2-LIGA-01: an unranked member (employee) with nobody ranked stood on the summit as «1».
+  testWidgets('Bergen-ligaen: an unranked member shows «–», not «1», when nobody is ranked', (tester) async {
+    phone(tester, h: 2000);
+    final api = FakePointsApi(
+      leagueValue: const League(
+        month: '2026-12',
+        optedIn: true,
+        participants: 0,
+        own: LeagueStanding(rank: 0, userId: 999, points: 557, name: 'Deg', employee: true),
+        visibility: 'skjult',
+      ),
+    );
+    await tester.pumpWidget(a3App(LigaScreen(api: api)));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text(A3PoengCopy.a3_poeng_liga_ansatt), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('liga-deg')), matching: find.text('–')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('liga-deg')), matching: find.text('1')), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Bergen-ligaen: not in, «Du?» at the foot and «Bli med» opens the dark name sheet', (tester) async {
     phone(tester, h: 2000);
     final api = FakePointsApi(
