@@ -105,6 +105,34 @@ void main() {
     expect(sett, 1);
   });
 
+  testWidgets('V2-NET-03: the push list failing (offline, 5xx) says «Fikk ikke hentet varslene», not «Ingenting nytt»; nothing is marked seen; «Prøv igjen» loads', (tester) async {
+    phone(tester);
+    var nede = true;
+    HjemVarsler.kilde = HjemVarslerKilde(
+      pushes: () async => nede ? throw Exception('POST mass-notification-list: 500') : [MassNotificationItem(id: 1, title: 'Mye regn i kveld', message: '', datetime: '2026-10-13 17:20:00')],
+      aegil: () async => const [],
+      unseen: () async => (antall: 1, sett: null),
+      markerSett: () async => sett++,
+      ordre: (_) async => null,
+    );
+    await tester.pumpWidget(host(VarslerPanel(naa: naa)));
+    await tester.pump();
+
+    expect(find.byKey(const Key('v2_varsler_feil')), findsOneWidget);
+    expect(find.text('Fikk ikke hentet varslene'), findsOneWidget);
+    expect(find.byKey(const Key('varsler-tom')), findsNothing);
+    expect(find.text('Ingenting nytt siden sist.'), findsNothing);
+    expect(sett, 0, reason: 'cards that were never shown are not marked seen');
+
+    nede = false;
+    await tester.tap(find.byKey(const Key('v2_varsler_feil_cta')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('v2_varsler_feil')), findsNothing);
+    expect(find.text('Mye regn i kveld'), findsOneWidget);
+    expect(sett, 1);
+  });
+
   testWidgets('filters: Belønninger keeps Ægil, Tilbud is the real empty state', (tester) async {
     phone(tester);
     kilde(

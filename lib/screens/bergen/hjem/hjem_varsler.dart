@@ -71,6 +71,10 @@ abstract final class VarslerCopy {
   static const iDag = 'I DAG', iGaar = 'I GÅR', tidligere = 'TIDLIGERE';
   static const tomTittel = 'Ingenting nytt siden sist';
   static const tomSub = 'Fin utsikt.';
+  // V2-NET-03: no source answered (offline, 5xx) — not «Ingenting nytt».
+  static const feilTittel = 'Fikk ikke hentet varslene';
+  static const feilSub = 'Sjekk nettet og prøv igjen.';
+  static const feilCta = 'Prøv igjen';
   static const innstillinger = 'Innstillinger for varsler';
   static const fraAerend = 'Fra Ærend';
   static const aegil = 'Ægil';
@@ -445,6 +449,10 @@ class _VarslerPanelState extends State<VarslerPanel> {
   VarselOrdre? _ordre;
   bool _lastet = false;
 
+  /// V2-NET-03: neither the inbox nor the push list answered — said as a failure with «Prøv igjen», not as
+  /// «Ingenting nytt siden sist».
+  bool _feilet = false;
+
   /// The cards came from the inbox (read, swipe, remove, mute work).
   bool _inbox = false;
 
@@ -493,6 +501,7 @@ class _VarslerPanelState extends State<VarslerPanel> {
         _ordre = o;
         _inbox = true;
         _lastet = true;
+        _feilet = false;
       });
       HjemVarsler.uleste.value = 0;
       _lesT = Timer.periodic(const Duration(milliseconds: 500), (_) => _lesSynlige());
@@ -500,13 +509,15 @@ class _VarslerPanelState extends State<VarslerPanel> {
       return;
     }
     final r = await Future.wait<Object?>([
-      k.pushes().catchError((_) => const <MassNotificationItem>[]),
+      // V2-NET-03: a failed push list is null, not «none» (Ægil's away list already folds its failures into []).
+      k.pushes().then<List<MassNotificationItem>?>((v) => v).catchError((_) => null),
       k.aegil().catchError((_) => const <AwayItem>[]),
       k.unseen().catchError((_) => (antall: 0, sett: null)),
       ordre,
     ]);
     if (!mounted) return;
-    final pushes = r[0] as List<MassNotificationItem>;
+    final feilet = r[0] == null;
+    final pushes = (r[0] as List<MassNotificationItem>?) ?? const <MassNotificationItem>[];
     final away = r[1] as List<AwayItem>;
     final sett = (r[2] as ({int antall, DateTime? sett})).sett;
     final naa = widget.naa ?? DateTime.now();
@@ -520,7 +531,10 @@ class _VarslerPanelState extends State<VarslerPanel> {
       _alle = liste;
       _ordre = r[3] as VarselOrdre?;
       _lastet = true;
+      _feilet = feilet;
     });
+    // Unseen cards are not marked seen when they could not be shown.
+    if (feilet) return;
     // Opening Varsler counts as seeing them (the older sources have one
     // «seen» time, not per card).
     unawaited(k.markerSett().catchError((_) {}));
@@ -888,7 +902,7 @@ class _VarslerPanelState extends State<VarslerPanel> {
                       Text(VarslerCopy.tittel, style: jakarta(22, em: -.025, height: 1.05, color: context.aeM(Colors.white, LysPalett.tittel))),
                       const SizedBox(height: 4),
                       Text(
-                        _lastet ? VarslerCopy.oppsummering(n) : ' ',
+                        _lastet && !(tomt && _feilet) ? VarslerCopy.oppsummering(n) : ' ',
                         key: const Key('varsler-oppsummering'),
                         style: inter(11.5, weight: FontWeight.w700, color: context.aeM(const Color(0xFF9FD3DE), LysPalett.sekundar)),
                       ),
@@ -957,7 +971,18 @@ class _VarslerPanelState extends State<VarslerPanel> {
                         ),
                       ),
                   ],
-                if (tomt) const _Tomt(),
+                if (tomt)
+                  _feilet
+                      ? _Feil(
+                          onTap: () {
+                            setState(() {
+                              _lastet = false;
+                              _feilet = false;
+                            });
+                            _last();
+                          },
+                        )
+                      : const _Tomt(),
               ],
             ),
             ),
@@ -1474,6 +1499,45 @@ class _Kort extends StatelessWidget {
       ),
     );
   }
+}
+
+/// V2-NET-03: the cards could not be read — the empty state's place, with «Prøv igjen» (as Butikken, V1-NET-02).
+class _Feil extends StatelessWidget {
+  const _Feil({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const Key('v2_varsler_feil'),
+    padding: const EdgeInsets.fromLTRB(20, 34, 20, 0),
+    child: Column(
+      children: [
+        Text(VarslerCopy.feilTittel, textAlign: TextAlign.center, style: jakarta(16, color: context.aeM(Colors.white, LysPalett.tittel))),
+        const SizedBox(height: 4),
+        Text(
+          VarslerCopy.feilSub,
+          textAlign: TextAlign.center,
+          style: inter(12, color: context.aeM(const Color(0xFF9FD3DE), LysPalett.sekundar)),
+        ),
+        const SizedBox(height: 14),
+        LfPress(
+          key: const Key('v2_varsler_feil_cta'),
+          scale: .96,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              // The mint of Premiehylla's retry (V2-NET-01).
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA6F8DD), Color(0xFF3CC79F)]),
+              boxShadow: const [BoxShadow(color: Color(0xFF23946F), offset: Offset(0, 3))],
+            ),
+            child: Text(VarslerCopy.feilCta, style: jakarta(13, color: const Color(0xFF0F2A33))),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Tomt extends StatelessWidget {
