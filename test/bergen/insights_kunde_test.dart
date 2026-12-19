@@ -104,6 +104,25 @@ void main() {
     expect(KundeInsights.tabScreen, 'home');
   });
 
+  testWidgets('V1-NET-05: with the consent settings unread (offline at start) the sheet waits for the next run', (WidgetTester tester) async {
+    await prefSetInt(prefUserId, 663);
+    await prefSetString(prefAccessToken, 'tok');
+    Future<void> kjor(bool lest) async {
+      InnsiktSamtykke.reset();
+      KundeInsights.innstillingerLest = lest;
+      await tester.pumpWidget(app(Builder(builder: (BuildContext c) => TextButton(onPressed: () => InnsiktSamtykke.visHvisTrengs(c), child: const Text('start')))));
+      await tester.tap(find.text('start'));
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    await kjor(false);
+    expect(find.text(InnsiktSamtykke.tittel), findsNothing);
+    await kjor(true);
+    expect(find.text(InnsiktSamtykke.tittel), findsOneWidget);
+    KundeInsights.innstillingerLest = false;
+  });
+
   testWidgets('only the card that faces the customer on the home rail counts', (WidgetTester tester) async {
     await Insights.i.setConsent(true);
     await tester.pumpWidget(app(BergenStoreRail(

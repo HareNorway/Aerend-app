@@ -1,3 +1,4 @@
+import '../../../services/insights/kunde_insights.dart';
 import 'dart:async';
 
 import 'package:aerend_insights/aerend_insights.dart';
@@ -32,7 +33,8 @@ abstract final class InnsiktSamtykke {
 
   /// From the shell after the first frame: once per run, only for a logged-in customer who has not answered.
   static Future<void> visHvisTrengs(BuildContext context) async {
-    if (_vist || !Insights.i.needsConsent || OpsCustomerApi.authParams() == null) return;
+    // V1-NET-05: offline at start (or a 5xx) the earlier answer and the server's «collect» are unknown — ask next run.
+    if (_vist || !Insights.i.needsConsent || OpsCustomerApi.authParams() == null || !KundeInsights.innstillingerLest) return;
     // Let the shell settle (the update prompt, a push route) first; never over another sheet.
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!context.mounted || _vist || !Insights.i.needsConsent || !(ModalRoute.of(context)?.isCurrent ?? true)) return;

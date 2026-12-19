@@ -30,12 +30,17 @@ abstract final class KundeInsights {
     return kReleaseMode ? 'store' : 'dev';
   }
 
+  /// V1-NET-05: this run read the consent settings (`GET v1/consent`). Without them the app cannot know whether the
+  /// customer answered on an earlier install or whether collecting is off, so it does not ask this run.
+  static bool innstillingerLest = false;
+
   static Future<void> start({required String appVersion}) async {
     try {
       final InsightsStore store = PrefsInsightsStore();
       final KundeInsightsTransport transport = KundeInsightsTransport();
       final String device = await _installId();
       final Map<String, Object?>? server = await transport.settings(device);
+      innstillingerLest = server != null;
       final Map<String, Object?> p = (server?['policies'] as Map?)?.cast<String, Object?>() ?? const <String, Object?>{};
       int pol(String k, int d) => (p[k] as num?)?.toInt() ?? d;
       final Insights c = await Insights.start(
