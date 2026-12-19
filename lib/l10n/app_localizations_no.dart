@@ -7652,6 +7652,9 @@ class AppLocalizationsNo extends AppLocalizations {
   String get cus_ai_alle_koblet_fra => 'Alle assistenter er koblet fra';
 
   @override
+  String get cus_ai_fra_feil => 'Fikk ikke koblet fra. Prøv igjen.';
+
+  @override
   String get cus_ai_assistenter_1 => '1 assistent';
 
   @override

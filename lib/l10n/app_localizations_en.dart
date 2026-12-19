@@ -7640,6 +7640,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cus_ai_alle_koblet_fra => 'All assistants are unlinked';
 
   @override
+  String get cus_ai_fra_feil => 'Could not unlink. Try again.';
+
+  @override
   String get cus_ai_assistenter_1 => '1 assistant';
 
   @override

@@ -243,6 +243,7 @@ abstract final class AiCopy {
   static String get cus_ai_koble_fra_cta => languages.cus_ai_koble_fra_cta;
   static String cus_ai_er_koblet_fra(String navn) => languages.cus_ai_er_koblet_fra(navn);
   static String get cus_ai_alle_koblet_fra => languages.cus_ai_alle_koblet_fra;
+  static String get cus_ai_fra_feil => languages.cus_ai_fra_feil;
   static String cus_ai_assistenter(int n) => n == 1 ? languages.cus_ai_assistenter_1 : languages.cus_ai_assistenter_n(n);
 
   // aiFeil

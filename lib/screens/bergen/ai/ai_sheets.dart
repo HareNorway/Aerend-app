@@ -971,10 +971,16 @@ abstract final class AiArk {
         onTap: () async {
           if (_store.harness) {
             _store.settLokalt([for (final l in _store.alle) if (alle || l.id == link?.id) AiStore.harnessLink(l.name, active: false) else l]);
-          } else if (alle) {
-            await _api.aiLinksRevokeAll();
-          } else if (link != null) {
-            await _api.aiLinkRevoke(link.id);
+          } else if (alle || link != null) {
+            // V2-AI-01: only say «koblet fra» when the server did it; on failure the sheet stays open.
+            var ok = false;
+            try {
+              ok = alle ? await _api.aiLinksRevokeAll() != null : await _api.aiLinkRevoke(link!.id);
+            } catch (_) {}
+            if (!ok) {
+              if (context.mounted) showBergenToast(context, AiCopy.cus_ai_fra_feil);
+              return;
+            }
           }
           await _store.load(force: true);
           if (!context.mounted) return;

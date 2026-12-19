@@ -13664,6 +13664,12 @@ abstract class AppLocalizations {
   /// **'All assistants are unlinked'**
   String get cus_ai_alle_koblet_fra;
 
+  /// No description provided for @cus_ai_fra_feil.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not unlink. Try again.'**
+  String get cus_ai_fra_feil;
+
   /// No description provided for @cus_ai_assistenter_1.
   ///
   /// In en, this message translates to:

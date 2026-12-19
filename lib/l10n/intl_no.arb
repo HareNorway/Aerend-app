@@ -2505,6 +2505,7 @@
   "cus_ai_koble_fra_cta": "Koble fra",
   "cus_ai_er_koblet_fra": "{navn} er koblet fra",
   "cus_ai_alle_koblet_fra": "Alle assistenter er koblet fra",
+  "cus_ai_fra_feil": "Fikk ikke koblet fra. Prøv igjen.",
   "cus_ai_assistenter_1": "1 assistent",
   "cus_ai_assistenter_n": "{n} assistenter",
   "cus_ai_feil_ikke_koblet": "Koble til {navn} for å bestille",
