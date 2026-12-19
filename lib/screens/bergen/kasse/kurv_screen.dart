@@ -245,6 +245,10 @@ class KurvScreen extends StatefulWidget {
   /// Dispatch v1 (call-off «Hent selv»): the next Kassen opens in pickup. Read once.
   static bool apneHenting = false;
 
+  /// V1-SW-02: the store page's «Levering 35 min ⌄» (design `apneLevering`): the next Kassen opens «Når vil du ha
+  /// det?» once the basket, the quote and the courier gate are in. Read once; an empty basket drops it.
+  static bool apneLevering = false;
+
   /// Dispatch v1.1 (customer guide §5): a toast the next Kassen shows when it opens — «Bestillingen er avbrutt. Du er
   /// ikke belastet.» after «Avbryt bestillingen». Read once.
   static String? apneToast;
@@ -553,6 +557,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     prefSetInt(prefCartCount, cart.lines.length);
     BergenCart.syncBadge(context, cart.lines.length);
     if (cart.isEmpty) {
+      KurvScreen.apneLevering = false;
       if (_tilbud.isEmpty) _loadTilbud();
       return;
     }
@@ -575,7 +580,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     });
     _meldKurv();
     // Dispatch v1: the gate on every load (the basket or the address may have changed).
-    unawaited(_hentGate());
+    final gate = _hentGate();
+    unawaited(gate);
     if (_feeSettOre == null || cart.lines.length != _linjerSett) {
       _feeSettOre = _feeNaaOre;
       _linjerSett = cart.lines.length;
@@ -596,6 +602,11 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         HjemHarness.kurvKart = false;
         WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? visHentKart(context, store: store) : null);
       }
+    }
+    if (KurvScreen.apneLevering) {
+      KurvScreen.apneLevering = false;
+      await gate;
+      if (mounted) unawaited(_openLevering());
     }
   }
 

@@ -44,6 +44,7 @@ import 'produkt_launch.dart' show produktOfteMed;
 import 'produkt_sheet.dart';
 import '../kit/bergen_perf.dart';
 import '../../../ui/kit/ae_haptic.dart';
+import '../kasse/kurv_screen.dart';
 import '../kasse/kurv_sync.dart';
 import '../kasse/kasse_copy.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
@@ -385,6 +386,17 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
 
   void _toKurv() => BergenRoutes.push(context, '/bergen/kurv');
 
+  /// V1-SW-02: «Levering 35 min ⌄» (design `apneLevering` → `sheet:'levering'`). The time and the mode are chosen in
+  /// Kassen, so with this store's dishes in the basket it opens Kassen with «Når vil du ha det?» up; with none, a toast.
+  void _velgTid() {
+    if (_lines.isEmpty) {
+      showBergenToast(context, ButikkCopy.a1_butikk_tid_tom);
+      return;
+    }
+    KurvScreen.apneLevering = true;
+    _toKurv();
+  }
+
   void open(BergenMenuItem item, {bool mostOrdered = false, String from = 'store'}) {
     showProduktSheet(
       context,
@@ -522,6 +534,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                         onAegil: _askAegil,
                         onShare: _share,
                         onInfo: (tab) => showInfoSheet(context, store: store, initial: tab),
+                        onLevering: _velgTid,
                         bareHenting: _bareHenting,
                       ),
                     ),
@@ -1398,6 +1411,7 @@ class _CreamCard extends StatelessWidget {
     required this.onAegil,
     required this.onShare,
     required this.onInfo,
+    this.onLevering,
     this.bareHenting = false,
   });
 
@@ -1409,6 +1423,9 @@ class _CreamCard extends StatelessWidget {
   final VoidCallback onAegil;
   final VoidCallback onShare;
   final ValueChanged<InfoTab> onInfo;
+
+  /// V1-SW-02: the «Levering … ⌄» line.
+  final VoidCallback? onLevering;
 
   @override
   Widget build(BuildContext context) {
@@ -1450,7 +1467,7 @@ class _CreamCard extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(16 * s, 14 * s, 16 * s, 0),
-            child: OnbMaal(id: 'seilas', radius: 26, child: _Seilas(store: store, subtotal: subtotal, onAegil: onAegil, bareHenting: bareHenting)),
+            child: OnbMaal(id: 'seilas', radius: 26, child: _Seilas(store: store, subtotal: subtotal, onAegil: onAegil, onLevering: onLevering, bareHenting: bareHenting)),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(16 * s, 16 * s, 16 * s, 0),
@@ -1641,11 +1658,14 @@ class _Tile extends StatelessWidget {
 /// are the store's real minimum order and free-delivery threshold; the
 /// design's Dessert / 10 % / 800 kr tiers have no backend and are not shown.
 class _Seilas extends StatelessWidget {
-  const _Seilas({required this.store, required this.subtotal, required this.onAegil, this.bareHenting = false});
+  const _Seilas({required this.store, required this.subtotal, required this.onAegil, this.onLevering, this.bareHenting = false});
 
   final BergenStoreInfo store;
   final double subtotal;
   final VoidCallback onAegil;
+
+  /// V1-SW-02: the «Levering … ⌄» line opens the time choice (design `apneLevering`).
+  final VoidCallback? onLevering;
 
   /// Dispatch v1.1 (guide §8): «Bare henting nå» in place of «Levering {min} min» ([DeliveryLine.deler]).
   final bool bareHenting;
@@ -1786,35 +1806,43 @@ class _Seilas extends StatelessWidget {
                           ),
                           SizedBox(height: 2 * s),
                           if (mins != null || bareHenting)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    DeliveryLine.deler(bareHenting: bareHenting, eta: mins == null ? null : ButikkCopy.a1_butikk_lev_min(mins)).join(' · '),
-                                    key: const Key('dsp_butikk_seilas_linje'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: bDisplay(
-                                      context,
-                                      14,
-                                      weight: FontWeight.w800,
-                                      letterSpacingEm: -.015,
-                                      color: Colors.white,
+                            GestureDetector(
+                              key: const Key('v1_butikk_levering_tid'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: onLevering,
+                              child: Semantics(
+                                button: onLevering != null,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        DeliveryLine.deler(bareHenting: bareHenting, eta: mins == null ? null : ButikkCopy.a1_butikk_lev_min(mins)).join(' · '),
+                                        key: const Key('dsp_butikk_seilas_linje'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: bDisplay(
+                                          context,
+                                          14,
+                                          weight: FontWeight.w800,
+                                          letterSpacingEm: -.015,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    SizedBox(width: 5 * s),
+                                    _Ico(
+                                      12 * s,
+                                      rgba(255, 255, 255, .7),
+                                      2.6,
+                                      (k) => Path()
+                                        ..moveTo(6 * k, 9 * k)
+                                        ..lineTo(12 * k, 15 * k)
+                                        ..lineTo(18 * k, 9 * k),
+                                    ),
+                                  ],
                                 ),
-                                SizedBox(width: 5 * s),
-                                _Ico(
-                                  12 * s,
-                                  rgba(255, 255, 255, .7),
-                                  2.6,
-                                  (k) => Path()
-                                    ..moveTo(6 * k, 9 * k)
-                                    ..lineTo(12 * k, 15 * k)
-                                    ..lineTo(18 * k, 9 * k),
-                                ),
-                              ],
+                              ),
                             ),
                         ],
                       ),

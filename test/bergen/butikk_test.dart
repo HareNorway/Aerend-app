@@ -16,6 +16,7 @@ import 'package:aerend_customer/screens/bergen/butikk/klede_sheet.dart';
 import 'package:aerend_customer/screens/bergen/butikk/produkt_launch.dart' show ProduktTilvalg;
 import 'package:aerend_customer/screens/bergen/butikk/produkt_sheet.dart';
 import 'package:aerend_customer/screens/bergen/butikk/restaurant_body.dart' show restaurantTidLinje;
+import 'package:aerend_customer/screens/bergen/kasse/kurv_screen.dart';
 import 'package:aerend_customer/screens/bergen/kit/drape_route.dart';
 import 'package:aerend_customer/screens/common/home/home_dl.dart';
 import 'package:aerend_customer/screens/deliveryService/home/ds_home_store_list_pojo.dart';
@@ -463,6 +464,35 @@ void main() {
       expect(find.byKey(const Key('a1_butikk_legg_3')), findsNothing);
       // The other dishes keep their +.
       expect(find.byKey(const Key('a1_butikk_legg_1')), findsOneWidget);
+    });
+
+    testWidgets('V1-SW-02: «Levering … ⌄» with nothing from this store in the basket says so and opens no Kassen', (tester) async {
+      _frame(tester);
+      KurvScreen.apneLevering = false;
+      await tester.pumpWidget(
+        _app(
+          ButikkScreen(
+            storeId: 7,
+            preloaded: _restaurant(),
+            api: _FakeButikk(),
+            customerApi: _FakeCustomer(),
+            kasseApi: _FakeKasse([
+              const KurvLine(cartId: 92, productId: 55, name: 'Other store', quantity: 1, unitPrice: 999, storeId: 8),
+            ]),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      final linje = find.byKey(const Key('v1_butikk_levering_tid'));
+      expect(linje, findsOneWidget);
+      await tester.tap(linje);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(ButikkCopy.a1_butikk_tid_tom), findsOneWidget);
+      expect(KurvScreen.apneLevering, isFalse);
+      expect(find.byType(KurvScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('V1-BUT-02: a store with nothing to unlock has no NESTE FORDEL band', (tester) async {
