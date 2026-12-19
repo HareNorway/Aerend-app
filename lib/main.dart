@@ -39,8 +39,6 @@ import 'services/oppstart.dart';
 import 'theme/bundled_fonts.dart';
 import 'networking/feed/feed_api_constant.dart';
 import 'utils/utils.dart';
-import 'screens/bergen/bergen_routes_agil1.dart';
-import 'screens/bergen/bergen_routes_agil3.dart';
 import 'screens/bergen/kit/bergen_routes.dart';
 import 'screens/bergen/meg/a3_services.dart';
 import 'theme/lys/bergen_modus.dart';
@@ -434,9 +432,10 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
           initialRoute: routeNameFor(const Splash()),
           routes: {
             routeNameFor(const Splash()): (_) => const Splash(),
-            // Sync C (AGIL-CONTRACT §2.2): each branch owns one route map.
-            ...bergenRoutesAgil1(),
-            ...bergenRoutesAgil3(),
+            // Sync C (AGIL-CONTRACT §2.2): each branch owns one route map — read by BergenRoutes.generate
+            // in onGenerateRoute below, not here. V2-MOD-01: listed here, a `pushNamed('/bergen/liga')`
+            // (Meg) built the bare screen and skipped generate's wrappers: the fjord scope with its light
+            // status icons (dark clock on the dark sky in Lys), the Menisk transition, the `aerend/` name.
           },
           onGenerateRoute: (settings) {
             final name = settings.name ?? '';
