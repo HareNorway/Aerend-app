@@ -5,6 +5,8 @@ import 'package:aerend_customer/main.dart' as app;
 
 import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
 import 'package:aerend_customer/screens/bergen/kit/bergen_routes.dart';
+import 'package:aerend_customer/screens/bergen/kit/bergen_videre.dart';
+import 'package:aerend_customer/screens/common/home/bergen/bergen_nav.dart' show BergenTab;
 import 'package:aerend_customer/services/push_deep_link.dart';
 import 'package:aerend_customer/services/push_notification_service.dart';
 import 'package:aerend_customer/utils/shared_pref_utill.dart';
@@ -221,6 +223,17 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text(BergenRoutes.lenkeUkjent), findsNothing);
+    });
+
+    testWidgets('V2-LEG-01: an old invite link while logged in goes to Meg, never the legacy «Løs inn kode»', (tester) async {
+      // Before the shell (a cold start): Meg is held for it; the legacy screen is not built.
+      await tester.pumpWidget(MaterialApp(navigatorKey: app.navigatorKey, home: const Scaffold()));
+      app.navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const BergenVidere(BergenVidere.innloggetVerv)));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BergenVidere), findsNothing);
+      expect(PushDeepLink.takePending(), PushRoute.shell(tab: BergenTab.me.index));
     });
 
     test('an ignored link is never held', () {

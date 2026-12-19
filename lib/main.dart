@@ -20,7 +20,7 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
 import 'package:aerend_customer/utils/route_names.dart';
 import 'package:aerend_customer/theme/sc_saas_theme.dart';
 import 'package:aerend_customer/blocs/bloc.dart';
-import 'package:aerend_customer/screens/common/account/redeem_code.dart';
+import 'package:aerend_customer/screens/bergen/kit/bergen_videre.dart';
 import 'package:redux/redux.dart';
 import 'package:translator/translator.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -514,9 +514,8 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 lfSetInviterName(uri.queryParameters['from'] ?? '');
                 return MaterialPageRoute(builder: (context) => const Login());
               }
-              return MaterialPageRoute(
-                builder: (context) => RedeemCode(discountCode: code),
-              );
+              // V2-LEG-01: logged in, Meg (Gullbilletten) with a line — not the legacy RedeemCode.
+              return MaterialPageRoute(builder: (context) => const BergenVidere(BergenVidere.innloggetVerv));
             }
 
             // Customer Step 14: `aerendapp://bergen/ai/foresporsel/<id>` (the
