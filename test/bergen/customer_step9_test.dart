@@ -121,7 +121,14 @@ void main() {
 
   testWidgets('the brief card: chips, «Finn gaver» live after two, prefilled from the line', (tester) async {
     final h = _H();
-    await tester.pumpWidget(_app(AeVerktoyKort(v: AeVerktoy('gift_brief', const {'id': 'gift_brief:0', 'prefill': {'to': 'mamma', 'deliver_by': '2026-10-24', 'interests': ['hage']}, 'text': 'gave til mamma'}), h: h)));
+    // V2-TEST-01: a Saturday at least two days ahead (the fixed 2026-10-24 went into the past → «today»).
+    final idag = DateTime.now();
+    var lor = DateTime(idag.year, idag.month, idag.day).add(const Duration(days: 2));
+    while (lor.weekday != DateTime.saturday) {
+      lor = lor.add(const Duration(days: 1));
+    }
+    final dato = '${lor.year}-${lor.month.toString().padLeft(2, '0')}-${lor.day.toString().padLeft(2, '0')}';
+    await tester.pumpWidget(_app(AeVerktoyKort(v: AeVerktoy('gift_brief', {'id': 'gift_brief:0', 'prefill': {'to': 'mamma', 'deliver_by': dato, 'interests': ['hage']}, 'text': 'gave til mamma'}), h: h)));
     await tester.pumpAndSettle();
     expect(find.text(AeAgentCopy.cus_gave_fortell), findsOneWidget);
     expect(find.text('Liker hage'), findsOneWidget, reason: 'prefilled from the line');
@@ -135,7 +142,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('gave-finn')));
     await tester.tap(find.byKey(const Key('gave-finn')));
     await tester.pump();
-    expect(h.calls, ['brief:mamma:bursdag:300_600:lørdag:hage'], reason: 'the 24th is a Saturday: the chip, not the date');
+    expect(h.calls, ['brief:mamma:bursdag:300_600:lørdag:hage'], reason: 'a Saturday: the chip, not the date');
   });
 
   testWidgets('the brief read back: «Stemmer» / «Endre»; three cards with Derfor, Velg, Lagre, «Se tre til»; the card text; the empty card', (tester) async {
