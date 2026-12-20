@@ -13,6 +13,7 @@ import 'kasse_copy.dart';
 import 'kurv_parts.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_pris_tikk.dart';
 
 /// IBM Plex Mono with the paper's ink bleed (`text-shadow 0 0 .6px
 /// rgba(43,42,39,.45)`).
@@ -168,17 +169,21 @@ class KurvKvittering extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            KasseCopy.tall(total),
-            key: const Key('a1_kasse_total'),
-            style: kvMono(
-              context,
-              40,
-              weight: FontWeight.w700,
-              letterSpacingEm: -.05,
-              height: .9,
-              color: const Color(0xFF1B2A2E),
-            ).copyWith(shadows: const [Shadow(color: Color.fromRGBO(27, 42, 46, .4), blurRadius: 1.2)]),
+          // V3-P8: the design's prisTikk when the total changes.
+          BergenPrisTikk(
+            verdi: total,
+            child: Text(
+              KasseCopy.tall(total),
+              key: const Key('a1_kasse_total'),
+              style: kvMono(
+                context,
+                40,
+                weight: FontWeight.w700,
+                letterSpacingEm: -.05,
+                height: .9,
+                color: const Color(0xFF1B2A2E),
+              ).copyWith(shadows: const [Shadow(color: Color.fromRGBO(27, 42, 46, .4), blurRadius: 1.2)]),
+            ),
           ),
           SizedBox(width: 4 * s),
           Text(

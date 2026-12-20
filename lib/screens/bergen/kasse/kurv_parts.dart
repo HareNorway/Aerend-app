@@ -18,6 +18,7 @@ import '../../common/auth/launch/lf_css.dart' show CssShadow;
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import '../kit/bergen_pris_tikk.dart';
 
 /// The pieces of the Kurv panel (design L5047–5228), each with the
 /// prototype's sizes, colours and shadows. Glass = `linear-gradient(180deg,
@@ -2044,15 +2045,19 @@ class KurvAaBetale extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text(
-                        KasseCopy.tall(total),
-                        key: const Key('a1_kasse_total'),
-                        style: bDisplay(
-                          context,
-                          32,
-                          letterSpacingEm: -.04,
-                          height: .9,
-                          shadows: [Shadow(color: rgba(4, 20, 28, .45), offset: Offset(0, 2 * s), blurRadius: 6 * s)],
+                      // V3-P8: the design's prisTikk when the total changes.
+                      BergenPrisTikk(
+                        verdi: total,
+                        child: Text(
+                          KasseCopy.tall(total),
+                          key: const Key('a1_kasse_total'),
+                          style: bDisplay(
+                            context,
+                            32,
+                            letterSpacingEm: -.04,
+                            height: .9,
+                            shadows: [Shadow(color: rgba(4, 20, 28, .45), offset: Offset(0, 2 * s), blurRadius: 6 * s)],
+                          ),
                         ),
                       ),
                       SizedBox(width: 3 * s),
