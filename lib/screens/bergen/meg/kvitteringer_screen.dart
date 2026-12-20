@@ -12,6 +12,7 @@ import '../kasse/kasse_copy.dart';
 import '../kit/bergen_kit.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/laster_dra.dart';
 
 /// Payments plan Step 5 (spec v1.3 §5): Meg → «Kvitteringer» — every numbered
 /// kvittering and kreditnota (and each order's ordrebekreftelse) the customer
@@ -152,9 +153,11 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
           style: inter(18, weight: FontWeight.w800, color: lys ? LysPalett.tittel : Colors.white),
         ),
       ),
-      body: RefreshIndicator(
+      // V3-P6: the design's own pull (`scrollLaster`), not Material's spinner.
+      body: BergenDraLaster(
         onRefresh: _hent,
         child: ListView(
+          physics: BergenDraLaster.physics,
           key: const Key('ops-kvitteringer'),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [

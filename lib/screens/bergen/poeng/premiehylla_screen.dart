@@ -36,6 +36,7 @@ import '../kit/laster_skjerm.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/laster_dra.dart';
 
 /// Premiehylla (`erPremier`, L7556–7707 in `Ærend Kunde Launch.dc.html`,
 /// design px): the floating back key and the points pill (the coin turning,
@@ -449,215 +450,220 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
     final cheapest = prizes.where((p) => p.inStock).map((p) => p.pointPrice).fold<int?>(null, (a, v) => a == null || v < a ? v : a);
     final aktive = _claims.where((c) => c.status == 'klar' || c.status == 'paa_vei').length;
 
-    return ListView(
-      key: const Key('hylla-list'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 132),
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // The two glows (`top:70px;right:-70px` gold, `top:520px;left:-80px` mint).
-            const Positioned(right: -86, top: 54, width: 250, height: 250, child: _Glod(Color.fromRGBO(242, 193, 78, .24))),
-            const Positioned(left: -96, top: 504, width: 260, height: 260, child: _Glod(Color.fromRGBO(92, 224, 184, .14))),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(A4MegCopy.a4_hylla_title, style: jakarta(27, em: -.035, height: 1.05, color: context.aeM(Colors.white, LysPalett.tittel))),
-                      const SizedBox(height: 4),
-                      Text(
-                        A4MegCopy.a4_hylla_sub,
-                        style: inter(12, weight: FontWeight.w700, color: context.aeM(const Color.fromRGBO(255, 255, 255, .72), LysPalett.sekundar)),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // Fjordløpet v1.3 plan Step 7 (spec §8): the locked row — results only, never opens the game.
-                const LopetLaastRad(),
-                if (b != null)
-                  _KortInn(
-                    child: _NivaaMaal(
-                      balance: b,
-                      goal: goal,
-                      onNivaa: () => MegSheets.nivaa(context, b, opens: previews),
-                    ),
-                  ),
-                if (_claims.isNotEmpty) ...[
+    return BergenDraLaster(
+             // V3-P6: the design's pull (`scrollLaster`) here too.
+             onRefresh: _load,
+             child: ListView(
+               physics: BergenDraLaster.physics,
+        key: const Key('hylla-list'),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 132),
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // The two glows (`top:70px;right:-70px` gold, `top:520px;left:-80px` mint).
+              const Positioned(right: -86, top: 54, width: 250, height: 250, child: _Glod(Color.fromRGBO(242, 193, 78, .24))),
+              const Positioned(left: -96, top: 504, width: 260, height: 260, child: _Glod(Color.fromRGBO(92, 224, 184, .14))),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   Padding(
-                    key: _mineKey,
-                    padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
-                    child: Row(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(A4MegCopy.a4_hylla_mine, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
-                        const SizedBox(width: 8),
-                        _Mint(A4MegCopy.a4_hylla_aktive(aktive)),
+                        Text(A4MegCopy.a4_hylla_title, style: jakarta(27, em: -.035, height: 1.05, color: context.aeM(Colors.white, LysPalett.tittel))),
+                        const SizedBox(height: 4),
+                        Text(
+                          A4MegCopy.a4_hylla_sub,
+                          style: inter(12, weight: FontWeight.w700, color: context.aeM(const Color.fromRGBO(255, 255, 255, .72), LysPalett.sekundar)),
+                        ),
                       ],
                     ),
                   ),
-                  // The tickets run edge to edge (`margin: 0 -16px`) and the row
-                  // is as tall as its tallest ticket.
-                  OverflowBox(
-                    minWidth: 390,
-                    maxWidth: 390,
-                    fit: OverflowBoxFit.deferToChild,
-                    child: SingleChildScrollView(
-                      key: const Key('hylla-mine'),
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  const SizedBox(height: 14),
+                  // Fjordløpet v1.3 plan Step 7 (spec §8): the locked row — results only, never opens the game.
+                  const LopetLaastRad(),
+                  if (b != null)
+                    _KortInn(
+                      child: _NivaaMaal(
+                        balance: b,
+                        goal: goal,
+                        onNivaa: () => MegSheets.nivaa(context, b, opens: previews),
+                      ),
+                    ),
+                  if (_claims.isNotEmpty) ...[
+                    Padding(
+                      key: _mineKey,
+                      padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final (i, c) in _claims.indexed) ...[
-                            if (i > 0) const SizedBox(width: 10),
-                            _Billett(key: Key('cus-hylla-claim-${c.id}'), claim: c, prize: byId[c.prizeId], dager: _dagerIgjen(c), onTap: () => _visClaim(c, byId[c.prizeId])),
-                          ],
+                          Text(A4MegCopy.a4_hylla_mine, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
+                          const SizedBox(width: 8),
+                          _Mint(A4MegCopy.a4_hylla_aktive(aktive)),
                         ],
                       ),
                     ),
-                  ),
-                ],
-                // New Bergen L7759–7784: «Mine premier · Ingen ennå» and the
-                // empty shelf when nothing has been claimed yet.
-                if (_claims.isEmpty && b != null) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
-                    child: Row(
-                      children: [
-                        Text(A4MegCopy.a4_hylla_mine, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
-                        const SizedBox(width: 8),
-                        // `.mk8g`.
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(8, 2.5, 8, 2.5),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            color: context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.hvit),
-                            border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge)),
-                          ),
-                          child: Text(A4MegCopy.a4_hylla_ingen_enna, style: inter(10, weight: FontWeight.w800, color: context.aeM(const Color.fromRGBO(255, 255, 255, .75), LysPalett.sekundar))),
+                    // The tickets run edge to edge (`margin: 0 -16px`) and the row
+                    // is as tall as its tallest ticket.
+                    OverflowBox(
+                      minWidth: 390,
+                      maxWidth: 390,
+                      fit: OverflowBoxFit.deferToChild,
+                      child: SingleChildScrollView(
+                        key: const Key('hylla-mine'),
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final (i, c) in _claims.indexed) ...[
+                              if (i > 0) const SizedBox(width: 10),
+                              _Billett(key: Key('cus-hylla-claim-${c.id}'), claim: c, prize: byId[c.prizeId], dager: _dagerIgjen(c), onTap: () => _visClaim(c, byId[c.prizeId])),
+                            ],
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  _MineTom(
-                    poeng: b.available,
-                    klare: klare,
-                    onFinn: () {
-                      final c = _hyllaKey.currentContext;
-                      if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 600), curve: const Cubic(.3, 1, .4, 1), alignment: .02);
-                    },
-                  ),
-                ],
-                if (b != null) ...[
-                  Padding(
-                    key: _hyllaKey,
-                    padding: const EdgeInsets.fromLTRB(2, 18, 2, 2),
-                    child: Row(
-                      children: [
-                        _LitenMedalje(navn: b.tierName),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(A4MegCopy.a4_hylla_aapent(b.tierName), maxLines: 1, overflow: TextOverflow.ellipsis, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
-                        ),
-                        const SizedBox(width: 8),
-                        _KlarePille(key: const Key('hylla-klare'), tekst: A4MegCopy.a4_hylla_klare(klare)),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
-                    // `.mk8o`.
-                    child: Text(A4MegCopy.a4_hylla_intro_l, style: inter(11.5, height: 1.45, color: context.aeM(const Color.fromRGBO(255, 255, 255, .68), LysPalett.sekundar))),
-                  ),
-                ],
-                _Rutenett(
-                  children: [
-                    for (final (i, p) in prizes.indexed)
-                      _PremieKort(
-                        key: Key('hylla-premie-${p.id}'),
-                        i: i,
-                        navn: p.name,
-                        merke: p.partnerName,
-                        linje: p.line,
-                        pris: p.pointPrice,
-                        art: _Art(
-                          art: PrizeArt.of(slug: p.slug, name: p.name),
-                        ),
-                        poeng: _points,
-                        ute: !p.inStock,
-                        hentetMnd: p.blockedReason == 'PREMIE_LIMIT',
-                        medKupong: _kuponger.any((k) => k.maxShelf >= p.tierBand),
-                        erMaal: goal?.prizeId == p.id,
-                        onHent: () => _hent(p),
-                        onMaal: () => _setGoal(p),
                       ),
-                    _PremieKort(
-                      key: const Key('hylla-velger'),
-                      i: prizes.length,
-                      navn: A4MegCopy.a4_hylla_velger,
-                      linje: A4MegCopy.a4_hylla_velger_linje_l,
-                      pris: _velger?.points ?? cheapest ?? 0,
-                      art: const _VelgerArt(),
-                      poeng: _points,
-                      ute: _velger == null ? cheapest == null : !_velger!.available,
-                      erMaal: false,
-                      velger: true,
-                      onHent: _openVelger,
-                      onMaal: _openVelger,
                     ),
                   ],
-                ),
-                if (locked.isNotEmpty && b != null) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 24, 2, 2),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 24,
-                          // `.mk8t` / `.mku`: `--lys-hvit`, a `--lys-kant-farge` ring, the fjord lock in Lys.
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: context.aeM(const Color.fromRGBO(255, 255, 255, .1), LysPalett.hvit),
-                            border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge)),
-                          ),
-                          alignment: Alignment.center,
-                          child: AeIkon(_las, size: 11, stroke: 2.4, color: context.aeM(Colors.white, LysPalett.fjord)),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(A4MegCopy.a4_hylla_laast(locked.first.tierName), style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel)))),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
-                    child: Text(A4MegCopy.a4_hylla_laast_sub(locked.first.tierName), style: inter(11.5, height: 1.45, color: context.aeM(const Color.fromRGBO(255, 255, 255, .68), LysPalett.sekundar))),
-                  ),
-                  for (final (i, p) in locked.indexed)
+                  // New Bergen L7759–7784: «Mine premier · Ingen ennå» and the
+                  // empty shelf when nothing has been claimed yet.
+                  if (_claims.isEmpty && b != null) ...[
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
-                      child: _KortInn(
-                        delay: i * 45.0,
-                        child: _Laast(
-                          key: Key('hylla-laast-${p.id}'),
-                          preview: p,
-                          onTap: () => MegSheets.nivaa(context, b, opens: previews),
-                        ),
+                      padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+                      child: Row(
+                        children: [
+                          Text(A4MegCopy.a4_hylla_mine, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
+                          const SizedBox(width: 8),
+                          // `.mk8g`.
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(8, 2.5, 8, 2.5),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              color: context.aeM(const Color.fromRGBO(255, 255, 255, .08), LysPalett.hvit),
+                              border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge)),
+                            ),
+                            child: Text(A4MegCopy.a4_hylla_ingen_enna, style: inter(10, weight: FontWeight.w800, color: context.aeM(const Color.fromRGBO(255, 255, 255, .75), LysPalett.sekundar))),
+                          ),
+                        ],
                       ),
                     ),
+                    _MineTom(
+                      poeng: b.available,
+                      klare: klare,
+                      onFinn: () {
+                        final c = _hyllaKey.currentContext;
+                        if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 600), curve: const Cubic(.3, 1, .4, 1), alignment: .02);
+                      },
+                    ),
+                  ],
+                  if (b != null) ...[
+                    Padding(
+                      key: _hyllaKey,
+                      padding: const EdgeInsets.fromLTRB(2, 18, 2, 2),
+                      child: Row(
+                        children: [
+                          _LitenMedalje(navn: b.tierName),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(A4MegCopy.a4_hylla_aapent(b.tierName), maxLines: 1, overflow: TextOverflow.ellipsis, style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel))),
+                          ),
+                          const SizedBox(width: 8),
+                          _KlarePille(key: const Key('hylla-klare'), tekst: A4MegCopy.a4_hylla_klare(klare)),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+                      // `.mk8o`.
+                      child: Text(A4MegCopy.a4_hylla_intro_l, style: inter(11.5, height: 1.45, color: context.aeM(const Color.fromRGBO(255, 255, 255, .68), LysPalett.sekundar))),
+                    ),
+                  ],
+                  _Rutenett(
+                    children: [
+                      for (final (i, p) in prizes.indexed)
+                        _PremieKort(
+                          key: Key('hylla-premie-${p.id}'),
+                          i: i,
+                          navn: p.name,
+                          merke: p.partnerName,
+                          linje: p.line,
+                          pris: p.pointPrice,
+                          art: _Art(
+                            art: PrizeArt.of(slug: p.slug, name: p.name),
+                          ),
+                          poeng: _points,
+                          ute: !p.inStock,
+                          hentetMnd: p.blockedReason == 'PREMIE_LIMIT',
+                          medKupong: _kuponger.any((k) => k.maxShelf >= p.tierBand),
+                          erMaal: goal?.prizeId == p.id,
+                          onHent: () => _hent(p),
+                          onMaal: () => _setGoal(p),
+                        ),
+                      _PremieKort(
+                        key: const Key('hylla-velger'),
+                        i: prizes.length,
+                        navn: A4MegCopy.a4_hylla_velger,
+                        linje: A4MegCopy.a4_hylla_velger_linje_l,
+                        pris: _velger?.points ?? cheapest ?? 0,
+                        art: const _VelgerArt(),
+                        poeng: _points,
+                        ute: _velger == null ? cheapest == null : !_velger!.available,
+                        erMaal: false,
+                        velger: true,
+                        onHent: _openVelger,
+                        onMaal: _openVelger,
+                      ),
+                    ],
+                  ),
+                  if (locked.isNotEmpty && b != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 24, 2, 2),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            // `.mk8t` / `.mku`: `--lys-hvit`, a `--lys-kant-farge` ring, the fjord lock in Lys.
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: context.aeM(const Color.fromRGBO(255, 255, 255, .1), LysPalett.hvit),
+                              border: Border.all(color: context.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge)),
+                            ),
+                            alignment: Alignment.center,
+                            child: AeIkon(_las, size: 11, stroke: 2.4, color: context.aeM(Colors.white, LysPalett.fjord)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(A4MegCopy.a4_hylla_laast(locked.first.tierName), style: jakarta(16, em: -.02, color: context.aeM(Colors.white, LysPalett.tittel)))),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+                      child: Text(A4MegCopy.a4_hylla_laast_sub(locked.first.tierName), style: inter(11.5, height: 1.45, color: context.aeM(const Color.fromRGBO(255, 255, 255, .68), LysPalett.sekundar))),
+                    ),
+                    for (final (i, p) in locked.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: _KortInn(
+                          delay: i * 45.0,
+                          child: _Laast(
+                            key: Key('hylla-laast-${p.id}'),
+                            preview: p,
+                            onTap: () => MegSheets.nivaa(context, b, opens: previews),
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 9),
+                  _Vilkaar(onTap: () => PremieArk.vilkaar(context, regler: _regler)),
                 ],
-                const SizedBox(height: 9),
-                _Vilkaar(onTap: () => PremieArk.vilkaar(context, regler: _regler)),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
+              ),
+            ],
+          ),
+        ],
+             ),
+           );
   }
 }
 

@@ -25,6 +25,7 @@ import '../meg/mork_rad.dart';
 import 'poeng_copy.dart';
 import '../kit/laster_skjerm.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../kit/laster_dra.dart';
 
 /// Bergen-ligaen (new Bergen `erLigaSide`, L7949–8030, + `ligaVals` L19669–
 /// 19732, design px): the night over Ulriken — aurora, stars, the lit peak
@@ -241,33 +242,38 @@ class _LigaScreenState extends State<LigaScreen> {
                       ],
                       child: _loading
                           ? const Center(child: CircularProgressIndicator(color: BergenTokens.mint))
-                          : ListView(
-                              key: const Key('liga-list'),
-                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 130),
-                              children: [
-                                _Tabell(rader: rader, ownId: own?.userId, maaned: l?.month),
-                                const SizedBox(height: 14),
-                                if ((l?.feed ?? const <String>[]).isNotEmpty) ...[
-                                  _Aktivitet(linjer: l!.feed),
+                          : BergenDraLaster(
+                              // V3-P6: the design's pull (`scrollLaster`) here too.
+                              onRefresh: _load,
+                              child: ListView(
+                                physics: BergenDraLaster.physics,
+                                key: const Key('liga-list'),
+                                padding: const EdgeInsets.fromLTRB(16, 14, 16, 130),
+                                children: [
+                                  _Tabell(rader: rader, ownId: own?.userId, maaned: l?.month),
                                   const SizedBox(height: 14),
+                                  if ((l?.feed ?? const <String>[]).isNotEmpty) ...[
+                                    _Aktivitet(linjer: l!.feed),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  _Premier(onSeremoni: _seremoni, rader: A3PoengCopy.a3_poeng_liga_premie_liste(l)),
+                                  const SizedBox(height: 12),
+                                  _GlassRad(
+                                    key: const Key('liga-navn'),
+                                    tile: const _Tile(farger: [Color(0xFF3F8798), Color(0xFF27606F), Color(0xFF1A4654)], d: 'M12 4.4a3.6 3.6 0 1 0 .01 0zM4.8 20c1.2-3.8 3.8-5.8 7.2-5.8s6 2 7.2 5.8'),
+                                    tittel: A3PoengCopy.a3_poeng_liga_navn_rad(med ? (l?.displayName ?? _fornavn) : A3PoengCopy.a3_poeng_liga_ikke_valgt),
+                                    under: med ? A3PoengCopy.a3_poeng_liga_syn(_syn(l?.visibility)) : A3PoengCopy.a3_poeng_liga_navn_ute,
+                                    onTap: _navn,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _GlassRad(
+                                    key: const Key('liga-bli-av'),
+                                    tile: const _Tile(farger: [Color(0xFFF68450), Color(0xFFE65A28)], d: 'M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10'),
+                                    tittel: med ? A3PoengCopy.a3_poeng_liga_av_title : A3PoengCopy.a3_poeng_liga_bli_med_tittel,
+                                    onTap: med ? _av : _navn,
+                                  ),
                                 ],
-                                _Premier(onSeremoni: _seremoni, rader: A3PoengCopy.a3_poeng_liga_premie_liste(l)),
-                                const SizedBox(height: 12),
-                                _GlassRad(
-                                  key: const Key('liga-navn'),
-                                  tile: const _Tile(farger: [Color(0xFF3F8798), Color(0xFF27606F), Color(0xFF1A4654)], d: 'M12 4.4a3.6 3.6 0 1 0 .01 0zM4.8 20c1.2-3.8 3.8-5.8 7.2-5.8s6 2 7.2 5.8'),
-                                  tittel: A3PoengCopy.a3_poeng_liga_navn_rad(med ? (l?.displayName ?? _fornavn) : A3PoengCopy.a3_poeng_liga_ikke_valgt),
-                                  under: med ? A3PoengCopy.a3_poeng_liga_syn(_syn(l?.visibility)) : A3PoengCopy.a3_poeng_liga_navn_ute,
-                                  onTap: _navn,
-                                ),
-                                const SizedBox(height: 10),
-                                _GlassRad(
-                                  key: const Key('liga-bli-av'),
-                                  tile: const _Tile(farger: [Color(0xFFF68450), Color(0xFFE65A28)], d: 'M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10'),
-                                  tittel: med ? A3PoengCopy.a3_poeng_liga_av_title : A3PoengCopy.a3_poeng_liga_bli_med_tittel,
-                                  onTap: med ? _av : _navn,
-                                ),
-                              ],
+                              ),
                             ),
                     ),
                   ),
