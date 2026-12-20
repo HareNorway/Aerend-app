@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../data/ops/bud_for_kjokken.dart';
+import '../../../data/ops/tracking_models.dart' show OpsTracking;
 import '../../../utils/utils.dart' show languages, resolveSelectedLanguage;
 import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
@@ -25,7 +26,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 // home-track-order API reports.
 
 class HjemLiveData {
-  const HjemLiveData({required this.stadie, required this.restSek, this.henting = false, this.klar = false, this.fase});
+  const HjemLiveData({required this.stadie, required this.restSek, this.henting = false, this.klar = false, this.fase, this.sporing});
 
   /// `spStadie` 0–3: Bekreftet, Tilberedes, På vei / Klar for henting, Levert.
   final int stadie;
@@ -38,6 +39,10 @@ class HjemLiveData {
   /// Dispatch v1.1 (customer guide §7, [BudForKjokken]): finding — «Finner bud» with «0/4» and no step reached;
   /// holding — «Bekreftet» «1/4» (stage 0, as today). The call-off never gets here (the pill goes).
   final BudFase? fase;
+
+  /// The order's tracking as Hjem last read it (up to a minute old): Meg's «Hjelp og kontakt» opens on it, so the
+  /// sheet shows the order and its contact at once instead of the hub first.
+  final OpsTracking? sporing;
 }
 
 /// V1 Step 9 (English sweep): the pill's words followed Norwegian only («TILBEREDES», «snart!»); English now too.

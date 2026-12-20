@@ -398,7 +398,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
           hjemLiveOrdre.value = null;
           return;
         }
-        hjemLiveOrdre.value = (orderId: id, data: HjemLiveData(stadie: tr.stage, restSek: rest < 0 ? 0 : rest, henting: tr.isPickup, klar: !tr.isPickup && tr.state == 'ready', fase: fase));
+        hjemLiveOrdre.value = (orderId: id, data: HjemLiveData(stadie: tr.stage, restSek: rest < 0 ? 0 : rest, henting: tr.isPickup, klar: !tr.isPickup && tr.state == 'ready', fase: fase, sporing: tr));
       }).catchError((_) {});
     });
     _trackTimer = Timer.periodic(const Duration(minutes: 1), (_) {

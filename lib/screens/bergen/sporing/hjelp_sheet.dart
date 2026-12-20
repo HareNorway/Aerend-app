@@ -1,4 +1,5 @@
 import 'package:aerend_customer/screens/common/home/bergen/bergen_copy.dart';
+import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart' show hjemLiveOrdre;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -246,6 +247,18 @@ class _HjelpScreenState extends State<HjelpScreen> {
           if (mounted) _startChat(SupportTema.support);
         });
       }
+      return;
+    }
+    // The order under way as Hjem already knows it (the live pill, with its tracking): open on it at once. Waiting
+    // for `orders()` showed the hub («Hjelp og kontakt») first and swapped to the order, then the header filled in
+    // when the tracking landed. Hjem's copy can be a minute old, so it is read fresh right away.
+    final live = hjemLiveOrdre.value;
+    if (live != null) {
+      _id = live.orderId;
+      _tracking ??= live.data.sporing;
+      _state = HjelpState.main;
+      _load();
+      _loadOrdre();
       return;
     }
     try {

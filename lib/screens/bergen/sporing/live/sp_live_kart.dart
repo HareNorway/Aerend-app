@@ -1737,7 +1737,10 @@ class SpLiveKartState extends State<SpLiveKart> with SingleTickerProviderStateMi
             Positioned(
               left: 12,
               right: 12,
-              bottom: 12 + widget.dekk,
+              // The same cover the buttons and the logo stack above ([_knappBunn], logoBunn): the screen's card-mode
+              // figure ([widget.dekk]) kept the card up in fullscreen, over the fullscreen button (design: the button
+              // stays above «Budet er her!»).
+              bottom: 12 + _dekk,
               child: KeyedSubtree(
                 key: _doerKey,
                 child: SpDoerKort(

@@ -8,6 +8,7 @@ import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
 import 'package:aerend_customer/screens/bergen/hjelp/noe_galt_sheet.dart';
 import 'package:aerend_customer/screens/bergen/hjelp/support.dart';
 import 'package:aerend_customer/screens/bergen/meg/bestillinger_screen.dart';
+import 'package:aerend_customer/screens/bergen/kit/live_aerend.dart' show HjemLiveData, hjemLiveOrdre;
 import 'package:aerend_customer/screens/bergen/sporing/hjelp_sheet.dart';
 import 'package:aerend_customer/utils/shared_pref_utill.dart';
 
@@ -176,6 +177,23 @@ void main() {
     final api = _Api(rows: [_ordre(280, 'picked_up'), _ordre(275, 'delivered')]);
     SupportStore.instance.reset(api: api);
     await tester.pumpWidget(MaterialApp(home: HjelpScreen(api: api, initial: HjelpState.hub)));
+    await settle(tester);
+    expect(find.byKey(const Key('a1_sporing_hjelp_main')), findsOneWidget);
+    expect(find.byKey(const Key('a1_hjelp_hub')), findsNothing);
+  });
+
+  testWidgets('Hjelp og kontakt from Meg: the order Hjem already shows opens at once — never the hub first', (tester) async {
+    phone(tester);
+    await _login();
+    // The orders call has not answered yet (the device saw the hub during this wait, then the swap).
+    final api = _Api(rows: [_ordre(280, 'picked_up')]);
+    SupportStore.instance.reset(api: api);
+    hjemLiveOrdre.value = (orderId: 280, data: const HjemLiveData(stadie: 2, restSek: 240));
+    addTearDown(() => hjemLiveOrdre.value = null);
+    await tester.pumpWidget(MaterialApp(home: HjelpScreen(api: api, initial: HjelpState.hub)));
+    // The very first frame.
+    expect(find.byKey(const Key('a1_sporing_hjelp_main')), findsOneWidget);
+    expect(find.byKey(const Key('a1_hjelp_hub')), findsNothing);
     await settle(tester);
     expect(find.byKey(const Key('a1_sporing_hjelp_main')), findsOneWidget);
     expect(find.byKey(const Key('a1_hjelp_hub')), findsNothing);

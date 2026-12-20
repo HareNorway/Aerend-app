@@ -479,13 +479,14 @@ class _ShowMaler extends CustomPainter {
             ..shader = ui.Gradient.sweep(Offset.zero, colors, stops, TileMode.clamp, -math.pi / 2, 3 * math.pi / 2);
           c.saveLayer(const Rect.fromLTWH(-300, -300, 600, 600), Paint()..blendMode = BlendMode.screen);
           c.drawCircle(Offset.zero, 300, ray..blendMode = BlendMode.srcOver);
-          // mask: radial #000 6%, .5 30%, transparent 62%
+          // mask: radial #000 6%, .5 30%, transparent 62% — CSS `radial-gradient(circle, …)` measures to the farthest
+          // corner of the 600 × 600 box (300·√2 ≈ 424 px), not to its edge.
           c.drawCircle(
             Offset.zero,
             300,
             Paint()
               ..blendMode = BlendMode.dstIn
-              ..shader = ui.Gradient.radial(Offset.zero, 300, const [Color(0xFF000000), Color(0x80000000), Color(0x00000000)], const [.06, .3, .62]),
+              ..shader = ui.Gradient.radial(Offset.zero, 300 * math.sqrt2, const [Color(0xFF000000), Color(0x80000000), Color(0x00000000)], const [.06, .3, .62]),
           );
           c.restore();
           c.restore();
@@ -597,17 +598,17 @@ class _ShowMaler extends CustomPainter {
         for (double y = 0; y < wh; y += 6) {
           c.drawRect(Rect.fromLTWH(-30, y, 60, 2.5), Paint()..color = stripe);
         }
+        // The mask (`radial-gradient(50% 100% at 50% 0, #000 20%, transparent 100%)`) covers the whole column: a dstIn
+        // paint only touches the pixels it draws, so a mask drawn as the ellipse left the stripes outside it at full
+        // strength (loose horizontal lines beside the column). The shader clamps to transparent past the ellipse.
         c.save();
-        c.translate(0, 0);
         c.scale(1, wh / 30);
-        c.drawCircle(
-          Offset.zero,
-          30,
+        c.drawRect(
+          const Rect.fromLTWH(-30, 0, 60, 30),
           Paint()
             ..blendMode = BlendMode.dstIn
             ..shader = ui.Gradient.radial(Offset.zero, 30, const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)], const [0, .2, 1]),
         );
-        c.drawRect(const Rect.fromLTWH(-30, 30, 60, 1e5), Paint()..blendMode = BlendMode.clear);
         c.restore();
         c.restore();
         c.restore();

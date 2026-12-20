@@ -363,4 +363,37 @@ void main() {
     expect(linje, findsOneWidget);
     expect(find.textContaining('Framme'), findsNothing);
   });
+
+  testWidgets('at the door in fullscreen the fullscreen button stays above «Budet er her!» (design), not under it', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final j = snap(status: 'at_door', state: 'arrived_customer', arrival: {'by': 'geofence', 'distance_m': 12}, sM: lengde - 5);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SpLiveKart(
+          snap: TrackingSnapshot.fromJson(j),
+          live: live(j),
+          naa: () => DateTime.now().toUtc(),
+          // The card-mode cover is far larger than the fullscreen floor: the card used to keep the card-mode figure.
+          dekk: 260,
+          bunnLuft: 20,
+          budBrikke: (12, 40, 190, 84),
+          ramme: const Size(390, 844),
+          kort: const Rect.fromLTWH(14, 120, 362, 420),
+          fullskjerm: const AlwaysStoppedAnimation<double>(1),
+          fullskjermMaal: true,
+          onFullskjerm: () {},
+          onKommerNed: () async => true,
+        ),
+      ),
+    ));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    final knapp = tester.getRect(find.byKey(const Key('sp-live-fullskjerm')));
+    final kort = tester.getRect(find.byType(SpDoerKort));
+    expect(knapp.bottom, lessThanOrEqualTo(kort.top), reason: 'button $knapp, card $kort');
+    expect(kort.bottom, closeTo(844 - 12 - 20, .5), reason: 'the card sits on the fullscreen floor (bunnLuft), as the buttons reckon it');
+  });
 }
