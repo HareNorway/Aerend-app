@@ -318,12 +318,15 @@ class MegArk extends StatelessWidget {
   /// 21 px white title, 70 % white line, glass close key and footer.
   final bool mork;
 
+  /// The cream Ark's fill (`--lys-ark` in Lys), shared with wrappers that paint under a resizing Ark.
+  static Color kremFlate(BuildContext context) =>
+      context.lys ? const Color.fromRGBO(247, 251, 253, .94) : const Color(0xFFF5F3EF).withValues(alpha: .96);
+
   @override
   Widget build(BuildContext context) {
     final maxH = MediaQuery.sizeOf(context).height * .86;
-    // Lys plan: a dark Ark in Lys takes the light tone (`--am-*`, `ArkTone.lys`); the cream Ark turns `--lys-ark`.
+    // Lys plan: a dark Ark in Lys takes the light tone (`--am-*`, `ArkTone.lys`); the cream Ark turns `--lys-ark` ([kremFlate]).
     final lt = mork && context.lys;
-    final cremeLys = !mork && context.lys;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxH),
       child: ClipRRect(
@@ -344,7 +347,7 @@ class MegArk extends StatelessWidget {
                     ),
                   )
                 : BoxDecoration(
-                    color: cremeLys ? const Color.fromRGBO(247, 251, 253, .94) : const Color(0xFFF5F3EF).withValues(alpha: .96),
+                    color: kremFlate(context),
                     border: Border(top: BorderSide(color: Colors.white.withValues(alpha: .95), width: 1.5)),
                   ),
             // The dark Ark's mint glow and inner edge are drawn over the fill.
@@ -399,7 +402,16 @@ class MegArk extends StatelessWidget {
                     Flexible(
                       child: SingleChildScrollView(
                         padding: mork ? const EdgeInsets.fromLTRB(18, 8, 18, 8) : const EdgeInsets.fromLTRB(18, 0, 18, 8),
-                        child: body,
+                        // V3-P5-R1: when the body grows or shrinks (a row added, a step's text), the sheet follows in
+                        // 360 ms on the house curve instead of jumping (idle unless the size changes).
+                        child: KFolelse.ark
+                            ? AnimatedSize(
+                                duration: BergenTokens.motion(context, const Duration(milliseconds: 360)),
+                                curve: const Cubic(.2, .9, .3, 1),
+                                alignment: Alignment.topCenter,
+                                child: body,
+                              )
+                            : body,
                       ),
                     ),
                   if (fot != null) fot!,
