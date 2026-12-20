@@ -347,7 +347,14 @@ class OpsCustomerApi {
   }
 
   /// `ops.customer.orders`.
-  Future<List<Map<String, dynamic>>> orders({int limit = 50}) async => ordersOf(await ordersJson(limit: limit));
+  Future<List<Map<String, dynamic>>> orders({int limit = 50}) async {
+    final json = await ordersJson(limit: limit);
+    ordreUtenSvar = json == null;
+    return ordersOf(json);
+  }
+
+  /// V3-P9-03: the last [orders] call got no answer (offline, 5xx) — its empty list is not «no orders».
+  bool ordreUtenSvar = false;
 
   /// The raw `ops.customer.orders` answer, or null when the server did not
   /// answer. Hjem's saved state (perf review C4) must tell «no orders» — an

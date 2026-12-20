@@ -25,6 +25,7 @@ import '../ai/ai_bits.dart';
 import '../ai/ai_copy.dart';
 import 'bestill_igjen.dart';
 import 'meg_ark.dart';
+import 'meg_copy_a4.dart';
 import 'meg_nav.dart';
 import '../kit/laster_skjerm.dart';
 import '../kit/laster_dra.dart';
@@ -141,8 +142,13 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
   /// Customer Step 14: order id → the assistant whose request became the order («Via {AI}»).
   Map<int, CusAiVia> _via = const {};
 
+  /// V3-P9-03: the server did not answer (offline, 5xx) and nothing is shown — not «Ingen bestillinger ennå».
+  bool _feilet = false;
+
   Future<void> _load() async {
     final rows = await _api.orders(limit: 50);
+    // V3-P9-03: `orders()` folds «no answer» into [] — it says which it was.
+    final utenSvar = _api.ordreUtenSvar;
     _cus.aiOrdersVia().then((v) { if (mounted && v.isNotEmpty) setState(() => _via = v); });
     final ledger = await _api.pointsLedger();
     if (!mounted) return;
@@ -158,6 +164,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
       _kroner
         ..clear()
         ..addAll(kr);
+      _feilet = utenSvar && _ordrer.isEmpty;
       _loading = false;
     });
     if (HjemHarness.ohOrdre case final id? when kDebugMode) {
@@ -327,6 +334,41 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
     return _Status(o.stageLabel.isEmpty ? OhCopy.paaVei : SporingCopy.stadieEtikett(o.stageLabel, stage: o.stage, pickup: o.hent));
   }
 
+  /// V3-P9-03: the list could not be read — said as Premiehylla / Butikken do (V2-NET-01, V1-NET-02), with «Prøv igjen».
+  Widget _feil(bool lys) => Padding(
+        key: const Key('v3_oh_feil'),
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 10),
+        child: Column(
+          children: [
+            Image.asset(aePose('find'), width: 150, height: 150, fit: BoxFit.contain),
+            const SizedBox(height: 10),
+            Text(A4MegCopy.v2_meg_ordrer_ukjent, textAlign: TextAlign.center, style: jakarta(17, color: lys ? LysPalett.tittel : Colors.white)),
+            const SizedBox(height: 6),
+            Text(A4MegCopy.v2_hylla_feil_text, textAlign: TextAlign.center, style: inter(12.5, color: lys ? LysPalett.sekundar : const Color(0xFFBFD6DC))),
+            const SizedBox(height: 16),
+            AePress(
+              onTap: () {
+                setState(() {
+                  _feilet = false;
+                  _loading = true;
+                });
+                _load();
+              },
+              child: Container(
+                key: const Key('v3_oh_feil_cta'),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA6F8DD), Color(0xFF3CC79F)]),
+                  boxShadow: const [BoxShadow(color: Color(0xFF23946F), offset: Offset(0, 3))],
+                ),
+                child: Text(A4MegCopy.v2_hylla_feil_cta, style: jakarta(13.5, color: const Color(0xFF0F2A33))),
+              ),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => BergenSkjermLaster(aktiv: _loading, navn: 'Bestillinger', child: _bygg(context));
 
@@ -389,11 +431,14 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
                                     children: [
                                       Text(OhCopy.tittel, style: jakarta(27, em: -.035, color: lys ? LysPalett.tittel : Colors.white)),
                                       const SizedBox(height: 3),
-                                      Text(OhCopy.under(O.length, kr), key: const Key('oh-under'), style: inter(12.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color(0xFFBFD6DC))),
+                                      // V3-P9-03: not «0 bestillinger» when the list could not be read.
+                                      if (!_feilet) Text(OhCopy.under(O.length, kr), key: const Key('oh-under'), style: inter(12.5, weight: FontWeight.w700, color: lys ? LysPalett.sekundar : const Color(0xFFBFD6DC))),
                                     ],
                                   ),
                                 ),
-                                if (O.isEmpty)
+                                if (O.isEmpty && _feilet)
+                                  _feil(lys)
+                                else if (O.isEmpty)
                                   Padding(
                                     padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 10),
                                     child: Column(
