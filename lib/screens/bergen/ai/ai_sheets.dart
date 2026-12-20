@@ -25,6 +25,7 @@ import 'ai_tilbud.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// Customer plan Step 14 — the AI sheets of design 10140–10325 / 21549–21672
 /// on the dark Ark: `aiInngang`, `aiVelg`, `aiQr`, `aiSamtykke`, `aiKoblet`,
@@ -340,7 +341,7 @@ abstract final class AiArk {
             if (ny?.linkUrl == null) return;
             setState(() => sett((navn: navn, kode: ny, qr: visQr)));
             try {
-              await Clipboard.setData(ClipboardData(text: ny!.linkUrl!));
+              await aeKopier(ny!.linkUrl!);
             } catch (_) {}
             if (ctx.mounted) showBergenToast(ctx, AiCopy.cus_ai_lenke_kopiert(navn));
           }),
@@ -536,7 +537,7 @@ abstract final class AiArk {
                     if (k.code.isEmpty) return;
                     setState(() { kopiert = true; venter = true; });
                     try {
-                      await Clipboard.setData(ClipboardData(text: k.code));
+                      await aeKopier(k.code);
                     } catch (_) {}
                     if (ctx.mounted) showBergenToast(ctx, AiCopy.cus_ai_kode_kopiert(k.code, navn));
                   },
@@ -548,7 +549,7 @@ abstract final class AiArk {
                   onTap: () async {
                     if (k.linkUrl == null) return;
                     try {
-                      await Clipboard.setData(ClipboardData(text: k.linkUrl!));
+                      await aeKopier(k.linkUrl!);
                     } catch (_) {}
                     if (ctx.mounted) showBergenToast(ctx, AiCopy.cus_ai_lenke_kopiert(navn));
                   },
@@ -784,7 +785,7 @@ abstract final class AiArk {
         AiKort(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [AiMerke(n, size: 30), const SizedBox(width: 10), Expanded(child: Text('«${AiCopy.cus_ai_prompt}»', style: inter(13.5, weight: FontWeight.w700, height: 1.4, color: ctx.aiBrod)))]),
           const SizedBox(height: 10),
-          AePress(onTap: () async { try { await Clipboard.setData(ClipboardData(text: AiCopy.cus_ai_prompt)); } catch (_) {} if (ctx.mounted) showBergenToast(ctx, AiCopy.cus_ai_kopiert_lim(n)); }, dy: 1.5, child: Container(key: const Key('cus-ai-kopier-forslag'), height: 38, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .1), LysPalett.dis), border: Border.all(color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge))), child: Row(mainAxisSize: MainAxisSize.min, children: [AeIkon(AiIk.kopier, size: 13, stroke: 2.4, color: ctx.aiStrek(Colors.white)), const SizedBox(width: 6), Text(AiCopy.cus_ai_kopier_forslag, style: inter(12.5, weight: FontWeight.w800, color: ctx.aiTittel))]))),
+          AePress(onTap: () async { try { await aeKopier(AiCopy.cus_ai_prompt); } catch (_) {} if (ctx.mounted) showBergenToast(ctx, AiCopy.cus_ai_kopiert_lim(n)); }, dy: 1.5, child: Container(key: const Key('cus-ai-kopier-forslag'), height: 38, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .1), LysPalett.dis), border: Border.all(color: ctx.aeM(const Color.fromRGBO(255, 255, 255, .2), LysPalett.kantFarge))), child: Row(mainAxisSize: MainAxisSize.min, children: [AeIkon(AiIk.kopier, size: 13, stroke: 2.4, color: ctx.aiStrek(Colors.white)), const SizedBox(width: 6), Text(AiCopy.cus_ai_kopier_forslag, style: inter(12.5, weight: FontWeight.w800, color: ctx.aiTittel))]))),
         ])),
       ]),
       primary: MegArkButton(key: const Key('cus-ai-koblet-cta'), label: fraHurtig ? AiCopy.cus_ai_bestill_naa(n) : AiCopy.cus_ai_ferdig, onTap: () => Navigator.of(context).pop(fraHurtig ? 'bestill:$n' : 'koblede')),

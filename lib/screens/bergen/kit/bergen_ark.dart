@@ -6,6 +6,7 @@ import 'bergen_cta_3d.dart';
 import 'bergen_sheet.dart';
 import 'bergen_toast.dart';
 import '../../../ui/kit/ae_haptic.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// One row of an Ark (design `.ark-rad`): label, optional value/trailing
 /// text, optional leading icon, optional tap.
@@ -139,7 +140,7 @@ class BergenArk extends StatelessWidget {
                   ),
                   TextButton.icon(
                     onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: copyText!));
+                      await aeKopier(copyText!);
                       if (context.mounted) {
                         showBergenToast(
                           context,

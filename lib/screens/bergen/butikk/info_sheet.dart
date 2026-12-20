@@ -18,6 +18,7 @@ import '../../../constant/constant.dart' show appUrlScheme;
 import '../../../ui/kit/ae_haptic.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// The store's Info sheet (`sheetInfo`, L8584): the shared teal sheet with
 /// the store's name, the sliding Allergener / Åpningstider / Mer switch, and
@@ -513,7 +514,7 @@ class _InfoSheetState extends State<InfoSheet> {
         OnbPressable(
           pressDy: 2.5,
           onTap: () async {
-            await Clipboard.setData(ClipboardData(text: '$appUrlScheme://bergen/butikk/${store.id}'));
+            await aeKopier('$appUrlScheme://bergen/butikk/${store.id}');
             if (context.mounted) showBergenToast(context, ButikkCopy.a1_butikk_info_kopiert);
           },
           // `.mkbg`: in Lys `--lys-hvit` with only the `--lys-kant-farge` ring,

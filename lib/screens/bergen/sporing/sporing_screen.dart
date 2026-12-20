@@ -70,6 +70,7 @@ import '../onboarding/onb_tips.dart';
 import '../kit/del_trygt.dart';
 import '../meg/meg_copy_a4.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// `sporing` (Launch L6400–7277) at `/bergen/sporing/{id}`.
 ///
@@ -913,7 +914,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
   Future<void> _kopierBillett() async {
     final code = _vervKode;
     if (code == null) return;
-    await Clipboard.setData(ClipboardData(text: code));
+    await aeKopier(code);
     if (mounted) showBergenToast(context, 'Kopiert · $code');
   }
 

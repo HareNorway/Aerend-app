@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../main.dart' show languages;
 import 'bergen_toast.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// TestFlight 6 feedback («Share button is not working on the posts»): from iOS 26 the share sheet is a popover on
 /// the iPhone too, and share_plus then refuses an anchor that is empty or not inside the screen — it answers an error
@@ -33,7 +34,7 @@ Future<bool> delTrygt(BuildContext anker, String tekst, {String? emne, String? k
     await Share.share(tekst, subject: emne, sharePositionOrigin: delAnker(anker));
     return true;
   } catch (_) {
-    await Clipboard.setData(ClipboardData(text: tekst));
+    await aeKopier(tekst);
     if (anker.mounted) showBergenToast(anker, kopiert ?? languages.ops_kasse_kopiert);
     return false;
   }

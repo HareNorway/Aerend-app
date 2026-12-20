@@ -7,6 +7,7 @@ import '../kit/bergen_kit.dart';
 import '../sporing/hjelp_sheet.dart';
 import '../sporing/sporing_copy.dart' show SporingCopy;
 import 'kasse_copy.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// Bestillingsdetaljer (≈L5641 in `Ærend Kunde Bergen.dc.html`) at
 /// `/bergen/bestilling/{id}`: Sammendrag / Detaljer tabs, the Vipps
@@ -315,9 +316,7 @@ class _BestillingScreenState extends State<BestillingScreen> {
                           label: KasseCopy.a1_kasse_best_kvittering,
                           expand: true,
                           onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: orderNo),
-                            );
+                            await aeKopier(orderNo);
                             if (context.mounted)
                               showBergenToast(
                                 context,

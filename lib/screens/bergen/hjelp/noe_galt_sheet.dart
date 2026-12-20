@@ -22,6 +22,7 @@ import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
 import '../../../ui/kit/kfolelse.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 // ── Lys plan Step 14 ─────────────────────────────────────────────────────────
 // «Sak på ordren» (`.mkdn` card, `.mkb`, `.mk33`, `.mk86`, «Ikke løst» `.mkdo`) and the «Noe galt» row
@@ -294,7 +295,7 @@ Future<void> visNoeGalt(BuildContext context, {required SupportOrdre ordre, requ
               label: SupportCopy.saksreferanse,
               code: ref,
               onCopy: () {
-                Clipboard.setData(ClipboardData(text: ref));
+                aeKopier(ref);
                 showBergenToast(ctx, SupportCopy.kopiert);
               },
             ),

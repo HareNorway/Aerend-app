@@ -81,6 +81,7 @@ import '../lopet/lopet_copy.dart';
 import '../lopet/lopet_liste.dart';
 import '../../../data/points/velger_api.dart';
 import '../kit/fane_topp.dart';
+import '../../../ui/kit/ae_kopi.dart';
 
 /// The threshold the design quotes for "Av · kreves over N kr". Ops decides the
 /// real one (an Ask of agil-1: policy `proof.value_threshold_ore`).
@@ -573,7 +574,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
 
   Future<void> _copyCode() async {
     if (!await _harKode()) return;
-    await Clipboard.setData(ClipboardData(text: _code));
+    await aeKopier(_code);
     if (mounted) showBergenToast(context, A4MegCopy.a4_meg_kopiert(_code), icon: Icons.copy_rounded);
   }
 
@@ -661,7 +662,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
       case GbUt.avbrutt:
         break;
       case GbUt.feil:
-        await Clipboard.setData(ClipboardData(text: _referral?.link ?? code));
+        await aeKopier(_referral?.link ?? code);
         if (mounted) showBergenToast(context, A4MegCopy.a4_meg_kopiert(code), icon: Icons.copy_rounded);
     }
   }
