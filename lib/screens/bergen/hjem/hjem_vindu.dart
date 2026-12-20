@@ -6,6 +6,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import 'hjem_hero.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 // ── Vindu (`sone: 'vindu'`, L2514–2540, L9538) ─────────────────────────────
 // A tap on the sheet's handle opens the window: the sheet drops to a cream
@@ -126,8 +127,9 @@ class HjemVinduLag extends StatelessWidget {
         Positioned(
           top: 26,
           right: 80,
-          child: GestureDetector(
+          child: _trykkV3(
             onTap: onAdresse,
+            scale: .96,
             child: _AdressePille(vaer: vaer, tekst: tekst, adresse: adresse),
           ),
         ),
@@ -235,8 +237,9 @@ class HjemVinduLag extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            GestureDetector(
+                            _trykkV3(
                               onTap: onAegil,
+                              scale: .9,
                               child: CssBox(
                                 width: 40,
                                 height: 40,
@@ -394,9 +397,10 @@ class HjemVinduStripe extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget chip(int i, String navn, List<Color> farger) => GestureDetector(
+    Widget chip(int i, String navn, List<Color> farger) => _trykkV3(
       key: Key('a1_hjem_vindu_igjen_$i'),
       onTap: () => onButikk(i),
+      scale: .95,
       child: CssBox(
         radius: BorderRadius.circular(14),
         bg: const [CssLinear(180, [Color(0xFFFDFCF9), Color(0xFFFDFCF9)])],
@@ -474,3 +478,8 @@ class HjemVinduStripe extends StatelessWidget {
     );
   }
 }
+
+/// V3-P3-08/09: a Hjem window tap target that gives a little while held (LfPress scale, 120 ms, with the tick);
+/// with P3 off, the old plain GestureDetector.
+Widget _trykkV3({Key? key, required VoidCallback? onTap, required double scale, required Widget child}) =>
+    KFolelse.trykk ? LfPress(key: key, onTap: onTap, scale: scale, child: child) : GestureDetector(key: key, onTap: onTap, child: child);

@@ -11,6 +11,7 @@ import '../../common/auth/launch/lf_css.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
 import 'hjem_ny.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 // ── Kategorirad · the 3D wheel (`katHjul`, prototype L2783–2806) ────────────
 // The categories stand on a ring (r 116) tilted 68° back in a 760px
@@ -471,6 +472,8 @@ class _HjemKategoriHjulState extends State<HjemKategoriHjul> with TickerProvider
   }
 
   Widget _pil(bool forrige) => LfPress(
+    // V3-P3-07: the ‹ › keys give (LfPress had no visual).
+    scale: KFolelse.trykk ? .9 : 1,
     // D1: ‹ brings the orb on the left (index + 1) to the front, › the one
     // on the right (the prototype had them the other way round).
     onTap: () => _bytt((forrige ? -1 : 1) * _retn.toInt()),
