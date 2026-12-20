@@ -30,6 +30,7 @@ abstract final class PremieArk {
     return showMegArk<bool>(
       context,
       key: const Key('hylla-krev-sheet'),
+      tastatur: identity,
       title: p.name,
       subtitle: identity ? A4MegCopy.a4_hylla_baat_linje : '${A4MegCopy.a4_hylla_poeng_tx(p.pointPrice)}${p.partnerName == null ? '' : ' · ${p.partnerName}'}',
       body: (ctx, setState) {
