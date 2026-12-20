@@ -200,6 +200,10 @@ class _ProduktSheetState extends State<ProduktSheet> {
 
   /// The options read failed (network / server): the error state with retry.
   bool _failed = false;
+
+  /// V3-P1-09: «Legg i kurv» was tapped while the options were loading; the
+  /// add runs once they arrive (it was a dead tap).
+  bool _venter = false;
   int _qty = 1;
   int? _size;
   final Set<int> _picked = {};
@@ -268,6 +272,10 @@ class _ProduktSheetState extends State<ProduktSheet> {
       _options = o.value;
       _defaults();
     });
+    if (_venter) {
+      _venter = false;
+      unawaited(_add());
+    }
   }
 
   Future<void> _loadDetail() async {
@@ -379,7 +387,11 @@ class _ProduktSheetState extends State<ProduktSheet> {
     // Groups not read yet (loading or failed): their rules are unknown, so
     // a required choice could be skipped. Refuse until they are in.
     if (_options == null) {
-      if (_failed) showBergenToast(context, ButikkCopy.a1_butikk_scr_feil);
+      if (_failed) {
+        showBergenToast(context, ButikkCopy.a1_butikk_scr_feil);
+      } else {
+        _venter = true;
+      }
       return;
     }
     // V1-BUT-06: the store marked it sold out — checkout would refuse it (V1-BUT-05).
