@@ -26,6 +26,7 @@ import 'poeng_copy.dart';
 import '../kit/laster_skjerm.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../kit/laster_dra.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 /// Bergen-ligaen (new Bergen `erLigaSide`, L7949–8030, + `ligaVals` L19669–
 /// 19732, design px): the night over Ulriken — aurora, stars, the lit peak
@@ -245,8 +246,9 @@ class _LigaScreenState extends State<LigaScreen> {
                           : BergenDraLaster(
                               // V3-P6: the design's pull (`scrollLaster`) here too.
                               onRefresh: _load,
+                              aktiv: KFolelse.dra,
                               child: ListView(
-                                physics: BergenDraLaster.physics,
+                                physics: KFolelse.dra ? BergenDraLaster.physics : null,
                                 key: const Key('liga-list'),
                                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 130),
                                 children: [

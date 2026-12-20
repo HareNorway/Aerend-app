@@ -37,6 +37,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/laster_dra.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 /// Premiehylla (`erPremier`, L7556–7707 in `Ærend Kunde Launch.dc.html`,
 /// design px): the floating back key and the points pill (the coin turning,
@@ -453,8 +454,9 @@ class _PremiehyllaScreenState extends State<PremiehyllaScreen> {
     return BergenDraLaster(
              // V3-P6: the design's pull (`scrollLaster`) here too.
              onRefresh: _load,
+             aktiv: KFolelse.dra,
              child: ListView(
-               physics: BergenDraLaster.physics,
+               physics: KFolelse.dra ? BergenDraLaster.physics : null,
         key: const Key('hylla-list'),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 132),
         children: [

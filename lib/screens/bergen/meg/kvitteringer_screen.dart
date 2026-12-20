@@ -13,6 +13,7 @@ import '../kit/bergen_kit.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/laster_dra.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 /// Payments plan Step 5 (spec v1.3 §5): Meg → «Kvitteringer» — every numbered
 /// kvittering and kreditnota (and each order's ordrebekreftelse) the customer
@@ -93,6 +94,9 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
     _hent();
   }
 
+  /// V3-P6: the design's pull (P6 off: Material's spinner, as before).
+  Widget _dra(Widget liste) => KFolelse.dra ? BergenDraLaster(onRefresh: _hent, child: liste) : RefreshIndicator(onRefresh: _hent, child: liste);
+
   Future<void> _hent() async {
     final list = await _api.documents();
     if (mounted) setState(() => _docs = list.map(KvDokument.fra).whereType<KvDokument>().toList());
@@ -153,11 +157,10 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
           style: inter(18, weight: FontWeight.w800, color: lys ? LysPalett.tittel : Colors.white),
         ),
       ),
-      // V3-P6: the design's own pull (`scrollLaster`), not Material's spinner.
-      body: BergenDraLaster(
-        onRefresh: _hent,
-        child: ListView(
-          physics: BergenDraLaster.physics,
+      // V3-P6: the design's own pull (`scrollLaster`), not Material's spinner (P6 off: the spinner, as before).
+      body: _dra(
+        ListView(
+          physics: KFolelse.dra ? BergenDraLaster.physics : null,
           key: const Key('ops-kvitteringer'),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [

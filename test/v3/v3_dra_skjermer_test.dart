@@ -8,6 +8,7 @@ import 'package:aerend_customer/screens/bergen/kit/laster_dra.dart';
 import 'package:aerend_customer/screens/bergen/meg/kvitteringer_screen.dart';
 import 'package:aerend_customer/screens/bergen/poeng/liga_screen.dart';
 import 'package:aerend_customer/screens/bergen/poeng/premiehylla_screen.dart';
+import 'package:aerend_customer/ui/kit/kfolelse.dart';
 
 import '../a3/a3_fakes.dart';
 
@@ -102,6 +103,23 @@ void main() {
     final for_ = api.saldo;
     await trekk(tester, find.byKey(const Key('hylla-list')));
     expect(api.saldo, for_ + 1);
+    await ferdig(tester);
+  });
+
+  testWidgets('P6 off: Kvitteringer keeps Material\'s pull, Liga has none (as before)', (tester) async {
+    telefon(tester);
+    KFolelse.sett(const {'folP6': false}, ombygg: false);
+    addTearDown(() => KFolelse.sett(const {}, ombygg: false));
+    await tester.pumpWidget(MaterialApp(home: KvitteringerScreen(api: _Kv())));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(BergenDraLaster), findsNothing);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    await tester.pumpWidget(a3App(LigaScreen(api: _Poeng())));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final dra = tester.widget<BergenDraLaster>(find.byType(BergenDraLaster));
+    expect(dra.aktiv, isFalse);
     await ferdig(tester);
   });
 }
