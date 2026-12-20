@@ -2540,11 +2540,12 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
                   key: ValueKey(
                     'stores-${focused.id}-${stores.length}-$_hjulI',
                   ),
-                  stores: stores,
+                  stores: kDebugMode && HjemHarness.railsTom ? const [] : stores,
                   // Not answered yet for this category: placeholders, not «ingen ennå».
-                  loading: storesLoading || focused.id == 0 || !_storesByCat.containsKey(focused.id),
+                  loading: !(kDebugMode && HjemHarness.railsTom) && (storesLoading || focused.id == 0 || !_storesByCat.containsKey(focused.id)),
                   // A wrapped card opens the Kommer snart sheet.
                   onOpen: _erSnart(_hjulI) ? (_) => _openSnart(_hjulI) : _openStore,
+                  onTom: _toExplore,
                   snart: _erSnart(_hjulI),
                 )),
               ),
@@ -2595,10 +2596,11 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
               SizedBox(height: 10 * s),
               HjemHarness.probe('populaert', BergenProductRail(
                 snart: _erSnart(_hjulI),
-                products: products,
-                loading: focused.id == 0 || !_populaertByCat.containsKey(focused.id),
+                products: kDebugMode && HjemHarness.railsTom ? const [] : products,
+                loading: !(kDebugMode && HjemHarness.railsTom) && (focused.id == 0 || !_populaertByCat.containsKey(focused.id)),
                 onOpen: _erSnart(_hjulI) ? (_) => _openSnart(_hjulI) : _openProduct,
                 onAdd: (p) => _addProduct(p.storeId, p.id, p.name),
+                onTom: _toExplore,
               )),
               ])
                 lag(w),

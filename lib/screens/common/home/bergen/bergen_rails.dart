@@ -405,7 +405,11 @@ class BergenStoreRail extends StatelessWidget {
     required this.onOpen,
     this.snart = false,
     this.loading = false,
+    this.onTom,
   });
+
+  /// V3-P10: the empty rail's one action (Hjem: Utforsk); null keeps the line alone.
+  final VoidCallback? onTom;
 
   /// The focused category is coming soon: the cards are gift-wrapped.
   final bool snart;
@@ -426,9 +430,18 @@ class BergenStoreRail extends StatelessWidget {
       return SizedBox(
         height: 120 * s,
         child: Center(
-          child: Text(
-            BergenCopy.noStoresYet,
-            style: bText(context, 12, color: const Color(0x99FFFFFF)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                BergenCopy.noStoresYet,
+                style: bText(context, 12, color: const Color(0x99FFFFFF)),
+              ),
+              if (onTom != null && KFolelse.tom) ...[
+                SizedBox(height: 10 * s),
+                BergenRailTomKnapp(key: const Key('v3-rail-tom-butikker'), onTap: onTom!),
+              ],
+            ],
           ),
         ),
       );
@@ -888,7 +901,11 @@ class BergenProductRail extends StatelessWidget {
     required this.onAdd,
     this.snart = false,
     this.loading = false,
+    this.onTom,
   });
+
+  /// V3-P10: the empty rail's one action (Hjem: Utforsk); null keeps the line alone.
+  final VoidCallback? onTom;
 
   /// The focused category is coming soon: the cards are gift-wrapped.
   final bool snart;
@@ -910,9 +927,18 @@ class BergenProductRail extends StatelessWidget {
       return SizedBox(
         height: 100 * s,
         child: Center(
-          child: Text(
-            BergenCopy.noProductsYet,
-            style: bText(context, 12, color: const Color(0x99FFFFFF)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                BergenCopy.noProductsYet,
+                style: bText(context, 12, color: const Color(0x99FFFFFF)),
+              ),
+              if (onTom != null && KFolelse.tom) ...[
+                SizedBox(height: 10 * s),
+                BergenRailTomKnapp(key: const Key('v3-rail-tom-varer'), onTap: onTom!),
+              ],
+            ],
           ),
         ),
       );
@@ -1671,6 +1697,40 @@ class BergenRailSkeleton extends StatelessWidget {
                     child: cards,
                   ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// V3-P10: an empty rail's one way on — «Se alle i Utforsk», a small fjord-glass pill (white .12, 1 px white .22,
+/// 12.5 / 800 white; the rails' own glass), pressed like the app's chips (dy 2, 140 ms).
+class BergenRailTomKnapp extends StatelessWidget {
+  const BergenRailTomKnapp({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.bs;
+    return OnbPressable(
+      onTap: onTap,
+      pressDy: 2,
+      child: Container(
+        height: 34 * s,
+        padding: EdgeInsets.symmetric(horizontal: 14 * s),
+        decoration: BoxDecoration(
+          color: const Color.fromRGBO(255, 255, 255, .12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color.fromRGBO(255, 255, 255, .22)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(BergenCopy.tomUtforsk, style: bText(context, 12.5, weight: FontWeight.w800, color: Colors.white)),
+            SizedBox(width: 6 * s),
+            Icon(Icons.arrow_forward_rounded, size: 15 * s, color: const Color(0xFF5CE0B8)),
+          ],
         ),
       ),
     );

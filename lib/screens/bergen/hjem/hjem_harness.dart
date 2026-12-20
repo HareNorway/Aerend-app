@@ -425,6 +425,9 @@ abstract final class HjemHarness {
   /// Premiehylla as if nothing had been claimed (`hyllaTom`, Bergen Step 8).
   static bool hyllaTom = false;
 
+  /// V3-P10: Hjem's store and product rails show their empty state (`railsTom: true`).
+  static bool railsTom = false;
+
   /// Meg's «Logge ut?» question open (`loggUt`, gap audit).
   static bool loggUt = false;
 
@@ -781,6 +784,7 @@ abstract final class HjemHarness {
         ukeSteg = null;
         ukeAuto = null;
         hyllaTom = false;
+        railsTom = false;
         loggUt = false;
         bioSamtykke = bioSlett = false;
         hjemInvitasjon = false;
@@ -1031,6 +1035,7 @@ abstract final class HjemHarness {
       ukeSteg = m['ukeSteg'] as String?;
       ukeAuto = m['ukeAuto'] as String?;
       hyllaTom = m['hyllaTom'] == true;
+      railsTom = m['railsTom'] == true;
       loggUt = m['loggUt'] == true;
       bioSamtykke = m['bioSamtykke'] == true;
       hjemInvitasjon = m['hjemInvitasjon'] == true;

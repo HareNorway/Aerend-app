@@ -147,6 +147,9 @@ abstract final class BergenCopy {
   static String get noProductsYet =>
       _t('Ingen varer her ennå', 'No items here yet');
 
+  /// V3-P10: an empty rail's action.
+  static String get tomUtforsk => _t('Se alle i Utforsk', 'See all in Explore');
+
   // ── Ægil-relevanskort (design ≈L2452) ─────────────────────────────────────
   static String aegilFinds(int n) => _t(
     n == 1 ? 'Ægil har 1 funn til deg' : 'Ægil har $n funn til deg',
