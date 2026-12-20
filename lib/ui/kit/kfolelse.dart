@@ -57,11 +57,15 @@ abstract final class KFolelse {
   /// P12 optimistic UI (cart quantity, favourites, on/off toggles only).
   static bool get optimistisk => p(12);
 
+  /// V3 Step 6: the V1 / V2 hand-overs done in V3 (the status-bar fade, …); only `folelse: false` turns them off.
+  static bool get overlevert => p(0);
+
   /// Reads the switches from a harness map.
   /// [ombygg] false: no app-wide rebuild (a widget test pumps its own tree).
   static void sett(Map<String, dynamic> m, {bool ombygg = true}) {
     final alle = m['folelse'] != false;
-    var endret = false;
+    var endret = alle != _p[0];
+    _p[0] = alle;
     for (var n = 1; n <= 12; n++) {
       final v = alle && m['folP$n'] != false;
       endret |= v != _p[n];
@@ -83,8 +87,8 @@ abstract final class KFolelse {
 
   /// No harness file: everything on, as shipped.
   static void nullstill() {
-    final endret = _p.skip(1).any((v) => !v);
-    for (var n = 1; n <= 12; n++) {
+    final endret = _p.any((v) => !v);
+    for (var n = 0; n <= 12; n++) {
       _p[n] = true;
     }
     RammeLogg.sett(false);

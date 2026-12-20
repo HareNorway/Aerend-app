@@ -21,6 +21,7 @@ import '../../deliveryService/storeDetail/store_detail_repo.dart';
 import '../aegil/aegil_bits.dart';
 import '../butikk/kategori_kort.dart' show KatHolo, KatKortStag, KatMyntPille, KatRundKnapp;
 import '../../../ui/kit/ae_haptic.dart';
+import '../../../ui/kit/kfolelse.dart';
 import '../kit/bergen_faner.dart';
 import '../kit/bergen_fav_heart.dart' show FavCopy;
 import '../kit/bergen_kit.dart';
@@ -30,6 +31,7 @@ import 'bestill_igjen.dart';
 import 'bestillinger_screen.dart' show OhCopy;
 import 'meg_copy.dart';
 import '../kit/laster_skjerm.dart';
+import '../kit/bergen_status_slor.dart';
 import '../kit/laster_dra.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
@@ -284,18 +286,23 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
             ),
             child: CustomPaint(
               painter: lys ? null : const _Glod(),
-              child: AnimatedBuilder(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: AnimatedBuilder(
                 animation: Listenable.merge([_favs.ids, _prod.ids]),
                 builder: (context, _) {
                   final butikker = _favs.stores.where((s) => _favs.ids.value.contains(s.storeId)).toList();
                   final produkter = _prod.products.where((p) => _prod.ids.value.contains(p.productId)).toList();
-                  return BergenDraLaster(
-                    onRefresh: _last,
-                    child: CustomScrollView(
+                  // V3 hand-over (D-R39): the scroll view starts under the
+                  // status bar, so the sticky tabs pin below the clock; the
+                  // cards still slide up under it (no clip) into the fade band.
+                  final under = KFolelse.overlevert && top > 0;
+                  final liste = CustomScrollView(
         physics: BergenDraLaster.physics,
                     key: const Key('fav-liste'),
+                    clipBehavior: under ? Clip.none : Clip.hardEdge,
                     slivers: [
-                      SliverToBoxAdapter(child: SizedBox(height: top)),
+                      if (!under) SliverToBoxAdapter(child: SizedBox(height: top)),
                       SliverToBoxAdapter(child: _tittel()),
                       SliverPersistentHeader(pinned: true, delegate: _FanerDelegat(_faner(butikker.length, produkter.length))),
                       if (_fane == 'butikker')
@@ -333,8 +340,16 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
                       // «Bestill igjen» is newest-first, not favourites first.
                       const SliverToBoxAdapter(child: SizedBox(height: 120)),
                     ],
-                  ));
+                  );
+                  return BergenDraLaster(
+                    onRefresh: _last,
+                    child: under ? Padding(padding: EdgeInsets.only(top: top), child: liste) : liste,
+                  );
                 },
+              )),
+                  // The band ends where the tabs pin.
+                  Positioned.fill(child: BergenStatusSlor(bakgrunn: _bakgrunn(lys), ekstra: 0)),
+                ],
               ),
             ),
           ),
@@ -342,6 +357,19 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
       ),
     );
   }
+
+  /// The screen's own background, for the status-bar fade band.
+  static Widget _bakgrunn(bool lys) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: lys ? const [LysPalett.ull, LysPalett.ull, LysPalett.ull] : const [Color(0xFF22596A), Color(0xFF1A4652), Color(0xFF12333D)],
+        stops: const [0, .38, 1],
+      ),
+    ),
+    child: lys ? const SizedBox.expand() : const CustomPaint(painter: _Glod(), child: SizedBox.expand()),
+  );
 
   Widget _tittel() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),

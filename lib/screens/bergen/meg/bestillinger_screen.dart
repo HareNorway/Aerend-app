@@ -35,6 +35,7 @@ import '../sporing/sporing_copy.dart' show SporingCopy;
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_status_slor.dart';
 
 /// Ordrehistorikk (new Bergen `erOrdrer`, L8036–8089, + `ohVals` L15336):
 /// the orders the customer has placed (`ops.customer.orders`), «Bestill igjen
@@ -372,6 +373,16 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
   @override
   Widget build(BuildContext context) => BergenSkjermLaster(aktiv: _loading, navn: 'Bestillinger', child: _bygg(context));
 
+  /// `.mk3`: the fjord gradient with its top-left glow (dark), `--lys-ull` (Lys).
+  static Widget _bakgrunn(bool lys) => CssBox(
+        bg: lys
+            ? const [CssSolid(LysPalett.ull)]
+            : const [
+                CssRadial([Color.fromRGBO(255, 255, 255, .22), Color.fromRGBO(255, 255, 255, 0)], stops: [0, .6], rx: .8, ry: .5, cx: .14, cy: 0),
+                CssLinear(180, [Color(0xFF2A6272), Color(0xFF1E4F5C), Color(0xFF173E48)], [0, .42, 1]),
+              ],
+      );
+
   Widget _bygg(BuildContext context) {
     final O = _ordrer;
     final kr = _kroner.values.fold<int>(0, (a, b) => a + b);
@@ -400,16 +411,7 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
               curve: const Cubic(.2, .9, .3, 1),
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: CssBox(
-                      bg: lys
-                          ? const [CssSolid(LysPalett.ull)]
-                          : const [
-                              CssRadial([Color.fromRGBO(255, 255, 255, .22), Color.fromRGBO(255, 255, 255, 0)], stops: [0, .6], rx: .8, ry: .5, cx: .14, cy: 0),
-                              CssLinear(180, [Color(0xFF2A6272), Color(0xFF1E4F5C), Color(0xFF173E48)], [0, .42, 1]),
-                            ],
-                    ),
-                  ),
+                  Positioned.fill(child: _bakgrunn(lys)),
                   Positioned.fill(
                     child: _loading
                         ? const Center(child: CircularProgressIndicator(color: BergenTokens.mint))
@@ -539,6 +541,8 @@ class _BestillingerScreenState extends State<BestillingerScreen> {
                           ),
                   ),
                   const Positioned(left: 0, right: 0, bottom: 0, child: MegNav()),
+                  // V3 Step 6 (D-R39): the cards fade out before the status-bar clock.
+                  Positioned.fill(child: BergenStatusSlor(bakgrunn: _bakgrunn(lys))),
                 ],
               ),
             );
