@@ -234,6 +234,37 @@ void main() {
   });
 
   group('ProduktHjerte', () {
+    testWidgets('V3-P7: felt like the store heart: the key\'s tick, firm when saved, a buzz when the save failed', (tester) async {
+      await _login();
+      final kanal = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('aerend/haptic'), (c) async {
+        kanal.add('${c.arguments}');
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('aerend/haptic'), null);
+        AeHaptikk.nullstill();
+      });
+      AeHaptikk.nullstill();
+      AeHaptikk.klokke = () => tester.binding.clock.now().millisecondsSinceEpoch;
+      FavouriteProducts.instance.reset(api: _FakeFavs());
+      await tester.pumpWidget(_host(const ProduktHjerte(productId: 88)));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_butikk_produkt_hjerte')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(kanal, ['tikk', 'fast']);
+      await tester.pump(const Duration(seconds: 4));
+
+      kanal.clear();
+      FavouriteProducts.instance.reset(api: _FakeFavs(failWrites: true));
+      await tester.pumpWidget(_host(const ProduktHjerte(key: Key('feil'), productId: 89)));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_butikk_produkt_hjerte')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(kanal, ['tikk', 'feil']);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     testWidgets('hearts the product, fills it and says so; again un-hearts', (tester) async {
       await _login();
       final api = _FakeFavs();

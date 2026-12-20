@@ -9,6 +9,7 @@ import 'package:aerend_customer/screens/bergen/ai/ai_tilbud.dart';
 import 'package:aerend_customer/screens/bergen/hjem/hjem_harness.dart';
 import 'package:aerend_customer/screens/bergen/meg/betaling_screen.dart';
 import 'package:aerend_customer/services/customer/client_flags.dart';
+import 'package:aerend_customer/ui/kit/ae_haptic.dart';
 import 'package:aerend_customer/utils/utils.dart';
 
 import '../a3/a3_fakes.dart';
@@ -157,6 +158,10 @@ void main() {
 
     testWidgets('«Legg til kort»: the SetupIntent, Stripe sheet, then the list again and «Kortet er lagt til»', (tester) async {
       _phone(tester);
+      final spilt = <AeVib>[];
+      AeHaptikk.nullstill();
+      AeHaptikk.native = (k) async => spilt.add(k);
+      addTearDown(AeHaptikk.nullstill);
       final shown = <Map<String, dynamic>>[];
       await tester.pumpWidget(MaterialApp(home: BetalingScreen(api: cus, presentSetup: (s) async {
         shown.add(s);
@@ -170,16 +175,22 @@ void main() {
       expect(shown.single['setup_intent'], 'seti_1_secret_x');
       expect(find.byKey(const Key('cus-bet-kort-pm_visa')), findsOneWidget);
       expect(find.text(BetalingCopy.cus_bet_lagt_til), findsOneWidget);
+      expect(spilt, contains(AeVib.fast), reason: 'V3-P7: a card added is felt');
       await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('a closed Stripe sheet adds nothing', (tester) async {
       _phone(tester);
+      final spilt = <AeVib>[];
+      AeHaptikk.nullstill();
+      AeHaptikk.native = (k) async => spilt.add(k);
+      addTearDown(AeHaptikk.nullstill);
       await tester.pumpWidget(MaterialApp(home: BetalingScreen(api: cus, presentSetup: (_) async => throw StateError('closed'))));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('cus-bet-legg-til')));
       await _settle(tester);
       expect(find.text(BetalingCopy.cus_bet_avbrutt), findsOneWidget);
+      expect(spilt, isNot(contains(AeVib.fast)));
       expect(find.byKey(const Key('cus-bet-ingen')), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
     });

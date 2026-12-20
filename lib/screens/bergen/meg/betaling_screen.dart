@@ -8,6 +8,8 @@ import '../kasse/kasse_stripe.dart';
 import '../kit/bergen_kit.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../../../ui/kit/ae_haptic.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 /// Customer v2 Step 4 (Commerce spec §6 stage 2): Meg → «Betaling» — the saved
 /// cards an assistant's request is charged on when the customer chose «Lagret
@@ -82,6 +84,8 @@ class _BetalingScreenState extends State<BetalingScreen> {
         return;
       }
       await _hent();
+      // V3-P7: a card added is felt (firm tap) with its toast.
+      if (mounted && KFolelse.suksess) AeHaptikk.fast(ny: true);
       if (mounted) showBergenToast(context, BetalingCopy.cus_bet_lagt_til, icon: Icons.check_rounded);
     } finally {
       if (mounted) setState(() => _travel = false);

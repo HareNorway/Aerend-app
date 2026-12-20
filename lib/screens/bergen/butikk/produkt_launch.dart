@@ -17,6 +17,7 @@ import '../sok/sok_oversikt.dart' show SokIkon;
 import 'butikk_copy.dart';
 import '../kit/bergen_perf.dart';
 import '../../../ui/kit/ae_haptic.dart';
+import '../../../ui/kit/kfolelse.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../common/auth/launch/lf_css.dart' show CssShadow;
 import '../../../theme/lys/lys_palett.dart';
@@ -1248,6 +1249,15 @@ class ProduktHjerte extends StatelessWidget {
             }
             final ok = await favs.set(productId, !paa);
             if (!context.mounted) return;
+            // V3-P7: the outcome is felt as on the store heart (the tap's tick came from the key): saved → firm,
+            // failed → buzz.
+            if (KFolelse.suksess) {
+              if (!ok) {
+                AeHaptikk.feil();
+              } else if (!paa) {
+                AeHaptikk.fast(ny: true);
+              }
+            }
             showBergenToast(context, !ok ? FavCopy.feil : (paa ? FavCopy.fjernet : FavCopy.lagtTil));
           },
           child: Semantics(
