@@ -740,7 +740,12 @@ class _MegScreenBodyState extends State<MegScreenBody> {
     if (next == null || !mounted) return;
     final p = await _api.updatePrefs(alwaysCode: next);
     if (!mounted) return;
-    setState(() => _prefs = p ?? _prefs);
+    // V3-MEG-01: a failed save kept the old setting but still said it was changed.
+    if (p == null) {
+      showBergenToast(context, A4MegCopy.a4_meg_lagret_feil, icon: Icons.error_outline_rounded);
+      return;
+    }
+    setState(() => _prefs = p);
     showBergenToast(context, next ? A4MegCopy.a4_meg_kode_alltid : A4MegCopy.a4_meg_kode_bare(kA4CodeThresholdKr), icon: Icons.lock_rounded);
   }
 
