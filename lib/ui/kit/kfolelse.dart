@@ -58,7 +58,8 @@ abstract final class KFolelse {
   static bool get optimistisk => p(12);
 
   /// Reads the switches from a harness map.
-  static void sett(Map<String, dynamic> m) {
+  /// [ombygg] false: no app-wide rebuild (a widget test pumps its own tree).
+  static void sett(Map<String, dynamic> m, {bool ombygg = true}) {
     final alle = m['folelse'] != false;
     var endret = false;
     for (var n = 1; n <= 12; n++) {
@@ -70,7 +71,7 @@ abstract final class KFolelse {
     // Screens built before the harness file was read (Hjem's rails) would keep
     // the old look until their next rebuild: rebuild everything, as a hot
     // reload does (debug / profile only; state is kept).
-    if (endret) _ombygg();
+    if (endret && ombygg) _ombygg();
   }
 
   static void _ombygg() {

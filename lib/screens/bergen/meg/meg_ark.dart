@@ -9,6 +9,7 @@ import 'package:aerend_customer/utils/route_names.dart';
 import '../kit/bergen_kit.dart';
 import '../../common/auth/launch/lf_motion.dart';
 import '../../common/auth/launch/lf_widgets.dart' show LfPress;
+import '../../../ui/kit/kfolelse.dart';
 import '../kit/bergen_perf.dart';
 import '../kit/vann_overganger.dart';
 import '../../../ui/kit/ae_haptic.dart';
@@ -478,9 +479,11 @@ class _CloseSquare extends StatelessWidget {
   Widget build(BuildContext context) {
     if (mork && context.lys) {
       // Lys tone (mkd6/mkd7): `--am-knapp-*` — white, a 1px `--lys-kant-farge` ring, the card shadow; the fjord ✕.
-      return Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
+      return Semantics(container: true, button: true, label: BergenCopy.lukk, child: LfPress(
         key: const Key('meg-ark-lukk'),
         onTap: aeTrykkTikk(onTap),
+        // V3-P3-03: the ✕ gives a little (it had no press look).
+        scale: KFolelse.trykk ? .92 : 1,
         child: CssBox(
           width: 40,
           height: 40,
@@ -494,9 +497,11 @@ class _CloseSquare extends StatelessWidget {
     }
     if (mork) {
       // Dark: glass (`.22 → .08`), a .28 white ring, the white ✕.
-      return Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
+      return Semantics(container: true, button: true, label: BergenCopy.lukk, child: LfPress(
         key: const Key('meg-ark-lukk'),
         onTap: aeTrykkTikk(onTap),
+        // V3-P3-03: the ✕ gives a little (it had no press look).
+        scale: KFolelse.trykk ? .92 : 1,
         child: const CssBox(
           width: 40,
           height: 40,
@@ -511,9 +516,10 @@ class _CloseSquare extends StatelessWidget {
         ),
       ));
     }
-    return Semantics(container: true, button: true, label: BergenCopy.lukk, child: GestureDetector(
+    return Semantics(container: true, button: true, label: BergenCopy.lukk, child: LfPress(
       key: const Key('meg-ark-lukk'),
       onTap: aeTrykkTikk(onTap),
+      scale: KFolelse.trykk ? .92 : 1,
       child: const CssBox(
         width: 40,
         height: 40,
@@ -586,9 +592,12 @@ class _ArkSecondary extends StatelessWidget {
         ),
       );
     }
-    return GestureDetector(
+    return LfPress(
       key: button.key,
       onTap: aeTrykkTikk(button.onTap),
+      // V3-P3-01: the light secondary sinks like the dark one (dy 2, 140 ms).
+      dy: KFolelse.trykk ? 2 : 0,
+      ms: 140,
       // `height:52px; background:linear-gradient(180deg,#FFFFFF,#E9EEED);
       // box-shadow: inset 0 -3px 6px rgba(30,79,92,.14), 0 12px 18px -12px
       // rgba(8,24,32,.5)`.
@@ -678,9 +687,12 @@ class _ArkPrimary extends StatelessWidget {
       );
     }
     final g = button.gradient ?? MegArkInk.gtCta;
-    return GestureDetector(
+    return LfPress(
       key: button.key,
       onTap: aeTrykkTikk(button.onTap),
+      // V3-P3-01: the light CTA sinks like the dark one (dy 3, 140 ms).
+      dy: KFolelse.trykk ? 3 : 0,
+      ms: 140,
       // `height:52px; border-radius:999px; background:{{ kArkCtaBg }};
       // box-shadow: inset 0 1.5px 0 rgba(255,255,255,.4), inset 0 -3px 6px
       // rgba(80,30,10,.28), 0 14px 20px -12px rgba(8,24,32,.55)`. The
@@ -755,9 +767,11 @@ class MegArkRow extends StatelessWidget {
     final pil = onTap != null && !selected && v.isEmpty && trailing == null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      // V3-P3-02: a row with a tap sinks 1.5 px (it had no press look); a row without one stays still.
+      child: LfPress(
         onTap: aeTrykkTikk(onTap),
+        dy: KFolelse.trykk && onTap != null ? 1.5 : 0,
+        ms: 120,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 54),
           child: CssBox(
