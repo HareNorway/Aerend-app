@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../../networking/ops/cus_api.dart';
@@ -20,6 +21,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 // ── Lys plan Step 14 ─────────────────────────────────────────────────────────
 // «Sak på ordren» (`.mkdn` card, `.mkb`, `.mk33`, `.mk86`, «Ikke løst» `.mkdo`) and the «Noe galt» row
@@ -223,6 +225,8 @@ Future<void> visNoeGalt(BuildContext context, {required SupportOrdre ordre, requ
       reverseDuration: BergenTokens.motion(context, BergenTokens.motionBase),
     ),
     builder: (ctx) => MegArkSkala(
+      // V3-P5-R2: the steps swap the whole Ark; the sheet's height follows in 360 ms instead of jumping.
+      child: _StegStorrelse(
       child: StatefulBuilder(
         builder: (ctx, setState) {
           if (steg == 1) {
@@ -309,8 +313,68 @@ Future<void> visNoeGalt(BuildContext context, {required SupportOrdre ordre, requ
           );
         },
       ),
+      ),
     ),
   );
+}
+
+/// V3-P5-R2: the noe-galt sheet's height follows its step in 360 ms on the house curve (P5 off: it jumps, as before).
+/// Top-anchored, so the top edge moves both ways; while a shorter step's box is still closing, [_Gap] fills the strip
+/// under the new Ark with the Ark's own cream so the page never shows through.
+class _StegStorrelse extends StatelessWidget {
+  const _StegStorrelse({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => KFolelse.ark
+      ? _Gap(
+          // Opaque: the Ark's own fill is .94–.96 over a blur; the strip has no blur, so the page would ghost through.
+          farge: MegArk.kremFlate(context).withValues(alpha: 1),
+          child: AnimatedSize(
+            duration: BergenTokens.motion(context, const Duration(milliseconds: 360)),
+            curve: const Cubic(.2, .9, .3, 1),
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
+        )
+      : child;
+}
+
+/// Paints [farge] from the bottom of the [AnimatedSize]'s child to the bottom of the box (nothing when they match).
+class _Gap extends SingleChildRenderObjectWidget {
+  const _Gap({required this.farge, super.child});
+
+  final Color farge;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGap(farge);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGap renderObject) => renderObject.farge = farge;
+}
+
+class _RenderGap extends RenderProxyBox {
+  _RenderGap(this._farge);
+
+  Color _farge;
+  set farge(Color v) {
+    if (v == _farge) return;
+    _farge = v;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final indre = child is RenderShiftedBox ? (child! as RenderShiftedBox).child : null;
+    if (indre is RenderBox && indre.hasSize) {
+      final topp = indre.size.height;
+      if (topp < size.height - .5) {
+        context.canvas.drawRect(Rect.fromLTRB(offset.dx, offset.dy + topp, offset.dx + size.width, offset.dy + size.height), Paint()..color = _farge);
+      }
+    }
+    super.paint(context, offset);
+  }
 }
 
 /// `harTileTx`: the teal tile of [MegArkIkon] with the line's count.
