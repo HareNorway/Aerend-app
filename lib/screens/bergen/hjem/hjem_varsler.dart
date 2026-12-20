@@ -36,6 +36,8 @@ import '../../common/notifications/notifications_repo.dart';
 import 'package:aerend_customer/utils/route_names.dart';
 import '../onboarding/onb_tips.dart';
 import '../kit/bergen_bilde.dart';
+import '../kit/bergen_skjelett.dart';
+import '../../../ui/kit/kfolelse.dart';
 import '../sporing/sporing_copy.dart' show SporingCopy;
 import '../../../utils/shared_pref_utill.dart' show resolveSelectedLanguage;
 
@@ -1010,6 +1012,13 @@ class _VarslerPanelState extends State<VarslerPanel> {
               padding: EdgeInsets.fromLTRB(16, 4, 16, 96 + bunn),
               children: [
                 if (visOrdre) _PaaVeiKort(ordre: _ordre!, onTap: () => _tilSporing(_ordre!.orderId)),
+                // V3-P1-04: three card placeholders (the kit's `.mk90` look) until the inbox answers, not a blank list.
+                if (!_lastet && synlig.isEmpty && KFolelse.skjelett)
+                  const Padding(
+                    key: Key('v3-varsler-skjelett'),
+                    padding: EdgeInsets.only(top: 30),
+                    child: BergenSkjelettListe(hoyder: [72, 72, 72], mellom: 9, radius: 20),
+                  ),
                 for (final g in [0, 1, 2])
                   if (grupper[g] case final del?) ...[
                     _Overskrift(navn[g]),
