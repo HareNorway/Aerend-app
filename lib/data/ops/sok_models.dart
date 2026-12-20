@@ -51,10 +51,18 @@ class SokProdukt {
 }
 
 class SokTreff {
-  const SokTreff({this.butikker = const [], this.produkter = const []});
+  const SokTreff({
+    this.butikker = const [],
+    this.produkter = const [],
+    this.feilet = false,
+  });
 
   final List<SokButikk> butikker;
   final List<SokProdukt> produkter;
+
+  /// V3-P9-02: the server never answered (both halves failed). Empty, but
+  /// not «Ingen treff»: Søk says it could not search and offers a retry.
+  final bool feilet;
 
   int get total => butikker.length + produkter.length;
   bool get isEmpty => total == 0;
@@ -64,6 +72,7 @@ class SokTreff {
   static SokTreff flett(List<SokTreff> deler) {
     final b = <int>{}, p = <int>{};
     return SokTreff(
+      feilet: deler.isNotEmpty && deler.every((d) => d.feilet),
       butikker: [
         for (final d in deler)
           for (final x in d.butikker)

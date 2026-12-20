@@ -629,7 +629,8 @@ class OpsCustomerApi {
   /// endpoints (`api_constant.dart`), mapped for the Bergen screen. Across
   /// every category (`service_category_id: 0`), not the one last picked on
   /// Hjem. Either
-  /// half failing leaves the other; both failing is an empty result.
+  /// half failing leaves the other; both failing is an empty result marked
+  /// [SokTreff.feilet] (V3-P9-02), so Søk does not call it «Ingen treff».
   Future<SokTreff> search(String query, {double? lat, double? lng}) async {
     final q = query.trim();
     if (q.length < 2 || !networkEnabled) return const SokTreff();
@@ -640,6 +641,7 @@ class OpsCustomerApi {
 
     final stores = <SokButikk>[];
     final products = <SokProdukt>[];
+    var feil = 0;
     try {
       final pojo = DsHomeStoreListPojo.fromJson(
         await repo.callSearchStoreApi(la, ln, q, serviceCatId: 0),
@@ -669,6 +671,7 @@ class OpsCustomerApi {
       }
     } catch (_) {
       // Half a result is better than none; see above.
+      feil++;
     }
     try {
       final pojo = SearchProductPojo.fromJson(
@@ -697,10 +700,12 @@ class OpsCustomerApi {
       }
     } catch (_) {
       // Same.
+      feil++;
     }
     return SokTreff(
       butikker: stores.take(4).toList(),
       produkter: products.take(6).toList(),
+      feilet: feil == 2,
     );
   }
 

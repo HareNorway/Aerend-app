@@ -44,6 +44,13 @@ abstract final class SokCopy {
   static String get a1_sok_ingen_line => languages.ops_sok_ingen_line;
   static String get a1_sok_ingen_cta => languages.ops_sok_ingen_cta;
 
+  // V3-P9-02: the search never reached the server (not «Ingen treff»).
+  static String get a1_sok_feil_title =>
+      _t('Fikk ikke søkt akkurat nå', 'Could not search right now');
+  static String get a1_sok_feil_line =>
+      _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
+  static String get a1_sok_feil_cta => _t('Prøv igjen', 'Try again');
+
   // `sokTom`
   static String get a1_sok_kategorier => languages.ops_sok_kategorier;
   static String a1_sok_utforsker(int tried, int total) => languages.ops_sok_utforsker(tried, total);

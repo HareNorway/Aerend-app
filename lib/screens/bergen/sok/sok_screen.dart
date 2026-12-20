@@ -277,7 +277,8 @@ class SokScreenState extends State<SokScreen> {
         : SokTreff.flett(await Future.wait(ord.map(_api.search)));
     if (!mounted || seq != _seq) return;
     setState(() => _treff = result);
-    _sist = (q.trim(), result.total);
+    // A search the server never answered is not «no result» (V3-P9-02).
+    if (!result.feilet) _sist = (q.trim(), result.total);
   }
 
   // Insights v1.0 Step 5 (spec §3.4): the search the customer stayed on — sent when they press Enter, open a hit or
@@ -515,6 +516,7 @@ class SokScreenState extends State<SokScreen> {
     final vanlig = q.isNotEmpty && !wish;
     final treff = q.isNotEmpty ? _treff : null;
     final ingen = vanlig && q.length >= 2 && treff != null && treff.isEmpty;
+    final feilet = ingen && treff.feilet;
     final lys = context.lys;
 
     // `.mk4t` (erSok): in Lys `--lys-ull` with `--lys-arkskygge`, no rim, no top light.
@@ -590,7 +592,12 @@ class SokScreenState extends State<SokScreen> {
                       onProduct: _openProduct,
                     ),
                   if (vanlig) _CompareCard(query: q, onTap: () => _askAegil()),
-                  if (ingen) _NoHits(query: q, onAsk: () => _askAegil()),
+                  if (ingen)
+                    _NoHits(
+                      query: q,
+                      onAsk: feilet ? () => _search(q) : () => _askAegil(),
+                      feilet: feilet,
+                    ),
                 ])
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16 * s),
@@ -2151,10 +2158,14 @@ class _CompareCard extends StatelessWidget {
 // ── `sokIngen` ──────────────────────────────────────────────────────────────
 
 class _NoHits extends StatelessWidget {
-  const _NoHits({required this.query, required this.onAsk});
+  const _NoHits({required this.query, required this.onAsk, this.feilet = false});
 
   final String query;
   final VoidCallback onAsk;
+
+  /// V3-P9-02: the search failed: «Fikk ikke søkt» and «Prøv igjen» (retries
+  /// the search) instead of «Ingen treff» and Ægil.
+  final bool feilet;
 
   @override
   Widget build(BuildContext context) {
@@ -2162,7 +2173,7 @@ class _NoHits extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: 14 * s),
       child: _Glass(
-        key: const Key('a1_sok_ingen'),
+        key: Key(feilet ? 'v3_sok_feil' : 'a1_sok_ingen'),
         radius: 22 * s,
         padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 16 * s),
         child: SizedBox(
@@ -2194,7 +2205,7 @@ class _NoHits extends StatelessWidget {
               ),
               SizedBox(height: 10 * s),
               Text(
-                SokCopy.a1_sok_ingen_title(query),
+                feilet ? SokCopy.a1_sok_feil_title : SokCopy.a1_sok_ingen_title(query),
                 textAlign: TextAlign.center,
                 // `.mkb` / `.mk6` (sokIngen): `--lys-tittel` / `--lys-sekundar` in Lys.
                 style: bDisplay(
@@ -2207,7 +2218,7 @@ class _NoHits extends StatelessWidget {
               ),
               SizedBox(height: 10 * s),
               Text(
-                SokCopy.a1_sok_ingen_line,
+                feilet ? SokCopy.a1_sok_feil_line : SokCopy.a1_sok_ingen_line,
                 textAlign: TextAlign.center,
                 style: bText(
                   context,
@@ -2219,6 +2230,7 @@ class _NoHits extends StatelessWidget {
               ),
               SizedBox(height: 14 * s),
               OnbPressable(
+                key: feilet ? const Key('v3_sok_feil_cta') : null,
                 onTap: onAsk,
                 pressDy: 0,
                 pressScale: .96,
@@ -2230,10 +2242,12 @@ class _NoHits extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _gevir(18 * s, 11 * s, Colors.white),
-                        SizedBox(width: 8 * s),
+                        if (!feilet) ...[
+                          _gevir(18 * s, 11 * s, Colors.white),
+                          SizedBox(width: 8 * s),
+                        ],
                         Text(
-                          SokCopy.a1_sok_ingen_cta,
+                          feilet ? SokCopy.a1_sok_feil_cta : SokCopy.a1_sok_ingen_cta,
                           style: bText(
                             context,
                             13,
