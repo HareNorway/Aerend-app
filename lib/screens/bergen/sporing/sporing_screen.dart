@@ -45,6 +45,9 @@ import '../hjelp/noe_galt_sheet.dart';
 import '../hjelp/support.dart' show SupportOrdre, SupportStore;
 import '../hjem/hjem_harness.dart';
 import '../kit/bergen_kit.dart';
+import '../kit/bergen_skjelett.dart';
+import '../../../ui/kit/kfolelse.dart';
+import '../../../theme/lys/modus_scope.dart';
 import 'bud_chat_ark.dart';
 import 'hjelp_sheet.dart';
 import 'leveringskode_card.dart';
@@ -1255,6 +1258,30 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                   child: Text(SporingCopy.v1_sporing_feil_cta, style: inter(13.5, weight: FontWeight.w800)),
                 ),
               ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (t == null && KFolelse.skjelett) {
+      // V3-P1-01: the order panel's shape in placeholders (kit skeleton, fjord like Sporing) instead of a
+      // full-screen spinner; the real panel lands in the same place.
+      return Scaffold(
+        key: const Key('v3-sporing-skjelett'),
+        backgroundColor: BergenTokens.tealDeep,
+        body: Semantics(
+          label: SporingCopy.a1_sporing_laster,
+          child: BergenModusScope.fjord(
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                child: Column(
+                  children: const [
+                    Spacer(),
+                    BergenSkjelettListe(hoyder: [132, 64, 64], radius: 24),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
