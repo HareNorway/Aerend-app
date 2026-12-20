@@ -1272,12 +1272,12 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         backgroundColor: BergenTokens.tealDeep,
         body: Semantics(
           label: SporingCopy.a1_sporing_laster,
-          child: BergenModusScope.fjord(
+          child: const BergenModusScope.fjord(
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
                 child: Column(
-                  children: const [
+                  children: [
                     Spacer(),
                     BergenSkjelettListe(hoyder: [132, 64, 64], radius: 24),
                   ],

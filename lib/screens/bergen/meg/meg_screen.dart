@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:flutter/services.dart';
 import '../onboarding/onb_maal.dart';
 import '../onboarding/onb_runde.dart';
 import '../onboarding/onb_status.dart';
