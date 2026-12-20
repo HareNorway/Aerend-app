@@ -309,6 +309,7 @@ abstract final class MegSheets {
     return showMegArk<List<Occasion>>(
       context,
       key: const Key('meg-anledning-ny-sheet'),
+      tastatur: true,
       title: A4MegCopy.a4_meg_anl_legg,
       subtitle: A4MegCopy.a4_meg_anl_legg_sub,
       body: (ctx, setState) => Column(
