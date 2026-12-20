@@ -45,6 +45,7 @@ abstract final class BergenRoutes {
   // What a failed call says (it used to say «Kommer snart», which reads as an
   // unbuilt feature).
   static String get provIgjen => _t('Det gikk ikke akkurat nå. Prøv igjen.', "That didn't work right now. Try again.");
+  static String get provIgjenKort => _t('Prøv igjen', 'Try again');
   static String get ikkeSendt => _t('Fikk ikke sendt. Prøv igjen.', "Couldn't send. Try again.");
   static String get ikkeLagret => _t('Fikk ikke lagret. Prøv igjen.', "Couldn't save. Try again.");
 

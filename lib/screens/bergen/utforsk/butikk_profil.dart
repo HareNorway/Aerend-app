@@ -36,6 +36,7 @@ import '../kit/del_trygt.dart';
 import '../kit/del_lenker.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
+import 'package:aerend_customer/screens/bergen/kit/bergen_prov_igjen.dart';
 
 /// Butikkprofil (new Bergen L10189–10290, `bpVals` L16721): the store's
 /// page in Ærend Feed — the header (back, name, the «bergensk» dot), the
@@ -204,7 +205,21 @@ class _ButikkProfilScreenState extends State<ButikkProfilScreen> {
                     child: p == null
                         ? Center(
                             child: _feil
-                                ? Text(BergenRoutes.provIgjen, style: inter(13, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .7)))
+                                // V3-P9-04: the failure line gets a retry (it was text only).
+                                ? Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(BergenRoutes.provIgjen, textAlign: TextAlign.center, style: inter(13, color: lys ? LysPalett.sekundar : const Color.fromRGBO(255, 255, 255, .7))),
+                                      const SizedBox(height: 14),
+                                      BergenProvIgjen(
+                                        key: const Key('v3_bp_prov_igjen'),
+                                        onTap: () {
+                                          setState(() => _feil = false);
+                                          _last();
+                                        },
+                                      ),
+                                    ],
+                                  )
                                 : const CircularProgressIndicator(color: Color(0xFF5CE0B8)),
                           )
                         : BergenDraLaster(
