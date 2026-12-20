@@ -112,7 +112,8 @@ abstract final class BergenCart {
       return false;
     } catch (e) {
       if (haptic && context.mounted) AeHaptikk.feil();
-      if (context.mounted) showBergenToast(context, e.toString());
+      // V3-P9-01: a friendly line, never the exception text («Mottok ugyldig statuskode: 500»).
+      if (context.mounted) showBergenToast(context, ButikkCopy.a1_butikk_kurv_feil);
       return false;
     }
   }

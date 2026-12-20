@@ -79,6 +79,8 @@ abstract final class ButikkCopy {
   static String get a1_butikk_feil_title => _t('Fikk ikke hentet butikken', 'Could not load the store');
   static String get a1_butikk_feil_text => _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
   static String get a1_butikk_feil_cta => _t('Prøv igjen', 'Try again');
+  // V3-P9-01: adding to the basket failed (network / server), instead of the API helper's raw text.
+  static String get a1_butikk_kurv_feil => _t('Fikk ikke lagt den i kurven. Sjekk nettet og prøv igjen.', 'Could not add it to your basket. Check your connection and try again.');
 
   /// V1-SW-02: «Levering … ⌄» with nothing from this store in the basket.
   static String get a1_butikk_tid_tom =>
