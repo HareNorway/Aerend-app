@@ -11,6 +11,7 @@ import 'a3_scaffold.dart';
 import 'mork_rad.dart' show MorkBryter;
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import 'package:aerend_customer/screens/bergen/kit/bergen_prov_igjen.dart';
 
 /// Notifications plan Step 7: «Varsler» under Meg — every notification type the customer can get, from the server
 /// (`GET api/customer/notification-prefs`), so a new type shows up without an app release. CRITICAL and the types
@@ -104,7 +105,24 @@ class _VarslerInnstScreenState extends State<VarslerInnstScreen> {
       child: _laster
           ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
           : p == null
-          ? Padding(padding: const EdgeInsets.all(16), child: Text(VarslerInnstCopy.tomt, key: const Key('varsler-innst-tomt'), style: inter(13, color: lys ? LysPalett.brod : Colors.white)))
+          // V3-P9-05: the failure line gets a retry (it was text only).
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(VarslerInnstCopy.tomt, key: const Key('varsler-innst-tomt'), style: inter(13, color: lys ? LysPalett.brod : Colors.white)),
+                  const SizedBox(height: 14),
+                  BergenProvIgjen(
+                    key: const Key('v3_vi_prov_igjen'),
+                    onTap: () {
+                      setState(() => _laster = true);
+                      unawaited(_hent());
+                    },
+                  ),
+                ],
+              ),
+            )
           : Column(
               key: const Key('varsler-innst'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
