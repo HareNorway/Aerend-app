@@ -25,6 +25,7 @@ import '../meg/mork_rad.dart';
 import 'poeng_copy.dart';
 import '../kit/laster_skjerm.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../kit/bergen_prov_igjen.dart';
 import '../kit/laster_dra.dart';
 import '../../../ui/kit/kfolelse.dart';
 
@@ -62,11 +63,17 @@ class _LigaScreenState extends State<LigaScreen> {
     _load();
   }
 
+  /// V3-P9-10: no answer and no league shown yet — said, not «Ikke med ennå» / «Ingen klatrere» / a «Bli med» that
+  /// cannot work.
+  bool _feilet = false;
+
   Future<void> _load() async {
     final l = await a3Try(_api.league);
     if (!mounted) return;
     setState(() {
-      _league = l;
+      // A failed refresh keeps the board already on screen.
+      _league = l ?? _league;
+      _feilet = _league == null;
       _loading = false;
     });
     if (l != null) _nordlys(l);
@@ -213,6 +220,25 @@ class _LigaScreenState extends State<LigaScreen> {
                     height: 336 + dy,
                     child: _loading
                         ? _Natt(dy: dy, child: const SizedBox.shrink())
+                        : _feilet
+                        // The night sky with only the way back (no «Ikke med ennå» / «Bli med» that cannot work).
+                        ? _Natt(
+                            dy: dy,
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  left: 16,
+                                  top: 12 + dy,
+                                  child: Semantics(container: true, button: true, label: BergenCopy.tilbake, child: _GlassKnapp(
+                                    key: const Key('liga-tilbake'),
+                                    onTap: () => Navigator.of(context).maybePop(),
+                                    width: 40,
+                                    child: const AeIkon('M15 6l-6 6 6 6', size: 15, stroke: 2.2, color: Color(0xFFF5F3EF)),
+                                  )),
+                                ),
+                              ],
+                            ),
+                          )
                         : _Hode(
                             dy: dy,
                             plass: plass,
@@ -243,6 +269,20 @@ class _LigaScreenState extends State<LigaScreen> {
                       ],
                       child: _loading
                           ? const Center(child: CircularProgressIndicator(color: BergenTokens.mint))
+                          : _feilet
+                          ? Align(
+                              alignment: Alignment.topCenter,
+                              child: BergenLastFeil(
+                                key: const Key('v3-liga-feil'),
+                                knappKey: const Key('v3-liga-feil-cta'),
+                                tittel: A4MegCopy.v3_liga_feil,
+                                linje: A4MegCopy.v2_hylla_feil_text,
+                                onTap: () {
+                                  setState(() => _loading = true);
+                                  _load();
+                                },
+                              ),
+                            )
                           : BergenDraLaster(
                               // V3-P6: the design's pull (`scrollLaster`) here too.
                               onRefresh: _load,

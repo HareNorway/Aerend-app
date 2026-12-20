@@ -613,6 +613,10 @@ abstract final class A4MegCopy {
   // V2-NET-01: the shelf could not be read (offline, 5xx).
   static String get v2_hylla_feil_title => _t('Fikk ikke hentet premiehylla', 'Could not load the prize shelf');
   static String get v2_hylla_feil_text => _t('Sjekk nettet og prøv igjen.', 'Check your connection and try again.');
+  // V3-P9-10: lists that could not be read (no answer), not «none yet».
+  static String get v3_kv_feil => _t('Fikk ikke hentet kvitteringene', 'Could not load your receipts');
+  static String get v3_liga_feil => _t('Fikk ikke hentet ligaen', 'Could not load the league');
+  static String get v3_fav_feil => _t('Fikk ikke hentet favorittene', 'Could not load your favourites');
   static String get v2_hylla_feil_cta => _t('Prøv igjen', 'Try again');
   static String get a4_hylla_baat_linje => _t('Båten din legges i Vågen på Hjem, med navnet på skroget. Navnet blir sett over av et menneske før båten legges ut.', 'Your boat is placed in Vågen on Home, with the name on the hull. A person checks the name before the boat goes out.');
   static String get a4_hylla_baat_hint => _t('Gi båten et navn', 'Name the boat');

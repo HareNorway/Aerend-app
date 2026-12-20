@@ -30,7 +30,9 @@ import 'a3_services.dart';
 import 'bestill_igjen.dart';
 import 'bestillinger_screen.dart' show OhCopy;
 import 'meg_copy.dart';
+import 'meg_copy_a4.dart';
 import '../kit/laster_skjerm.dart';
+import '../kit/bergen_prov_igjen.dart';
 import '../kit/bergen_status_slor.dart';
 import '../kit/laster_dra.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
@@ -315,7 +317,9 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 24),
                                   child: Center(child: CircularProgressIndicator(color: context.aeM(Colors.white, LysPalett.fjord), strokeWidth: 2)),
                                 ),
-                              if (butikker.isEmpty && !_loading)
+                              if (butikker.isEmpty && !_loading && !_favs.loaded)
+                                _feil()
+                              else if (butikker.isEmpty && !_loading)
                                 _Tom(
                                   key: const Key('fav-butikker-tom'),
                                   tittel: FavTekst.ingenButikker,
@@ -357,6 +361,18 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
       ),
     );
   }
+
+  /// V3-P9-10: the list never came back (offline, 5xx) — said, not «Ingen favoritt… ennå».
+  Widget _feil() => BergenLastFeil(
+    key: const Key('v3-fav-feil'),
+    knappKey: const Key('v3-fav-feil-cta'),
+    tittel: A4MegCopy.v3_fav_feil,
+    linje: A4MegCopy.v2_hylla_feil_text,
+    onTap: () {
+      setState(() => _loading = true);
+      _last();
+    },
+  );
 
   /// The screen's own background, for the status-bar fade band.
   static Widget _bakgrunn(bool lys) => DecoratedBox(
@@ -670,6 +686,7 @@ class _FavoritterScreenState extends State<FavoritterScreen> {
           child: Center(child: CircularProgressIndicator(color: context.aeM(Colors.white, LysPalett.fjord), strokeWidth: 2)),
         );
       }
+      if (!_prod.loaded) return _feil();
       return _Tom(key: const Key('fav-produkter-tom'), tittel: FavTekst.ingenProdukter, linje: FavTekst.ingenProdukterLinje);
     }
     final sum = produkter.fold<double>(0, (a, p) => a + p.priceKr);

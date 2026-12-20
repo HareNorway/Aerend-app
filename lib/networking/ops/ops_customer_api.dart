@@ -577,9 +577,14 @@ class OpsCustomerApi {
   /// `GET /api/ops/customer/documents` (payments plan Step 5): the customer's
   /// numbered kvitteringer and kreditnotaer, newest first. Empty when offline
   /// or when documents are off.
-  Future<List<Map<String, dynamic>>> documents() async {
+  Future<List<Map<String, dynamic>>> documents() async => await documentsSvar() ?? const [];
+
+  /// V3-P9-10: [documents] that tells «no answer» (null: offline, 5xx) from
+  /// «none» ([]): the server always answers `{ok, documents}` when reached.
+  Future<List<Map<String, dynamic>>?> documentsSvar() async {
     final json = await _guarded(() => _get('${_base}documents'));
-    final list = json?['documents'];
+    if (json == null) return null;
+    final list = json['documents'];
     return list is List ? list.whereType<Map<String, dynamic>>().toList() : const [];
   }
 

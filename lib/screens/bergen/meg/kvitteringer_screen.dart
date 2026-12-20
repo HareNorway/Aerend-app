@@ -12,7 +12,9 @@ import '../kasse/kasse_copy.dart';
 import '../kit/bergen_kit.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_prov_igjen.dart';
 import '../kit/laster_dra.dart';
+import 'meg_copy_a4.dart';
 import '../../../ui/kit/kfolelse.dart';
 
 /// Payments plan Step 5 (spec v1.3 §5): Meg → «Kvitteringer» — every numbered
@@ -97,9 +99,22 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
   /// V3-P6: the design's pull (P6 off: Material's spinner, as before).
   Widget _dra(Widget liste) => KFolelse.dra ? BergenDraLaster(onRefresh: _hent, child: liste) : RefreshIndicator(onRefresh: _hent, child: liste);
 
+  /// V3-P9-10: no answer and nothing shown yet — say so, not «Ingen kvitteringer ennå».
+  bool _feilet = false;
+
   Future<void> _hent() async {
-    final list = await _api.documents();
-    if (mounted) setState(() => _docs = list.map(KvDokument.fra).whereType<KvDokument>().toList());
+    final list = await _api.documentsSvar();
+    if (!mounted) return;
+    setState(() {
+      // A failed refresh keeps the receipts already on screen.
+      if (list == null) {
+        _feilet = _docs == null || _docs!.isEmpty;
+        _docs ??= const [];
+        return;
+      }
+      _feilet = false;
+      _docs = list.map(KvDokument.fra).whereType<KvDokument>().toList();
+    });
   }
 
   Future<void> _apne(KvDokument d) async {
@@ -170,6 +185,20 @@ class _KvitteringerScreenState extends State<KvitteringerScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (docs.isEmpty && _feilet)
+              BergenLastFeil(
+                key: const Key('v3-kv-feil'),
+                knappKey: const Key('v3-kv-feil-cta'),
+                tittel: A4MegCopy.v3_kv_feil,
+                linje: A4MegCopy.v2_hylla_feil_text,
+                onTap: () {
+                  setState(() {
+                    _docs = null;
+                    _feilet = false;
+                  });
+                  _hent();
+                },
               )
             else if (docs.isEmpty)
               Text(

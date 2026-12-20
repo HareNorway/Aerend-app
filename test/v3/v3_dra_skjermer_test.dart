@@ -17,7 +17,7 @@ import '../a3/a3_fakes.dart';
 class _Kv extends OpsCustomerApi {
   int n = 0;
   @override
-  Future<List<Map<String, dynamic>>> documents() async {
+  Future<List<Map<String, dynamic>>?> documentsSvar() async {
     n++;
     return const [];
   }

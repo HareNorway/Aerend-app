@@ -17,7 +17,7 @@ class _Kunde extends OpsCustomerApi {
   final hentet = <int>[];
 
   @override
-  Future<List<Map<String, dynamic>>> documents() async => docs;
+  Future<List<Map<String, dynamic>>?> documentsSvar() async => docs;
 
   @override
   Future<List<int>?> documentPdf(int documentId) async {
