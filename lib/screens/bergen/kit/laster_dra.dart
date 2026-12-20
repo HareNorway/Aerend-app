@@ -157,6 +157,7 @@ class _BergenDraLasterState extends State<BergenDraLaster> with TickerProviderSt
   @override
   void dispose() {
     BergenDraLaster.demo.removeListener(_onDemo);
+    PerfTakt.slipp(_tikk);
     _tikk.dispose();
     _pop.dispose();
     _retur.dispose();
@@ -300,6 +301,8 @@ class _BergenDraLasterState extends State<BergenDraLaster> with TickerProviderSt
       // A hanging reload never holds the puck past 15s (the demo's «hold»
       // does, on purpose).
       if (ms >= 1600 && (_refreshFerdig || (ms >= 15000 && !_demoHold))) _ferdig(n);
+      // V3-P6 heat rule: the spin is status motion — at 30 fps on the takt when hot (the pull and the pop stay 60).
+      if (_fase == _Fase.oppdater && PerfTakt.paa) PerfTakt.etter(_tikk, TickerMode.getNotifier(context));
       return;
     }
     if (_fase == _Fase.ferdig) {
