@@ -53,6 +53,8 @@ import '../kit/kurv_fly.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../kit/bergen_bilde.dart';
 import '../kit/delivery_line.dart';
+import '../../common/auth/launch/lf_widgets.dart' show LfPress;
+import '../../../ui/kit/kfolelse.dart';
 
 /// The restaurant page (`erButikk` ≈L3035–3520 in `Ærend Kunde Bergen.dc.html`).
 ///
@@ -3061,8 +3063,9 @@ class _TilbudKort extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  GestureDetector(
+                  _trykkV3(
                     onTap: onOpen,
+                    scale: .97,
                     child: AspectRatio(
                       aspectRatio: 4 / 3,
                       child: ClipRRect(
@@ -3505,8 +3508,9 @@ class _MenuCard extends StatelessWidget {
                       right: 0,
                       top: -44 * s,
                       height: 128 * s,
-                      child: GestureDetector(
+                      child: _trykkV3(
                         onTap: onOpen,
+                        scale: .95,
                         // TestFlight 6: the picture `flyTilKurv` copies.
                         child: KurvFlyKilde(url: item.imageUrl, child: item.utsolgt ? ColorFiltered(colorFilter: _kGraa, child: _MenuBilde(item: item, mostOrdered: mostOrdered)) : _MenuBilde(item: item, mostOrdered: mostOrdered)),
                       ),
@@ -4380,10 +4384,11 @@ class ButikkKurvBar extends StatelessWidget {
                 ),
                 SizedBox(width: 8 * s),
                 Expanded(
-                  child: GestureDetector(
+                  child: _trykkV3(
                     key: const Key('a1_butikk_kurvbar_toggle'),
-                    behavior: HitTestBehavior.opaque,
                     onTap: onToggle,
+                    scale: .97,
+                    behavior: HitTestBehavior.opaque,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4712,3 +4717,10 @@ class _CartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CartPainter old) => old.spin != spin;
 }
+
+/// V3-P3-04…06: a store tap target that gives a little while held (LfPress scale, 120 ms; the haptic tick
+/// comes with it); with P3 off, the old plain GestureDetector.
+Widget _trykkV3({Key? key, required VoidCallback? onTap, required double scale, HitTestBehavior? behavior, required Widget child}) =>
+    KFolelse.trykk
+        ? LfPress(key: key, onTap: onTap, scale: scale, child: child)
+        : GestureDetector(key: key, behavior: behavior, onTap: onTap, child: child);
