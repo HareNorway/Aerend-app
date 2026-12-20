@@ -63,6 +63,7 @@ import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import '../../../data/points/points_models.dart';
+import '../kit/fane_topp.dart';
 
 /// `kurv` (L4973–5242 in `Ærend Kunde Bergen.dc.html`) at `/bergen/kurv`,
 /// tab 2 of the shell — rebuilt 1:1 on 2026-09-26.
@@ -363,12 +364,15 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   OpsCustomerApi get _customer => widget.customerApi ?? OpsCustomerApi();
 
   final ScrollController _rull = ScrollController();
+  late final VoidCallback _faneTopp;
   final GlobalKey _dorKey = GlobalKey();
   final GlobalKey _butikkKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
+    // V3-P11: a tap on the active tab takes this list to the top.
+    _faneTopp = FaneTopp.lytt(BergenTab.cart.index, _rull, () => context);
     // Onboarding Step 4: the `gebyr` / `fleks` / `adresse` marks (the fee sheet
     // is their action; the harness opens «Flere valg» with a door note).
     _door.addListener(_dorEndret);
@@ -492,6 +496,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     if (widget.embedded) {
       WidgetsBinding.instance.addPostFrameCallback((_) => kurvSkjulerNav.value = false);
     }
+    _faneTopp();
     _rull.dispose();
     _quoteTimer?.cancel();
     _gateTimer?.cancel();

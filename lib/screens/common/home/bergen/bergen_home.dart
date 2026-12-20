@@ -89,6 +89,7 @@ import '../../../bergen/kit/bergen_fav_heart.dart';
 import '../../../bergen/kit/laster_dra.dart';
 import '../../../../ui/kit/ae_haptic.dart';
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../../../bergen/kit/fane_topp.dart';
 
 // Hjem — the `erHjem` screen of "Ærend Kunde Bergen" (ROM style).
 //
@@ -162,6 +163,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   late final HomeBloc _bloc;
   final BergenStoreRepo _storeRepo = BergenStoreRepo();
   final ScrollController _scroll = ScrollController();
+  late final VoidCallback _faneTopp;
   Timer? _trackTimer;
   StreamSubscription<ApiResponse<HomeTrackOrderPojo>>? _trackSub;
 
@@ -315,6 +317,8 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    // V3-P11: a tap on the active tab takes this list to the top.
+    _faneTopp = FaneTopp.lytt(BergenTab.home.index, _scroll, () => context);
     BergenHome.hjemInn = false;
     // Points plan Step 7: «Ægil er klar til å seile» on the hero while an order's Fjordløpet session is open.
     LopetPort.sjekk();
@@ -836,6 +840,7 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
     _trackSub?.cancel();
     _adrSub?.cancel();
     _scroll.removeListener(_onScroll);
+    _faneTopp();
     _scroll.dispose();
     _bloc.dispose();
     super.dispose();

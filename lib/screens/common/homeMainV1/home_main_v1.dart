@@ -28,6 +28,8 @@ import '../../bergen/kit/server_banner.dart';
 import '../../../services/customer/client_flags.dart';
 import 'package:aerend_customer/theme/lys/modus_scope.dart';
 import 'package:aerend_customer/theme/lys/hjem_modus_show.dart';
+import '../../../ui/kit/kfolelse.dart';
+import '../../bergen/kit/fane_topp.dart';
 
 /// The Bergen shell: Hjem · Utforsk · Kurv · Meg behind the design's pill nav
 /// plus the round search orb (search field + Ægil pill, long-press → Ægil).
@@ -293,7 +295,11 @@ class HomeMainV1State extends State<HomeMainV1> {
               child: HjemHarness.probe('nav', BergenModusScope.fjord(child: BergenBottomNav(
                 modusAnkre: true,
                 index: selectedPos,
-                onTab: (i) => switchToTab(i),
+                onTab: (i) {
+                  // V3-P11: the tab you are on, tapped again: its list goes to the top.
+                  if (i == selectedPos && !sokOpen.value && KFolelse.faner) FaneTopp.send(i);
+                  switchToTab(i);
+                },
                 cartCount: badgeCountNotifier,
                 onSearch: (_) => _sokKey.currentState?.submit(),
                 onAegil: _openAegil,

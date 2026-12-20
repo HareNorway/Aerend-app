@@ -26,6 +26,8 @@ import '../kit/live_aerend.dart' show hjemLiveOrdre, liveLuftBunn;
 import '../onboarding/onb_tips.dart';
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/fane_topp.dart';
+import '../../common/home/bergen/bergen_nav.dart' show BergenTab;
 
 /// `utforsk` (L5456–5713 in `Ærend Kunde Launch.dc.html`, design px) — tab 1
 /// of the shell, and `/bergen/utforsk` (`?tab=fiske|pose`, `&fane=folger`).
@@ -90,6 +92,7 @@ class _UtforskScreenState extends State<UtforskScreen> {
   int _segDir = -1;
 
   final ScrollController _scroll = ScrollController();
+  late final VoidCallback _faneTopp;
   final GlobalKey<UtforskFeedTabState> _feedKey = GlobalKey<UtforskFeedTabState>();
 
   OpsCustomerApi get _api => widget.api ?? OpsCustomerApi();
@@ -97,6 +100,8 @@ class _UtforskScreenState extends State<UtforskScreen> {
   @override
   void initState() {
     super.initState();
+    // V3-P11: a tap on the active tab takes this list to the top.
+    _faneTopp = FaneTopp.lytt(BergenTab.explore.index, _scroll, () => context);
     // Points plan Step 7: the Fjordfiske segment reads «Fjordløpet» while a session is open.
     LopetPort.status.addListener(_lopEndret);
     LopetPort.sjekk();
@@ -143,6 +148,7 @@ class _UtforskScreenState extends State<UtforskScreen> {
     OnbRunde.instance.forbered.remove('poser');
     // Leaving Utforsk counts as having seen the feed.
     if (_posts.isNotEmpty) _feed.markSeen().catchError((_) {});
+    _faneTopp();
     _scroll.dispose();
     super.dispose();
   }

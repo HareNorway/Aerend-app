@@ -80,6 +80,7 @@ import '../../../theme/lys/modus_scope.dart';
 import '../lopet/lopet_copy.dart';
 import '../lopet/lopet_liste.dart';
 import '../../../data/points/velger_api.dart';
+import '../kit/fane_topp.dart';
 
 /// The threshold the design quotes for "Av · kreves over N kr". Ops decides the
 /// real one (an Ask of agil-1: policy `proof.value_threshold_ore`).
@@ -166,6 +167,8 @@ class _MegScreenBodyState extends State<MegScreenBody> {
   @override
   void initState() {
     super.initState();
+    // V3-P11: a tap on the active tab takes this list to the top.
+    _faneTopp = FaneTopp.lytt(BergenTab.me.index, _rull, () => context);
     // Onboarding Step 2: the tour's `poeng` step wants the points card collapsed first (`forbered`).
     OnbRunde.instance.forbered['poeng'] = () {
       if (mounted && _poengApen) setState(() => _poengApen = false);
@@ -196,6 +199,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
   }
 
   final ScrollController _rull = ScrollController();
+  late final VoidCallback _faneTopp;
 
   @override
   void dispose() {
@@ -205,6 +209,7 @@ class _MegScreenBodyState extends State<MegScreenBody> {
     OnbRunde.instance.forbered.remove('poeng');
     OnbRunde.instance.forbered.remove('ai');
     BergenFaneBytte.aktiv.removeListener(_faneVist);
+    _faneTopp();
     _rull.dispose();
     super.dispose();
   }
