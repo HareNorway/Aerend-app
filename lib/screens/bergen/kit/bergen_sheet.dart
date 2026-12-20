@@ -199,6 +199,10 @@ Future<T?> showBergenSheet<T>(
   BergenSheetHandle handle = BergenSheetHandle.close,
   bool onDark = false,
   double maxHeightFraction = .92,
+
+  /// V3-P5-K1: the sheet has a text field: it rides up on the keyboard
+  /// (as `showMegArk(tastatur:)`).
+  bool tastatur = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -215,16 +219,19 @@ Future<T?> showBergenSheet<T>(
       reverseCurve: OvE.synk,
       reverseDuration: BergenTokens.motion(context, kBolgeUt),
     ),
-    builder: (ctx) => SafeArea(
-      top: false,
-      child: BolgeArk(
-        radius: BergenTokens.radiusSheet,
-        mork: onDark,
-        child: BergenSheet(
-          handle: handle,
-          onDark: onDark,
-          onHandleTap: () => Navigator.of(ctx).maybePop(),
-          child: builder(ctx),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: tastatur ? MediaQuery.viewInsetsOf(ctx).bottom : 0),
+      child: SafeArea(
+        top: false,
+        child: BolgeArk(
+          radius: BergenTokens.radiusSheet,
+          mork: onDark,
+          child: BergenSheet(
+            handle: handle,
+            onDark: onDark,
+            onHandleTap: () => Navigator.of(ctx).maybePop(),
+            child: builder(ctx),
+          ),
         ),
       ),
     ),

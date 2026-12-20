@@ -336,10 +336,14 @@ Future<T?> showBergenArk<T>(
   BergenArkAction? primary,
   BergenArkAction? secondary,
   bool onDark = false,
+
+  /// V3-P5-K1: [body] has a text field; the sheet rides up on the keyboard.
+  bool tastatur = false,
 }) {
   return showBergenSheet<T>(
     context,
     onDark: onDark,
+    tastatur: tastatur,
     builder: (ctx) => BergenArk(
       title: title,
       subtitle: subtitle,

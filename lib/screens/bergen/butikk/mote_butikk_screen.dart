@@ -319,6 +319,7 @@ class _MoteButikkScreenState extends State<MoteButikkScreen> {
       context,
       title: ButikkCopy.a1_butikk_spor_butikken,
       subtitle: ButikkCopy.a1_butikk_storrelse_hint_generic,
+      tastatur: true,
       body: TextField(
         key: const Key('a1_butikk_spor_felt'),
         controller: controller,
