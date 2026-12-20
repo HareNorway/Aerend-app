@@ -214,7 +214,7 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
       if (innlegg != null) {
         HjemHarness.feedInnlegg = null;
         unawaited(Future<void>.delayed(const Duration(milliseconds: 1200), () {
-          if (mounted) openScreen(context, PostDetailScreen(postId: innlegg));
+          if (mounted) _tilInnlegg(innlegg);
         }));
       }
     } catch (_) {
@@ -379,7 +379,17 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
       BergenRoutes.push(context, '/bergen/butikk/${store.id}', arguments: {'name': store.name, 'from': 'feed'});
       return;
     }
-    openScreen(context, PostDetailScreen(postId: item.id));
+    _tilInnlegg(item.id);
+  }
+
+  /// V3-P4-01: a post opens on the Bergen Menisk like every other Bergen screen (it was the legacy
+  /// CupertinoPageRoute slide).
+  void _tilInnlegg(String id) {
+    if (KFolelse.delt) {
+      Navigator.of(context).push<void>(BergenRoutes.rute((_) => PostDetailScreen(postId: id)));
+      return;
+    }
+    openScreen(context, PostDetailScreen(postId: id));
   }
 
   /// TestFlight 6: anchored on the tapped share key (the whole tab, taller than the screen, made iOS 26 refuse it).
