@@ -38,6 +38,8 @@ import '../../../theme/lys/lys_palett.dart';
 import '../kit/del_trygt.dart';
 import '../kit/del_lenker.dart';
 import '../../../theme/lys/modus_scope.dart';
+import '../kit/bergen_skjelett.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 /// The Feed segment of Utforsk (`utfFeed`, L5466–5590 in `Ærend Kunde
 /// Launch.dc.html`, design px): the category orbs, the active-filter chip,
@@ -472,7 +474,14 @@ class UtforskFeedTabState extends State<UtforskFeedTab> {
       _orbRail(context),
       _filterRow(),
       if (_naer && widget.drift != null) FeedDriftNotice(note: widget.drift!),
-      if (items == null)
+      // V3-P1-03: two post placeholders (kit skeleton) instead of a spinner; the posts' own `UtfInn` entry follows.
+      if (items == null && KFolelse.skjelett)
+        const Padding(
+          key: Key('v3-feed-skjelett'),
+          padding: EdgeInsets.only(top: 12),
+          child: BergenSkjelettListe(hoyder: [480, 480], mellom: 14, radius: 24),
+        )
+      else if (items == null)
         const Padding(
           padding: EdgeInsets.only(top: 40),
           child: Center(child: CircularProgressIndicator(color: Color(0xFF5CE0B8))),
