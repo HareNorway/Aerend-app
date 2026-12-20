@@ -12,6 +12,7 @@ import 'mork_rad.dart' show MorkBryter;
 import '../../../theme/lys/lys_palett.dart';
 import '../../../theme/lys/modus_scope.dart';
 import 'package:aerend_customer/screens/bergen/kit/bergen_prov_igjen.dart';
+import '../../../ui/kit/kfolelse.dart';
 
 /// Notifications plan Step 7: «Varsler» under Meg — every notification type the customer can get, from the server
 /// (`GET api/customer/notification-prefs`), so a new type shows up without an app release. CRITICAL and the types
@@ -73,13 +74,43 @@ class _VarslerInnstScreenState extends State<VarslerInnstScreen> {
     });
   }
 
+  /// The newest save; an older answer arriving late never overwrites a newer switch.
+  int _skriv = 0;
+
+  /// [t] with push / sound changed (push on also clears a mute: the switch shows `push && not muted`).
+  static CusVarselType _med(CusVarselType t, {bool? push, bool? lyd, DateTime? Function()? demp}) => CusVarselType(
+        type: t.type,
+        cls: t.cls,
+        label: t.label,
+        alwaysOn: t.alwaysOn,
+        push: push ?? t.push,
+        inApp: t.inApp,
+        sound: lyd ?? t.sound,
+        mutedUntil: demp != null ? demp() : t.mutedUntil,
+        less: t.less,
+        promotional: t.promotional,
+      );
+
+  void _bytt(String type, CusVarselType Function(CusVarselType) f) {
+    final p = _p;
+    if (p == null) return;
+    setState(() => _p = CusVarselPrefs(types: [for (final x in p.types) x.type == type ? f(x) : x], marketing: p.marketing));
+  }
+
   Future<void> _sett(CusVarselType t, {bool? push, bool? lyd}) async {
+    // V3-P12: a preference switch moves at once (it waited for the server); a failed save puts back only the
+    // switch that was tapped, with the same «ikke lagret» toast. Preferences only — never money or order status.
+    final opt = KFolelse.optimistisk;
+    if (opt) _bytt(t.type, (x) => _med(x, push: push, lyd: lyd, demp: push == true ? () => null : null));
+    final n = ++_skriv;
     final p = await VarslerInnstScreen.kilde.lagre(t.type, push: push, lyd: lyd).catchError((_) => null);
     if (!mounted) return;
     if (p == null) {
+      if (opt) _bytt(t.type, (x) => _med(x, push: push != null ? t.push : null, lyd: lyd != null ? t.sound : null, demp: push != null ? () => t.mutedUntil : null));
       showBergenToast(context, BergenRoutes.ikkeLagret);
       return;
     }
+    if (opt && n != _skriv) return;
     setState(() => _p = CusVarselPrefs(types: p.types, marketing: _p?.marketing));
   }
 
