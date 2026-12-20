@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:aerend_customer/ui/kit/kfolelse.dart';
 import 'package:aerend_customer/data/feed/cloudinary_url.dart';
 import 'package:aerend_customer/data/feed/feed_media.dart';
 import 'package:aerend_customer/screens/bergen/kit/bergen_bilde.dart';
@@ -134,9 +135,15 @@ void main() {
       final i = BergenBilde.nett(url, fit: BoxFit.contain, alignment: const Alignment(0, -.2), width: 28, height: 64, errorBuilder: feil, gaplessPlayback: true, semanticLabel: 'Logo', excludeFromSemantics: true);
       expect((i.fit, i.alignment, i.width, i.height, i.errorBuilder, i.gaplessPlayback, i.semanticLabel, i.excludeFromSemantics), (BoxFit.contain, const Alignment(0, -.2), 28.0, 64.0, feil, true, 'Logo', true));
       final n = Image.network(url), b = BergenBilde.nett(url);
-      expect((b.fit, b.alignment, b.repeat, b.filterQuality, b.gaplessPlayback, b.isAntiAlias, b.matchTextDirection, b.excludeFromSemantics, b.frameBuilder, b.loadingBuilder),
-          (n.fit, n.alignment, n.repeat, n.filterQuality, n.gaplessPlayback, n.isAntiAlias, n.matchTextDirection, n.excludeFromSemantics, n.frameBuilder, n.loadingBuilder),
-          reason: 'the defaults are Image.network\'s: no fade, no placeholder');
+      expect((b.fit, b.alignment, b.repeat, b.filterQuality, b.gaplessPlayback, b.isAntiAlias, b.matchTextDirection, b.excludeFromSemantics, b.loadingBuilder),
+          (n.fit, n.alignment, n.repeat, n.filterQuality, n.gaplessPlayback, n.isAntiAlias, n.matchTextDirection, n.excludeFromSemantics, n.loadingBuilder),
+          reason: 'the defaults are Image.network\'s: no placeholder');
+      // V3-P2: the one difference is the 300 ms fade-in (P2 off: none, as Image.network).
+      expect(b.frameBuilder, BergenBilde.inn);
+      KFolelse.sett(const {'folP2': false}, ombygg: false);
+      final av = BergenBilde.nett(url);
+      KFolelse.sett(const {}, ombygg: false);
+      expect(av.frameBuilder, n.frameBuilder);
     });
 
     testWidgets('a picture that cannot be read shows the place\'s own fallback, as before', (t) async {

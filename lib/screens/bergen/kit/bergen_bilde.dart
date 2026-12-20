@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import '../../../data/feed/cloudinary_url.dart';
+import '../../../theme/bergen_tokens.dart';
+import '../../../ui/kit/kfolelse.dart';
 import 'bergen_perf.dart';
 
 /// Perf plan Step 7 (C7): the Bergen screens' network pictures.
@@ -64,7 +66,7 @@ abstract final class BergenBilde {
       Image(
         key: key,
         image: kilde(src, cacheWidth: cacheWidth, cacheHeight: cacheHeight),
-        frameBuilder: frameBuilder,
+        frameBuilder: frameBuilder ?? (KFolelse.bildeInn && !gaplessPlayback ? inn : null),
         loadingBuilder: loadingBuilder,
         errorBuilder: errorBuilder,
         semanticLabel: semanticLabel,
@@ -80,6 +82,20 @@ abstract final class BergenBilde {
         matchTextDirection: matchTextDirection,
         gaplessPlayback: gaplessPlayback,
       );
+
+  /// V3-P2: a picture that arrives from the network or the disk fades in over 300 ms `ease` (the design's plain
+  /// fade, `vkFade .3s ease`) instead of popping in; one already in memory (`wasSynchronouslyLoaded`) shows at
+  /// once, and Reduce Motion shows it at once. Not for `gaplessPlayback` (a swapped URL would fade the old picture
+  /// out) or a caller's own [ImageFrameBuilder]. The box is the same either way: no layout change.
+  static Widget inn(BuildContext context, Widget child, int? frame, bool wasSynchronouslyLoaded) {
+    if (wasSynchronouslyLoaded) return child;
+    return AnimatedOpacity(
+      opacity: frame == null ? 0 : 1,
+      duration: BergenTokens.motion(context, const Duration(milliseconds: 300)),
+      curve: Curves.ease,
+      child: child,
+    );
+  }
 
   /// The decode widths used for sized pictures, in device pixels (the CDN's steps: one picture, few variants).
   static const List<int> trinn = cloudinaryBreddeTrinn;
