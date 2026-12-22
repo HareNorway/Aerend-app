@@ -1519,7 +1519,8 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
               key: const Key('a1_aegil_rull'),
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
+              // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+              child: RepaintBoundary(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_ktx?.etikett case final e? when _steg == 'start' || _vcAktiv) ...[
@@ -1537,7 +1538,7 @@ class _AegilScreenState extends State<AegilScreen> implements AeHandling {
                     child: KeyedSubtree(key: ValueKey(_vcAktiv ? 'vc' : _steg), child: _innhold()),
                   ),
                 ],
-              ),
+              )),
             ),
           ),
         ],

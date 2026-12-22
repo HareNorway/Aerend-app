@@ -583,7 +583,8 @@ class _HjelpScreenState extends State<HjelpScreen> {
           // padding under this box; with .86 alone a long chat pushed the back key and title under the status bar).
           constraints: BoxConstraints(maxHeight: math.max(160.0, math.min(mq.size.height * .86, mq.size.height - mq.padding.top - 12 - (22 + math.max(bunn - 8, 0))))),
           child: SingleChildScrollView(
-            child: Column(
+            // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+            child: RepaintBoundary(child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -602,7 +603,7 @@ class _HjelpScreenState extends State<HjelpScreen> {
                   child: KeyedSubtree(key: ValueKey(_state), child: _body(context)),
                 ),
               ],
-            ),
+            )),
           ),
         ),
       ),

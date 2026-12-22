@@ -543,7 +543,8 @@ class _PanelKroppState extends State<_PanelKropp> {
                       key: const Key('a1_sporing_panel_rull'),
                       controller: widget.rull,
                       physics: const ClampingScrollPhysics(),
-                      child: kropp,
+                      // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                      child: RepaintBoundary(child: kropp),
                     ),
                   ),
                 ),
@@ -1448,7 +1449,8 @@ class SpDetaljerArk extends StatelessWidget {
                       child: SingleChildScrollView(
                         controller: _harnessRull(),
                         padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-                        child: detaljer ? _detaljer(t, o, navn, kode, butikk, adr, dato, klokke, total) : _sammendrag(t, o, adr, adrSub, klokke, total),
+                        // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                        child: RepaintBoundary(child: detaljer ? _detaljer(t, o, navn, kode, butikk, adr, dato, klokke, total) : _sammendrag(t, o, adr, adrSub, klokke, total)),
                       ),
                     ),
                   ],

@@ -478,7 +478,8 @@ class _AdrArkState extends State<_AdrArk> {
       child: SingleChildScrollView(
         physics: const ClampingScrollPhysics(),
         padding: EdgeInsets.fromLTRB(16, 0, 16, 22 + MediaQuery.paddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1)),
-        child: Column(
+        // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+        child: RepaintBoundary(child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GestureDetector(
@@ -517,7 +518,7 @@ class _AdrArkState extends State<_AdrArk> {
                 ),
               ),
           ],
-        ),
+        )),
       ),
     );
   }

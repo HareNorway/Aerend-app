@@ -76,13 +76,14 @@ class MegTorgSkjerm extends StatelessWidget {
                 // Debug: `megScroll` (design px) opens the list scrolled.
                 controller: kDebugMode && HjemHarness.megScroll != null ? ScrollController(initialScrollOffset: HjemHarness.megScroll! * MediaQuery.sizeOf(context).width / 390) : null,
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 130),
-                child: Stack(
+                // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                child: RepaintBoundary(child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     for (final g in glod) g._plassert(),
                     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
                   ],
-                ),
+                )),
               ),
             ),
           ),

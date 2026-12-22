@@ -2776,17 +2776,14 @@ class _Sheet extends StatelessWidget {
                   return false;
                 },
                 child: NotificationListener<ScrollNotification>(
-                onNotification: (n) {
-                  if (n.depth != 0) return false;
-                  if (n is ScrollStartNotification) BergenPerf.ruller.value = true;
-                  if (n is ScrollEndNotification) BergenPerf.ruller.value = false;
-                  return false;
-                },
+                // Scroll perf 2026-12-22: `BergenPerf.ruller` is set app-wide now (BergenRullVakt at the root).
+                onNotification: (n) => false,
                 child: SingleChildScrollView(
                   controller: controller,
                   // Bergen 29 Oct: the top belongs to the pull (`scrollLaster`).
                   physics: BergenDraLaster.physics,
-                  child: child,
+                  // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                  child: RepaintBoundary(child: child),
                 ),
               ),
               ),

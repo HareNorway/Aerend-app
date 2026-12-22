@@ -598,7 +598,8 @@ class _ProduktSheetState extends State<ProduktSheet> {
                       // it; with a photo the body starts 16 px down (the design's 4 px is for the cut-out dishes,
                       // which float inside the hero with room under them).
                       padding: EdgeInsets.fromLTRB(20 * s, ((item.imageUrl ?? d?.imageUrl ?? '').isNotEmpty ? 16 : 4) * s, 20 * s, 14 * s),
-                      child: Column(
+                      // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                      child: RepaintBoundary(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var i = 0; i < sections.length; i++) ...[
@@ -606,7 +607,7 @@ class _ProduktSheetState extends State<ProduktSheet> {
                             sections[i],
                           ],
                         ],
-                      ),
+                      )),
                     ),
                   ),
                 ),

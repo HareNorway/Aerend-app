@@ -75,7 +75,8 @@ class BergenArk extends StatelessWidget {
     final muted = onDark ? const Color(0xFFDCE9EC) : BergenTokens.inkSecondary;
 
     return SingleChildScrollView(
-      child: Column(
+      // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+      child: RepaintBoundary(child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -210,7 +211,7 @@ class BergenArk extends StatelessWidget {
               onPressed: primary!.onTap,
             ),
         ],
-      ),
+      )),
     );
   }
 }

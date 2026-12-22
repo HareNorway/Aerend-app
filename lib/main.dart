@@ -405,7 +405,8 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
               // Onboarding Step 1: Ægil-runden's layer over the whole app
               // (tabs and pushed screens alike), the prototype's `data-rt-lag`.
               child: BergenPerfScope(
-                child: Directionality(
+                // Scroll perf (owner 2026-12-22): decorative loops hold while any screen scrolls.
+                child: BergenRullVakt(child: Directionality(
                   textDirection: TextDirection.ltr,
                   // Idle slow-down (approved 2026-11-10): any touch, also on
                   // Ægil's layers, ends it at once. Translucent: it only
@@ -422,7 +423,7 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
                       child: ModusAvduk(child: Stack(children: [appChild, const BergenModusScope.fjord(child: OnbLag()), const BergenModusScope.fjord(child: OnbTipsLag())])),
                     ),
                   ),
-                ),
+                )),
               ),
             );
 

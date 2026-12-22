@@ -2088,7 +2088,8 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
       builder: (ctx, c) => SingleChildScrollView(
         key: const Key('lopet-slutt'),
         controller: _sluttScroll,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+        child: RepaintBoundary(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ConstrainedBox(
             constraints: BoxConstraints(minHeight: c.maxHeight),
             child: IntrinsicHeight(
@@ -2123,7 +2124,7 @@ class _LopetScreenState extends State<LopetScreen> with SingleTickerProviderStat
               for (var k = 0; k < detaljer.length; k++) ...[if (k > 0) const SizedBox(height: 10), detaljer[k]],
             ]),
           ),
-        ]),
+        ])),
       ),
     );
   }

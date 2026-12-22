@@ -918,7 +918,8 @@ class HurtigScreenState extends State<HurtigScreen> with WidgetsBindingObserver 
       child: SingleChildScrollView(
         controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 26),
-        child: Column(
+        // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+        child: RepaintBoundary(child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // «ÆGIL TAR HENSYN TIL» + Start på nytt, and the context chips.
@@ -977,7 +978,7 @@ class HurtigScreenState extends State<HurtigScreen> with WidgetsBindingObserver 
             if (_tenker) ...[const SizedBox(height: 14), const _Tenker()],
             if (_utkast != null) ...[const SizedBox(height: 14), _utkastKort()],
           ],
-        ),
+        )),
       ),
     );
   }

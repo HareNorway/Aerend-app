@@ -686,6 +686,15 @@ abstract final class BergenPerf {
   /// Perf plan: off-screen rest on/off (harness `hvile: false` for A/B).
   static bool hvilePaa = true;
 
+  /// Scroll perf (owner 2026-12-22: «remove all lagging in the app while scrolling»): a decorative loop (LfLoop,
+  /// OnbLoopClock — so BergenLoop and KatLoop too) holds its pose while a finger or its fling moves a scroll view
+  /// ([ruller], set app-wide by [BergenRullVakt]) and goes on from that same pose when it stops — what Hjem's hero
+  /// has done since the perf plan. Essential loops (spinners, progress) run on. False = loops tick through a scroll.
+  static bool rullHoldPaa = true;
+
+  /// [rullHoldPaa] for a loop: decorative, and a scroll is moving now.
+  static bool rullHold({required bool essential}) => rullHoldPaa && !essential && ruller.value;
+
   /// Heat plan Step 2 (harness `usynlig: false` for A/B): invisible work
   /// stops — the nav's hidden Ægil loop, resting loops' wake timers while
   /// their ticker is muted, rail turns on a hidden tab, Sporing / Hjem order
@@ -904,6 +913,62 @@ abstract final class BergenPerf {
 
 /// Puts [BergenPerf.tier] into the tree. Goes inside the reduced-motion
 /// `MediaQuery`, so it can tell a user's calm setting from low power mode.
+/// Scroll perf (owner 2026-12-22): sets [BergenPerf.ruller] for the whole app — true from the moment a finger moves
+/// any vertical scroll view until it and its fling come to rest (`UserScrollNotification` idle or the scroll's end).
+/// A scroll view that goes away mid-scroll is let go after a second without news.
+class BergenRullVakt extends StatefulWidget {
+  const BergenRullVakt({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<BergenRullVakt> createState() => _BergenRullVaktState();
+}
+
+class _BergenRullVaktState extends State<BergenRullVakt> {
+  final Set<BuildContext> _aktive = {};
+  Timer? _vakt;
+
+  void _sett() => BergenPerf.ruller.value = _aktive.isNotEmpty;
+
+  bool _paa(ScrollNotification n) {
+    final c = n.context;
+    if (c == null || n.metrics.axis != Axis.vertical) return false;
+    if (n is UserScrollNotification) {
+      if (n.direction == ScrollDirection.idle) {
+        _aktive.remove(c);
+      } else {
+        _aktive.add(c);
+      }
+    } else if (n is ScrollEndNotification) {
+      _aktive.remove(c);
+    } else if (_aktive.isEmpty) {
+      return false;
+    }
+    _aktive.removeWhere((x) => !x.mounted);
+    _vakt?.cancel();
+    _vakt = _aktive.isEmpty
+        ? null
+        : Timer(const Duration(seconds: 1), () {
+            _aktive.clear();
+            _sett();
+          });
+    _sett();
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _vakt?.cancel();
+    _aktive.clear();
+    BergenPerf.ruller.value = false;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(onNotification: _paa, child: widget.child);
+}
+
 class BergenPerfScope extends StatelessWidget {
   const BergenPerfScope({super.key, required this.child});
 

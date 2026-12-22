@@ -341,7 +341,8 @@ class _AutomatScreenState extends State<AutomatScreen> {
                         // The frame is 844 px with no status bar; below the real
                         // one the machine is fitted with one uniform scale (as
                         // Fjordfiske's frame is), so the pull key clears the nav.
-                        child: Transform.scale(
+                        // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                        child: RepaintBoundary(child: Transform.scale(
                           scale: ((h - top) / 844).clamp(.86, 1.0),
                           alignment: Alignment.topCenter,
                           child: Center(
@@ -365,7 +366,7 @@ class _AutomatScreenState extends State<AutomatScreen> {
                             ),
                           ),
                         ),
-                        ),
+                        )),
                       ),
                     ),
                   ),

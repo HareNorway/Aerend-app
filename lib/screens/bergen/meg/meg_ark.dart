@@ -404,14 +404,15 @@ class MegArk extends StatelessWidget {
                         padding: mork ? const EdgeInsets.fromLTRB(18, 8, 18, 8) : const EdgeInsets.fromLTRB(18, 0, 18, 8),
                         // V3-P5-R1: when the body grows or shrinks (a row added, a step's text), the sheet follows in
                         // 360 ms on the house curve instead of jumping (idle unless the size changes).
-                        child: KFolelse.ark
+                        // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                        child: RepaintBoundary(child: KFolelse.ark
                             ? AnimatedSize(
                                 duration: BergenTokens.motion(context, const Duration(milliseconds: 360)),
                                 curve: const Cubic(.2, .9, .3, 1),
                                 alignment: Alignment.topCenter,
                                 child: body,
                               )
-                            : body,
+                            : body),
                       ),
                     ),
                   if (fot != null) fot!,

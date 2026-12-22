@@ -113,6 +113,29 @@ class _LfLoopState extends State<LfLoop> with SingleTickerProviderStateMixin {
   late final PerfSov _sov = PerfSov(_ticker, onVaakn: _sovVaakn);
   Duration? _sovFra;
 
+  // Scroll perf (owner 2026-12-22): held while a scroll view moves ([BergenPerf.rullHold]). Stopping the ticker
+  // keeps its time in [_base], so the loop goes on from the pose it stopped at.
+  bool _holdt = false;
+  bool get _rullHold => BergenPerf.rullHold(essential: widget.essential);
+
+  void _rullet() {
+    if (!mounted) return;
+    if (_rullHold) {
+      if (_ticker.isActive) {
+        _base += _last;
+        _last = Duration.zero;
+        _ticker.stop();
+        _holdt = true;
+      }
+      return;
+    }
+    if (_holdt) {
+      _holdt = false;
+      if (!_reduce && _hvil == null && !_ticker.isActive) _start();
+    }
+    if (_hvil != null) _sjekk();
+  }
+
 
   /// Frozen test clock (harness `klokke`) set or changed: show that pose even
   /// before the next tick (a muted or resting loop would keep its old one).
@@ -129,6 +152,7 @@ class _LfLoopState extends State<LfLoop> with SingleTickerProviderStateMixin {
     BergenPerf.lfLoopsMounted++;
     if (BergenPerf.frysMs case final f?) _t.value = f;
     BergenPerf.frysVarsel.addListener(_frys);
+    BergenPerf.ruller.addListener(_rullet);
     if (kDebugMode) BergenPerf.debugLoops[context] = () => _ticker.isActive && !_ticker.muted;
     _ticker = createTicker(_onTick);
   }
@@ -159,6 +183,11 @@ class _LfLoopState extends State<LfLoop> with SingleTickerProviderStateMixin {
 
   // A restart from a rest or a hold: onto the takt's next frame if it is on.
   void _start() {
+    // Scroll perf: not while a scroll moves; [_rullet] starts it when the scroll stops.
+    if (_rullHold) {
+      _holdt = true;
+      return;
+    }
     if (PerfTakt.paa && _dekor) {
       PerfTakt.start(_ticker, TickerMode.getNotifier(context));
     } else {
@@ -179,6 +208,8 @@ class _LfLoopState extends State<LfLoop> with SingleTickerProviderStateMixin {
 
   void _sjekk() {
     if (!mounted || _reduce || _ticker.muted) return;
+    // Scroll perf: no on-screen checks while a scroll moves; one when it stops.
+    if (_rullHold) return;
     if (BergenPerf.utenforSkjerm(context)) return;
     _vaakn();
   }
@@ -233,7 +264,11 @@ class _LfLoopState extends State<LfLoop> with SingleTickerProviderStateMixin {
       }
       _t.value = widget.frozenMs;
     } else if (!_ticker.isActive && _hvil == null && !_sov.sover) {
-      _ticker.start();
+      if (_rullHold) {
+        _holdt = true;
+      } else {
+        _ticker.start();
+      }
     }
   }
 
@@ -247,6 +282,7 @@ class _LfLoopState extends State<LfLoop> with SingleTickerProviderStateMixin {
   void dispose() {
     BergenPerf.lfLoopsMounted--;
     BergenPerf.frysVarsel.removeListener(_frys);
+    BergenPerf.ruller.removeListener(_rullet);
     if (kDebugMode) BergenPerf.debugLoops.remove(context);
     _sov.avbryt();
     _vekk.stopp();

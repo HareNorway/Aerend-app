@@ -85,7 +85,8 @@ class A3Scaffold extends StatelessWidget {
                   Expanded(
                     child: SingleChildScrollView(
                       padding: padding,
-                      child: child,
+                      // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                      child: RepaintBoundary(child: child),
                     ),
                   ),
                 ],

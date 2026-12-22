@@ -262,7 +262,33 @@ class _OnbLoopClockState extends State<OnbLoopClock>
   final Stopwatch _local = Stopwatch()..start();
 
   double get _now =>
-      BergenPerf.frysMs ?? (widget.shared ? OnbLoopClock._app : _local).elapsedMicroseconds / 1000.0;
+      BergenPerf.frysMs ??
+      (widget.shared ? OnbLoopClock._app.elapsedMicroseconds / 1000.0 : _local.elapsedMicroseconds / 1000.0 - _holdtMs);
+
+  // Scroll perf (owner 2026-12-22): held while a scroll view moves ([BergenPerf.rullHold]); the time held is taken
+  // off the local clock, so the loop goes on from the pose it stopped at. A shared clock (the onboarding sea) and an
+  // essential loop never hold.
+  double _holdtMs = 0;
+  double? _holdFra;
+  bool get _rullHold => !widget.shared && BergenPerf.rullHold(essential: widget.essential);
+
+  void _rullet() {
+    if (!mounted) return;
+    if (_rullHold) {
+      if (_ticker.isActive) {
+        _ticker.stop();
+        _holdFra ??= _local.elapsedMicroseconds / 1000.0;
+      }
+      return;
+    }
+    final fra = _holdFra;
+    if (fra != null) {
+      _holdFra = null;
+      _holdtMs += _local.elapsedMicroseconds / 1000.0 - fra;
+      if (!_reduce && !_hviler && !_ticker.isActive) _start();
+    }
+    if (_hviler) _sjekk();
+  }
 
   // Perf plan: off the screen the loop stops ticking (no frame, no
   // rebuild); its stopwatch clock keeps running, so it resumes at the pose
@@ -283,6 +309,7 @@ class _OnbLoopClockState extends State<OnbLoopClock>
   void initState() {
     super.initState();
     BergenPerf.frysVarsel.addListener(_frys);
+    BergenPerf.ruller.addListener(_rullet);
     BergenPerf.onbLoopsMounted++;
     if (kDebugMode) BergenPerf.debugLoops[context] = () => _ticker.isActive && !_ticker.muted;
     _t.value = _now;
@@ -302,6 +329,11 @@ class _OnbLoopClockState extends State<OnbLoopClock>
 
   // A restart from a rest or a hold: onto the takt's next frame if it is on.
   void _start() {
+    // Scroll perf: not while a scroll moves; [_rullet] starts it when the scroll stops.
+    if (_rullHold) {
+      _holdFra ??= _local.elapsedMicroseconds / 1000.0;
+      return;
+    }
     if (PerfTakt.paa && _dekor) {
       PerfTakt.start(_ticker, TickerMode.getNotifier(context));
     } else {
@@ -320,6 +352,8 @@ class _OnbLoopClockState extends State<OnbLoopClock>
 
   void _sjekk() {
     if (!mounted || _reduce || _ticker.muted) return;
+    // Scroll perf: no on-screen checks while a scroll moves (it would be held anyway); one when it stops.
+    if (_rullHold) return;
     if (BergenPerf.utenforSkjerm(context)) return;
     _vaakn();
   }
@@ -354,7 +388,11 @@ class _OnbLoopClockState extends State<OnbLoopClock>
       if (_hviler) _vaakn();
       if (_sov.sover) _sov.avbryt();
     } else if (!_ticker.isActive && !_hviler && !_sov.sover) {
-      _ticker.start();
+      if (_rullHold) {
+        _holdFra ??= _local.elapsedMicroseconds / 1000.0;
+      } else {
+        _ticker.start();
+      }
     }
   }
 
@@ -368,6 +406,7 @@ class _OnbLoopClockState extends State<OnbLoopClock>
   void dispose() {
     BergenPerf.onbLoopsMounted--;
     BergenPerf.frysVarsel.removeListener(_frys);
+    BergenPerf.ruller.removeListener(_rullet);
     if (kDebugMode) BergenPerf.debugLoops.remove(context);
     _sov.avbryt();
     _vekk.stopp();

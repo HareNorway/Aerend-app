@@ -1340,7 +1340,8 @@ class _PostViserState extends State<_PostViser> {
                 child: SingleChildScrollView(
                   key: const Key('a1_bp_viser'),
                   padding: const EdgeInsets.fromLTRB(12, 2, 12, 120),
-                  child: Column(
+                  // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+                  child: RepaintBoundary(child: Column(
                     children: [
                       for (var i = 0; i < _poster.length; i++)
                         Padding(
@@ -1358,7 +1359,7 @@ class _PostViserState extends State<_PostViser> {
                           ),
                         ),
                     ],
-                  ),
+                  )),
                 ),
               ),
             ],

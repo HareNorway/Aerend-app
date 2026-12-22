@@ -524,16 +524,19 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                 controller: _scroll,
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.only(bottom: 180 * s),
-                child: Column(
+                // Scroll perf (owner 2026-12-22): the page is one layer; a scroll frame moves it instead of repainting
+                // every dish card of the menu.
+                child: RepaintBoundary(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ModusStatusMork(child: _Hero(
+                    // Scroll perf: the hero's boat, steam and water repaint only the hero, not the menu under it.
+                    ModusStatusMork(child: RepaintBoundary(child: _Hero(
                       store: store,
                       kitchen: _kitchenText,
                       bareHenting: _bareHenting,
                       onBack: () => Navigator.of(context).maybePop(),
                       perKjop: _perKjop,
-                    )),
+                    ))),
                     Transform.translate(
                       offset: Offset(0, -22 * s),
                       child: _CreamCard(
@@ -642,7 +645,7 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
                       ),
                     ),
                   ],
-                ),
+                )),
               ),
               if (_mini && hasCart)
                 Positioned(
@@ -957,7 +960,20 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  // Scroll perf (owner 2026-12-22): a scroll that starts on the hero lets go of the tilt (the design's
+  // `pointercancel`) instead of rebuilding the hero on every pointer move of the scroll.
+  bool _rullSlapp = false;
+
   void _move(PointerEvent e) {
+    if (!mounted) return;
+    if (e is PointerDownEvent) _rullSlapp = false;
+    if (BergenPerf.ruller.value) {
+      if (!_rullSlapp) {
+        _rullSlapp = true;
+        _release();
+      }
+      return;
+    }
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final l = box.globalToLocal(e.position);
@@ -971,6 +987,7 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
   }
 
   void _release() {
+    if (!mounted) return;
     _tiltFra = _tilt;
     _lysFra = _lys;
     _back.forward(from: 0);
@@ -1003,8 +1020,8 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
             Listener(
               onPointerDown: _move,
               onPointerMove: _move,
-              onPointerUp: (_) => _release(),
-              onPointerCancel: (_) => _release(),
+              onPointerUp: (_) => _rullSlapp ? null : _release(),
+              onPointerCancel: (_) => _rullSlapp ? null : _release(),
               child: Transform(
                 alignment: Alignment.center,
                 transform: katPerspektiv(900)
@@ -3341,7 +3358,9 @@ class _Grid extends StatelessWidget {
     );
   }
 
-  Widget _card(BergenMenuItem item, int n) => _KortInn(anim: inn, i: n, child: _card0(item, n));
+  // Scroll perf: each dish its own layer (as a ListView would), so a dish's bobbing photo or floating «+» repaints
+  // that dish only.
+  Widget _card(BergenMenuItem item, int n) => RepaintBoundary(child: _KortInn(anim: inn, i: n, child: _card0(item, n)));
 
   Widget _card0(BergenMenuItem item, int n) {
     final kort = KurvFlyKort(child: InsightsTap(element: 'store.menu_card', withPosition: true, child: _MenuCard(

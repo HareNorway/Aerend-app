@@ -229,7 +229,8 @@ class _SupportChatState extends State<_SupportChat> {
           key: const Key('a1_hjelp_chat_traad'),
           controller: _scroll,
           padding: const EdgeInsets.only(bottom: 4),
-          child: Column(
+          // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+          child: RepaintBoundary(child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (i, m) in s.meldinger.indexed) ...[if (i > 0) const SizedBox(height: 8), _ChatMelding(key: ValueKey('m$i'), m: m)],
@@ -253,7 +254,7 @@ class _SupportChatState extends State<_SupportChat> {
                 ),
               ],
             ],
-          ),
+          )),
         ),
       ),
       if (chips.isNotEmpty) ...[

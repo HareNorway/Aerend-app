@@ -243,7 +243,8 @@ class _KledeSheetState extends State<KledeSheet> {
           Flexible(
             child: SingleChildScrollView(
               key: const Key('a1_butikk_klede_rull'),
-              child: _content(context, s, item, o, d, colourName, images, selectedSize, selectedQty, selectedStock),
+              // Scroll perf (owner 2026-12-22): the content is one layer; a scroll frame moves it, nothing repaints.
+              child: RepaintBoundary(child: _content(context, s, item, o, d, colourName, images, selectedSize, selectedQty, selectedStock)),
             ),
           ),
           SizedBox(height: 16 * s),

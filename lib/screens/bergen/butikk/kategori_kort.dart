@@ -11,6 +11,7 @@ import '../kit/bergen_lagring.dart' show BergenLagringLive;
 import '../kit/bergen_motion.dart';
 import '../sok/sok_oversikt.dart' show SokIkon;
 import 'package:aerend_customer/screens/bergen/kit/css_decoration.dart';
+import '../kit/bergen_perf.dart';
 
 // ── Kategori cards (L6048–6120, `butikkListe` / `produktListe`) ─────────────
 // Cream cards that float in 3D (`bm3Svev`), follow the finger (`bmTiltMove`),
@@ -209,7 +210,20 @@ class _KatSvevKortState extends State<KatSvevKort>
     super.dispose();
   }
 
+  // Scroll perf (owner 2026-12-22): once the page takes the finger for a scroll (the browser's `pointercancel` in the
+  // design), the card lets go of the press and the tilt and stops following the finger — no setState per pointer
+  // move through the whole scroll. A card scrolled out of the list may still get the finger's moves: not mounted.
+  bool _rullSlapp = false;
+
   void _flytt(PointerEvent e) {
+    if (!mounted) return;
+    if (BergenPerf.ruller.value) {
+      if (!_rullSlapp) {
+        _rullSlapp = true;
+        _slipp();
+      }
+      return;
+    }
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final l = box.globalToLocal(e.position);
@@ -223,6 +237,7 @@ class _KatSvevKortState extends State<KatSvevKort>
   }
 
   void _slipp() {
+    if (!mounted) return;
     _tiltFra = _tilt;
     _lysFra = _lys;
     _tilbake.forward(from: 0);
@@ -234,12 +249,13 @@ class _KatSvevKortState extends State<KatSvevKort>
     final innhold = RepaintBoundary(child: widget.builder(context, _lys));
     return Listener(
       onPointerDown: (e) {
+        _rullSlapp = false;
         setState(() => _ned = true);
         _flytt(e);
       },
       onPointerMove: _flytt,
-      onPointerUp: (_) => _slipp(),
-      onPointerCancel: (_) => _slipp(),
+      onPointerUp: (_) => _rullSlapp ? null : _slipp(),
+      onPointerCancel: (_) => _rullSlapp ? null : _slipp(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
