@@ -252,6 +252,11 @@ class HomeMainV1State extends State<HomeMainV1> {
                       234,
                       HjemHarness.probe('live', HjemLiveAerend(
                         data: ordre.data,
+                        // The finished pill's ✕: gone for good for this order (design `liveAvsluttet`).
+                        onLukk: () {
+                          liveLukket.add(ordre.orderId);
+                          hjemLiveOrdre.value = null;
+                        },
                         onTap: (deler) {
                           // `liveApne`: Sporing grows out of the pill, its pieces flying in.
                           final navn = '/bergen/sporing/${ordre.orderId}';

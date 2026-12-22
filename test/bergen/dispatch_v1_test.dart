@@ -730,6 +730,41 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('delivered: the pill turns «Levert!» with the ✓ and the ✕; the ✕ closes it for good, the pill still opens Sporing', (tester) async {
+      _frame(tester);
+      addTearDown(() {
+        hjemLiveOrdre.value = null;
+        liveLukket.clear();
+      });
+      // On its way (3/4), as the phone showed after Sporing closed.
+      hjemLiveOrdre.value = (orderId: 801, data: const HjemLiveData(stadie: 2, restSek: 300));
+      liveFraSporing(801, OpsTracking.fromJson({'order_id': 801, 'mode': 'delivery', 'state': 'delivered', 'stage': 3}));
+      expect(hjemLiveOrdre.value!.data.stadie, 3);
+      // Another order's tracking never touches the pill.
+      liveFraSporing(999, OpsTracking.fromJson({'order_id': 999, 'mode': 'delivery', 'state': 'cancelled', 'stage': 0}));
+      expect(hjemLiveOrdre.value!.orderId, 801);
+
+      var apnet = 0, lukket = 0;
+      await tester.pumpWidget(_app(MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(.5)),
+        child: Scaffold(body: Center(child: HjemLiveAerend(data: hjemLiveOrdre.value!.data, onTap: (_) => apnet++, onLukk: () => lukket++))),
+      )));
+      await tester.pump();
+      // Finished: the badge is the ✓ (design), the time row «Levert!».
+      expect(find.text('✓'), findsOneWidget);
+      expect(find.text('Levert!'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('live-lukk')));
+      expect((lukket, apnet), (1, 0), reason: 'the ✕ closes, it does not open Sporing');
+      await tester.tap(find.text('Levert!'));
+      expect(apnet, 1, reason: 'the rest of the pill still opens Sporing');
+      await tester.pumpWidget(const SizedBox());
+
+      // Closed: a later tracking for that order does not bring the pill back.
+      liveLukket.add(801);
+      liveFraSporing(801, OpsTracking.fromJson({'order_id': 801, 'mode': 'delivery', 'state': 'delivered', 'stage': 3}));
+      expect(hjemLiveOrdre.value, isNull);
+    });
+
     testWidgets('V1-HJ-07: a late order\'s pill stops at «00:45 snart!», never «00:00»', (tester) async {
       _frame(tester);
       Widget pille(HjemLiveData d) => _app(MediaQuery(data: const MediaQueryData(textScaler: TextScaler.linear(.5)), child: Scaffold(body: Center(child: HjemLiveAerend(key: UniqueKey(), data: d, onTap: (_) {})))));

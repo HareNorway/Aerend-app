@@ -366,9 +366,27 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       final t = r.data;
       final id = t?.orderId ?? 0;
       if (id == 0) {
-        hjemLiveOrdre.value = null;
+        // The order left the active list. Delivered → the finished pill («Levert!», 4/4, the ✕), which stays until
+        // the customer closes it (design `liveFerdig`); anything else ends the pill. The pill stood at 3/4 until it
+        // vanished at the next poll (phone test 2026-12-22).
+        final cur = hjemLiveOrdre.value;
+        if (cur == null || cur.data.stadie >= 3) return;
+        final forrige = cur.orderId;
+        OpsCustomerApi().tracking(forrige).then((json) {
+          if (!mounted || hjemLiveOrdre.value?.orderId != forrige) return;
+          final tr = OpsTracking.fromJson(json);
+          if (tr.isDelivered) {
+            liveFraSporing(forrige, tr);
+          } else {
+            hjemLiveOrdre.value = null;
+          }
+        }).catchError((_) {
+          if (mounted && hjemLiveOrdre.value?.orderId == forrige) hjemLiveOrdre.value = null;
+        });
         return;
       }
+      // Closed with the finished pill's ✕: not again.
+      if (liveLukket.contains(id)) return;
       // Dispatch v1.1 (guide §7): an order called off for want of a courier has ended — no pill for it again.
       if (_avlysteOrdre.contains(id)) {
         if (hjemLiveOrdre.value?.orderId == id) hjemLiveOrdre.value = null;

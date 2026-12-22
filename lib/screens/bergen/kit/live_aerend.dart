@@ -80,6 +80,34 @@ abstract final class _LiveCopy {
 /// (null when there is none); the shell shows the pill from it.
 final ValueNotifier<({int orderId, HjemLiveData data})?> hjemLiveOrdre = ValueNotifier(null);
 
+/// Orders whose finished pill the customer closed with its ✕ (design `liveLukkFn` → `liveAvsluttet`): never shown
+/// again in this session.
+final Set<int> liveLukket = <int>{};
+
+/// The pill follows the order's own tracking (Sporing's refresh, Hjem's poll): the stage, and at delivered the
+/// finished pill — «Levert!» / «Hentet!», full ring, the ✕ — which stays until the customer closes it (design
+/// `liveFerdig`). A cancelled order ends the pill. Only the order the pill shows is touched.
+void liveFraSporing(int orderId, OpsTracking t) {
+  final cur = hjemLiveOrdre.value;
+  if (cur == null || cur.orderId != orderId) return;
+  if (t.isCancelled || liveLukket.contains(orderId)) {
+    hjemLiveOrdre.value = null;
+    return;
+  }
+  final ferdig = t.isDelivered || t.stage >= 3;
+  hjemLiveOrdre.value = (
+    orderId: orderId,
+    data: HjemLiveData(
+      stadie: ferdig ? 3 : t.stage,
+      restSek: ferdig ? 0 : cur.data.restSek,
+      henting: t.isPickup,
+      klar: !ferdig && !t.isPickup && t.state == 'ready',
+      fase: ferdig ? null : cur.data.fase,
+      sporing: t,
+    ),
+  );
+}
+
 /// How far up from the screen's bottom a tab's scroll must end so its last
 /// row clears the live pill (V1-U-02): the pill's top in the shell
 /// (`home_main_v1`: the nav floor + 76 + its 64) and 14 of air. The design
@@ -99,12 +127,15 @@ abstract final class BergenMotion {
 }
 
 class HjemLiveAerend extends StatefulWidget {
-  const HjemLiveAerend({super.key, required this.data, required this.onTap});
+  const HjemLiveAerend({super.key, required this.data, required this.onTap, this.onLukk});
 
   final HjemLiveData data;
 
   /// Opens Sporing; gets the pill's pieces to fly in ([LiveFlukt]).
   final void Function(List<LiveDel> deler) onTap;
+
+  /// The finished pill's ✕ (design `liveLukkFn`): closes the pill; the rest of the pill still opens Sporing.
+  final VoidCallback? onLukk;
 
   @override
   State<HjemLiveAerend> createState() => _HjemLiveAerendState();
@@ -480,7 +511,12 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  RepaintBoundary(key: _kPil, child: SizedBox(
+                                  // The finished pill's ✕ closes it (design `liveLukkFn`, its own tap over the pill's).
+                                  GestureDetector(
+                                    key: const Key('live-lukk'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: ferdig ? widget.onLukk : null,
+                                    child: RepaintBoundary(key: _kPil, child: SizedBox(
                                     width: 36,
                                     height: 39,
                                     child: Stack(
@@ -522,7 +558,7 @@ class _HjemLiveAerendState extends State<HjemLiveAerend> {
                                         ),
                                       ],
                                     ),
-                                  )),
+                                  ))),
                                 ],
                               ),
                             ),

@@ -46,6 +46,7 @@ import '../hjelp/support.dart' show SupportOrdre, SupportStore;
 import '../hjem/hjem_harness.dart';
 import '../kit/bergen_kit.dart';
 import '../kit/bergen_skjelett.dart';
+import '../kit/live_aerend.dart' show liveFraSporing;
 import '../../../ui/kit/kfolelse.dart';
 import '../../../theme/lys/modus_scope.dart';
 import 'bud_chat_ark.dart';
@@ -528,6 +529,9 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         json = {...json, 'state': snap.state, 'stage': SpLive.steg(snap, fallback: (json['stage'] as num?)?.toInt() ?? 0)};
       }
       final next = OpsTracking.fromJson(json);
+      // Hjem's live pill follows this screen's tracking: closing Sporing on a delivered order shows «Levert!» at
+      // once, not the last «På vei» until Hjem's next poll.
+      liveFraSporing(_id, next);
       // Points plan Step 7: the order snapshot's Fjordløpet session drives every entry point (LopetPort).
       LopetPort.fraSporing(_id, next.raw['game']);
       // Points plan Step 8: Fjordløpet runs waiting on the phone go now (the order's points follow at delivered).
