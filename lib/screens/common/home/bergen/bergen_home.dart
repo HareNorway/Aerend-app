@@ -17,6 +17,7 @@ import '../../../deliveryService/home/ds_home.dart';
 import '../../../deliveryService/home/ds_home_store_list_pojo.dart';
 import '../../../deliveryService/storeDetail/store_detail.dart';
 import '../../../../networking/ops/ops_customer_api.dart';
+import '../../../../networking/ops/ops_butikk_api.dart';
 import '../../../bergen/sporing/hjelp_sheet.dart';
 import '../../../bergen/utforsk/utforsk_screen.dart';
 import '../../../bergen/kasse/kjop_sekvens.dart' show KjopBekreftetScreen;
@@ -1841,6 +1842,13 @@ class _BergenHomeState extends State<BergenHome> with WidgetsBindingObserver {
       _comingSoon();
       return;
     }
+    // Owner 2026-12-22: a product with something to choose opens in its store with its sheet.
+    if (await OpsButikkApi().trengerArk(productId)) {
+      if (!mounted) return;
+      BergenRoutes.push(context, '/bergen/butikk/$storeId', arguments: {'name': name, 'product_id': '$productId'});
+      return;
+    }
+    if (!mounted) return;
     if (!await showGuestLoginSheet(
       context,
       prompt: GuestLoginPrompt.checkout,

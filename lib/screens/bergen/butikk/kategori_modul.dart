@@ -186,6 +186,7 @@ class KatButikkModul extends StatelessWidget {
     required this.provd,
     required this.onTap,
     required this.onLegg,
+    this.onVare,
     this.frakt,
     this.fraktGratis = false,
     this.ratingKort,
@@ -207,6 +208,10 @@ class KatButikkModul extends StatelessWidget {
 
   /// «+»: a real cart line; true when it landed (the mint check for 1.6 s).
   final Future<bool> Function(KatModulVare v) onLegg;
+
+  /// Owner, phone test 2026-12-22: a product tile opens the product's sheet on this page; null keeps the old behaviour
+  /// (the card's tap opens the store).
+  final void Function(KatModulVare v)? onVare;
   final String? frakt;
   final bool fraktGratis;
   final String? ratingKort;
@@ -287,6 +292,7 @@ class KatButikkModul extends StatelessWidget {
                           seHeleMenyen: seHeleMenyen,
                           onSlutt: onTap,
                           onLegg: onLegg,
+                          onVare: onVare,
                         ),
                       ],
                     ),
@@ -510,7 +516,7 @@ class _Puls extends StatelessWidget {
 // ── The rail ────────────────────────────────────────────────────────────────
 
 class _Rail extends StatefulWidget {
-  const _Rail({super.key, required this.butikkId, required this.nr, required this.kolonner, required this.antallTx, required this.seHeleMenyen, required this.onSlutt, required this.onLegg});
+  const _Rail({super.key, required this.butikkId, required this.nr, required this.kolonner, required this.antallTx, required this.seHeleMenyen, required this.onSlutt, required this.onLegg, this.onVare});
   final int butikkId;
   final int nr;
   final List<KatModulKolonne> kolonner;
@@ -518,6 +524,7 @@ class _Rail extends StatefulWidget {
   final String seHeleMenyen;
   final VoidCallback onSlutt;
   final Future<bool> Function(KatModulVare v) onLegg;
+  final void Function(KatModulVare v)? onVare;
 
   @override
   State<_Rail> createState() => _RailState();
@@ -695,6 +702,7 @@ class _RailState extends State<_Rail> with SingleTickerProviderStateMixin {
                         par: ((senter - _x - W / 2) * .045).clamp(-k.w * s * .07, k.w * s * .07),
                         lagt: _lagt.contains(k.fliser[i].id),
                         onLegg: () => _legg(k.fliser[i]),
+                        onApne: widget.onVare == null ? null : () => widget.onVare!(k.fliser[i]),
                         bobDelayMs: -((i * 1.3 + widget.nr) % 4) * 1000,
                         rolig: rolig,
                       ),
@@ -828,6 +836,7 @@ class _Flis extends StatelessWidget {
     required this.par,
     required this.lagt,
     required this.onLegg,
+    this.onApne,
     required this.bobDelayMs,
     required this.rolig,
   });
@@ -837,6 +846,9 @@ class _Flis extends StatelessWidget {
   final double w, h, par;
   final bool lagt;
   final VoidCallback onLegg;
+
+  /// Owner, phone test 2026-12-22: a tap on the tile opens the product's sheet here (the «+» still adds at once).
+  final VoidCallback? onApne;
   final double bobDelayMs;
   final bool rolig;
 
@@ -933,8 +945,10 @@ class _Flis extends StatelessWidget {
     // the tile — photo, pill blur and all — from one raster; composited over
     // the page it gives the same pixels. Icon tiles float (`bmFlyt`) under
     // the pill, so they stay live. The margin covers the tile's shadows.
-    if (!foto) return flis;
-    return BergenBakt(margin: EdgeInsets.fromLTRB(16 * s, 16 * s, 16 * s, 40 * s), child: flis);
+    final tegnet = foto ? BergenBakt(margin: EdgeInsets.fromLTRB(16 * s, 16 * s, 16 * s, 40 * s), child: flis) : flis;
+    if (onApne == null) return tegnet;
+    // The tile's own tap wins over the card's (which opens the store); the «+» inside is its own target.
+    return GestureDetector(key: ValueKey('kat-flis-apne-${v.id}'), behavior: HitTestBehavior.opaque, onTap: onApne, child: tegnet);
   }
 }
 

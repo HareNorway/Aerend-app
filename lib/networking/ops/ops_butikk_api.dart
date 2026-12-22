@@ -145,6 +145,29 @@ class OpsButikkApi {
     return null;
   }
 
+  /// Products already checked for [trengerArk] this session (product id → has choices).
+  static final Map<int, bool> _harValg = {};
+
+  /// Owner, phone test 2026-12-22: a «+» on a product with something to choose (Gyros Bowl's «Velg Kjøtt», a size, a
+  /// colour) opens the product sheet instead of adding it blind. [kjent] is what the menu row already says (a size or a
+  /// colour must be chosen). A failed read is not remembered and adds as before (false): «+» never gets stuck.
+  Future<bool> trengerArk(int productId, {bool kjent = false}) async {
+    if (kjent) return true;
+    final husket = _harValg[productId];
+    if (husket != null) return husket;
+    if (productId == 0) return false;
+    try {
+      final r = await optionsResult(productId).timeout(const Duration(seconds: 3));
+      if (r.failed) return false;
+      return _harValg[productId] = r.value?.harValg ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Tests: forget what [trengerArk] learned.
+  static void glemValg() => _harValg.clear();
+
   /// [options] for the product sheet: a failed request is `failed`, so the
   /// sheet can show an error with retry instead of a product without choices.
   Future<ButikkResult<BergenProductOptions>> optionsResult(int productId) async {

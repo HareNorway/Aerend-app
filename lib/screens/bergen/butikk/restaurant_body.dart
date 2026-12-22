@@ -334,6 +334,12 @@ class RestaurantButikkBodyState extends State<RestaurantButikkBody> with TickerP
     // Bug-10: already in the basket — one more at once (the stepper's +), no round trip before the number moves.
     final linje = _lines.where((l) => l.productId == item.id).lastOrNull;
     if (linje != null) return _plusLine(linje);
+    // Owner 2026-12-22: a product with something to choose opens its sheet; «+» never adds it without the choice.
+    if (await widget.api.trengerArk(item.id, kjent: item.hasSizes || item.hasColours)) {
+      if (mounted) open(item);
+      return;
+    }
+    if (!mounted) return;
     final ok = await BergenCart.add(
       context,
       storeId: item.storeId,

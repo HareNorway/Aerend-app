@@ -1836,6 +1836,17 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                   arguments: {'product_id': '${p.productId}'},
                 ),
                 onAdd: () async {
+                  // Owner 2026-12-22: an offer with something to choose opens in its store with its sheet.
+                  if (await OpsButikkApi().trengerArk(p.productId)) {
+                    if (!context.mounted) return;
+                    BergenRoutes.push(
+                      context,
+                      '/bergen/butikk/${p.storeId}',
+                      arguments: {'product_id': '${p.productId}'},
+                    );
+                    return;
+                  }
+                  if (!context.mounted) return;
                   final ok = await BergenCart.add(
                     context,
                     storeId: p.storeId,

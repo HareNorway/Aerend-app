@@ -255,6 +255,22 @@ class _ProduktSheetState extends State<ProduktSheet> {
       showBergenToast(context, ButikkCopy.a1_butikk_utsolgt_naa);
       return;
     }
+    // Owner 2026-12-22: «Ofte med» with something to choose opens its own sheet over this one.
+    if (await widget.api.trengerArk(m.id, kjent: m.hasSizes || m.hasColours)) {
+      if (!mounted) return;
+      await showProduktSheet(
+        context,
+        item: m,
+        api: widget.api,
+        customerApi: widget.customerApi,
+        readyMinutes: widget.readyMinutes,
+        storeName: widget.storeName,
+        leveringMin: widget.leveringMin,
+        from: widget.from,
+      );
+      return;
+    }
+    if (!mounted) return;
     final ok = await BergenCart.add(
       context,
       storeId: m.storeId,

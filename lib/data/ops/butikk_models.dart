@@ -338,6 +338,9 @@ class BergenProductOptions {
   /// The size × colour grid (`variants`), empty for a hand-made product.
   final List<BergenCell> cells;
 
+  /// Something to choose (a choice group, a size or a colour): «+» opens the product sheet first (owner, 2026-12-22).
+  bool get harValg => groups.any((g) => g.options.isNotEmpty) || sizes.isNotEmpty || colours.isNotEmpty;
+
   /// The grid cell for a size in a colour, if the product has a grid.
   BergenCell? cell(String? size, String? colour) {
     final s = (size ?? '').toLowerCase(), c = (colour ?? '').toLowerCase();

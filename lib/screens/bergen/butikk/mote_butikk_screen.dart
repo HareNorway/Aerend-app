@@ -275,10 +275,12 @@ class _MoteButikkScreenState extends State<MoteButikkScreen> {
   // ── actions ──────────────────────────────────────────────────────────────
 
   Future<void> _add(BergenMenuItem item) async {
-    if (item.hasSizes || item.hasColours) {
-      _open(item);
+    // Owner 2026-12-22: anything to choose (not only a size or a colour) goes through the sheet.
+    if (await widget.api.trengerArk(item.id, kjent: item.hasSizes || item.hasColours)) {
+      if (mounted) _open(item);
       return;
     }
+    if (!mounted) return;
     final ok = await BergenCart.add(
       context,
       storeId: item.storeId,

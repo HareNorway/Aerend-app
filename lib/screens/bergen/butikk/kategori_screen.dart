@@ -35,6 +35,9 @@ import '../../../networking/ops/ops_kasse_api.dart';
 import '../../../data/ops/kasse_models.dart';
 import '../kit/bergen_cart.dart';
 import 'kategori_utstilling.dart';
+import 'klede_sheet.dart';
+import 'produkt_sheet.dart';
+import '../../../data/ops/butikk_models.dart';
 import '../kit/laster_skjerm.dart';
 import '../kit/laster_dra.dart';
 import '../onboarding/onb_tips.dart';
@@ -468,6 +471,14 @@ class _KategoriScreenState extends State<KategoriScreen> {
   /// The card's «+» (`leggTil`): a real line, then the count from the cart.
   Future<void> _leggProdukt(KatProduktVis p) async {
     if (p.storeId == 0 || p.id == 0) return;
+    // Owner 2026-12-22: the first one of a product with something to choose goes through its sheet (one more of a
+    // line already in the basket is the stepper's).
+    if (!_kurv.containsKey(p.id) && await _api.trengerArk(p.id)) {
+      if (mounted) await _visVare(p.storeId, p.id, p.butikk);
+      if (mounted) await _lastKurv();
+      return;
+    }
+    if (!mounted) return;
     final ok = await BergenCart.add(context, storeId: p.storeId, productId: p.id, stille: _kurv.containsKey(p.id));
     if (ok) await _lastKurv();
   }
@@ -509,8 +520,16 @@ class _KategoriScreenState extends State<KategoriScreen> {
     );
   }
 
-  /// The rail's «+»: a real cart line (the design's `leggTil`).
-  Future<bool> _leggModul(KatModulVare v) => BergenCart.add(context, storeId: v.storeId, productId: v.id);
+  /// The rail's «+»: a real cart line (the design's `leggTil`) — or, for a product with something to choose, its sheet
+  /// (owner 2026-12-22; false = no «lagt» tick, the sheet says it).
+  Future<bool> _leggModul(KatModulVare v) async {
+    if (await _api.trengerArk(v.id)) {
+      if (mounted) await _visVare(v.storeId, v.id, _butikkInfo[v.storeId]?.name ?? '');
+      return false;
+    }
+    if (!mounted) return false;
+    return BergenCart.add(context, storeId: v.storeId, productId: v.id);
+  }
 
   static String? _ratingKort(dynamic r) {
     final v = double.tryParse('${r ?? ''}') ?? 0;
@@ -592,15 +611,51 @@ class _KategoriScreenState extends State<KategoriScreen> {
     );
   }
 
-  /// A product opens its store with the product sheet on top.
-  void _openProduct(KatProduktVis p) {
-    if (p.storeId == 0) return;
-    BergenRoutes.pushOr(
-      context,
-      '/bergen/butikk/${p.storeId}',
-      arguments: {'name': p.butikk, 'product_id': '${p.id}', 'from': 'category'},
-      orElse: () => showBergenToast(context, BergenRoutes.kommerSnart),
-    );
+  /// A product (the Produkter tab) opens its sheet here, over the category (owner, phone test 2026-12-22).
+  void _openProduct(KatProduktVis p) => unawaited(_visVare(p.storeId, p.id, p.butikk));
+
+  /// The stores read for a product sheet on this page (the menu, the kind, the delivery minutes).
+  final Map<int, BergenStoreInfo> _butikkInfo = {};
+  bool _aapnerVare = false;
+
+  /// Owner, phone test 2026-12-22: a product in a store's preview (or on the Produkter tab) opens the product sheet
+  /// right here — the store page's own sheet (`showProduktSheet`, the Klede sheet for a fashion store) — instead of
+  /// jumping to the store. The store's logo and header still open the store. A store that cannot be read falls back to
+  /// the old way: the store with the product's sheet on top.
+  Future<void> _visVare(int storeId, int productId, String storeName) async {
+    if (storeId == 0 || _aapnerVare) return;
+    _aapnerVare = true;
+    try {
+      final store = _butikkInfo[storeId] ?? await _api.store(storeId, categoryHint: _slug);
+      if (!mounted) return;
+      final item = store?.allItems.where((i) => i.id == productId).firstOrNull;
+      if (store == null || item == null) {
+        BergenRoutes.pushOr(
+          context,
+          '/bergen/butikk/$storeId',
+          arguments: {'name': storeName, 'product_id': '$productId', 'from': 'category'},
+          orElse: () => showBergenToast(context, BergenRoutes.kommerSnart),
+        );
+        return;
+      }
+      _butikkInfo[storeId] = store;
+      if (store.kind == BergenStoreKind.fashion) {
+        await showKledeSheet(context, item: item, api: _api, brand: item.categoryName);
+      } else {
+        await showProduktSheet(
+          context,
+          item: item,
+          api: _api,
+          customerApi: _customer,
+          readyMinutes: store.deliveryMinutes,
+          storeName: store.name,
+          leveringMin: store.deliveryMinutes,
+          from: 'category',
+        );
+      }
+    } finally {
+      _aapnerVare = false;
+    }
   }
 
   void _askAegil(String intent) {
@@ -1169,6 +1224,7 @@ class _KategoriScreenState extends State<KategoriScreen> {
               seHeleMenyen: _slot == 0 ? KatModulCopy.seHeleMenyen : KatModulCopy.seAlleVarer,
               onTap: () => _openStore(list[n].storeId ?? 0, list[n].storeName ?? ''),
               onLegg: _leggModul,
+              onVare: (v) => unawaited(_visVare(v.storeId, v.id, list[n].storeName ?? '')),
             ),
             ),
           ),
