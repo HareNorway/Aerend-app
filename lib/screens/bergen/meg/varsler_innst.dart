@@ -6,6 +6,8 @@ import '../../../networking/ops/cus_api.dart';
 import '../../../utils/shared_pref_utill.dart';
 import '../../common/auth/launch/lf_css.dart';
 import '../kit/bergen_routes.dart';
+import '../kit/ae_primitiver.dart' show AeKnappPille;
+import '../kit/bergen_ark.dart' show showBergenArk;
 import '../kit/bergen_toast.dart';
 import 'a3_scaffold.dart';
 import 'mork_rad.dart' show MorkBryter;
@@ -269,26 +271,35 @@ abstract final class NtfSamtykke {
     }
     markerSpurt();
     if (!context.mounted) return false;
-    final svar = await showModalBottomSheet<bool>(
-      context: context,
-      // Lys (not in the design): the sheet `--lys-ark`, `--lys-tittel` / `--lys-sekundar` text.
-      backgroundColor: context.lys ? LysPalett.ark : const Color(0xFF0E2F3A),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            key: const Key('ntf-samtykke'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(tittel, style: inter(17, weight: FontWeight.w800, color: ctx.lys ? LysPalett.tittel : Colors.white)),
-              const SizedBox(height: 8),
-              Text(tekst, style: inter(13, color: ctx.lys ? LysPalett.sekundar : const Color(0xFFDCE9EC), height: 1.4)),
-              const SizedBox(height: 16),
-              FilledButton(key: const Key('ntf-samtykke-ja'), onPressed: () => Navigator.pop(ctx, true), child: const Text(ja)),
-              TextButton(key: const Key('ntf-samtykke-nei'), onPressed: () => Navigator.pop(ctx, false), child: const Text(nei)),
-            ],
-          ),
+    // Owner, phone test 2026-12-23: the app's own sheet and pill, not Material's lavender FilledButton / TextButton.
+    // No design exists for this question; it is the Ark sheet every branch uses (title, text, the orange CTA pill).
+    final morkt = !context.lys;
+    final svar = await showBergenArk<bool>(
+      context,
+      title: tittel,
+      subtitle: tekst,
+      onDark: morkt,
+      body: Builder(
+        builder: (ctx) => Column(
+          key: const Key('ntf-samtykke'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 4),
+            AeKnappPille(key: const Key('ntf-samtykke-ja'), label: ja, onPressed: () => Navigator.pop(ctx, true)),
+            const SizedBox(height: 6),
+            GestureDetector(
+              key: const Key('ntf-samtykke-nei'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pop(ctx, false),
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  child: Text(nei, style: inter(14, weight: FontWeight.w700, color: morkt ? const Color(0xFFDCE9EC) : LysPalett.sekundar)),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
