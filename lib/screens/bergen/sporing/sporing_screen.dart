@@ -1671,7 +1671,8 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
                 // Dispatch v3 Step 7 (guide §5): «Ny tid» beside the time block (the design's mint dot) — snapshot or old payload.
                 merke: switch (live?.nyTidChip()) {
                   final String c => _NyTidMerke(tekst: c),
-                  null => live == null && ingen.nyTid && s < 2 && !hent ? _NyTidMerke(tekst: SporingCopy.dsp_chip_ny_tid) : null,
+                  // Partner Self-Delivery v2.1 §8.3: the store's own time at «Kjør» ends after the promise.
+                  null => (live == null && ingen.nyTid && s < 2 && !hent) || (t.butikkNyTid && s == 2) ? _NyTidMerke(tekst: SporingCopy.dsp_chip_ny_tid) : null,
                 },
               ),
               if (live != null && (liveMin != null || liveChips.isNotEmpty)) ...[

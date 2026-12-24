@@ -78,6 +78,9 @@ class OpsTracking {
   /// Partner Self-Delivery v2.1 §9: an Ærend courier took over an order the store was to deliver.
   bool get budTokOver => !isPartner && !isPickup && raw['actor_reason'] == 'store_request';
 
+  /// v2.1 §8.3: the store is on its way and its own time ends after the promise (`new_time`): «Ny tid» by the time block.
+  bool get butikkNyTid => isPartner && !isPickup && raw['new_time'] == true;
+
   /// v2.1 §12: the store whose driver gets the tip; null for a courier's order, and for every order from before v2.1.
   String? get egenButikk => isPartner && raw['actor_reason'] != null ? store?.name : null;
   bool get isDelivered => state == 'delivered';

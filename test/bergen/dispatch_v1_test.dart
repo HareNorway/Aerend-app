@@ -1022,5 +1022,30 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     });
+
+    // v2.1 §8.3: the store's minutes at «Kjør» do not replace the promise; a time that ends after it is «Ny tid».
+    testWidgets('tracking of an own delivery on its way: «Ny tid» only when the store\'s time ends after the promise', (tester) async {
+      _frame(tester);
+      final naa = DateTime.now();
+      final p = {
+        'order_id': 42, 'state': 'picked_up', 'stage': 2, 'stage_label': 'På vei', 'mode': 'delivery', 'delivery_actor': 'partner', 'actor_reason': 'default',
+        'delivered_by_label': 'Bryggeloftet', 'store': {'name': 'Bryggeloftet'},
+        'promised_start': naa.add(const Duration(minutes: 40)).toIso8601String(), 'promised_end': naa.add(const Duration(minutes: 45)).toIso8601String(),
+      };
+      expect(OpsTracking.fromJson({...p, 'new_time': true}).butikkNyTid, isTrue);
+      expect(OpsTracking.fromJson(p).butikkNyTid, isFalse);
+      expect(OpsTracking.fromJson({...p, 'new_time': true, 'delivery_actor': 'aerend_courier'}).butikkNyTid, isFalse);
+      for (final (senere, funn) in [(true, findsOneWidget), (false, findsNothing)]) {
+        final q = {...p, 'new_time': senere};
+        await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 42, api: _Customer([q]), preloaded: OpsTracking.fromJson(q), poll: false, showMap: false)));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byKey(const Key('dsp-sp-ny-tid')), funn);
+        expect(find.text('Ny tid'), funn);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
   });
 }
