@@ -1023,6 +1023,27 @@ void main() {
       }
     });
 
+    // Design guide §7.6: Ægil's line becomes the same sentence, and it stays until På vei.
+    testWidgets('tracking after a request: Ægil says «Et Ærend-bud leverer bestillingen.» until På vei', (tester) async {
+      _frame(tester);
+      prefSetBool('pd_bud_tar_over_42', true);
+      final p = {'order_id': 42, 'state': 'accepted', 'stage': 1, 'stage_label': 'Tilberedes', 'mode': 'delivery', 'delivery_actor': 'aerend_courier', 'actor_reason': 'store_request', 'delivered_by_label': 'Bud', 'store': {'name': 'Bryggeloftet'}};
+      for (final (q, funn) in [
+        (p, findsWidgets),
+        ({...p, 'state': 'ready', 'stage_label': 'Klar · budet henter'}, findsWidgets),
+        ({...p, 'state': 'picked_up', 'stage': 2, 'stage_label': 'På vei'}, findsNothing),
+        ({...p, 'actor_reason': 'default'}, findsNothing),
+      ]) {
+        await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 42, api: _Customer([q]), preloaded: OpsTracking.fromJson(q), poll: false, showMap: false)));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Et Ærend-bud leverer bestillingen.'), funn, reason: '${q['state']} ${q['actor_reason']}');
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     // v2.1 §8.3: the store's minutes at «Kjør» do not replace the promise; a time that ends after it is «Ny tid».
     testWidgets('tracking of an own delivery on its way: «Ny tid» only when the store\'s time ends after the promise', (tester) async {
       _frame(tester);

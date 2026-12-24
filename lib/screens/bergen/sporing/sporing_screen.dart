@@ -1403,7 +1403,10 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       _ => null,
     } ??
         (ingen.aktiv ? SporingCopy.dsp_ingen_bud_aegil : null) ??
-        (hent && ingen.hentetSelv && s < 2 && !t.isCancelled ? SporingCopy.dsp_henter_selv(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk) : null);
+        (hent && ingen.hentetSelv && s < 2 && !t.isCancelled ? SporingCopy.dsp_henter_selv(faseButikk.isEmpty ? SporingCopy.a1_sporing_Butikken : faseButikk) : null) ??
+        // Partner Self-Delivery v2.1 (design guide §7.6): after a courier took the store's delivery over, Ægil says the
+        // same sentence as the short message, until På vei.
+        (t.budTokOver && s < 2 && !t.isCancelled ? '${SporingCopy.budTarOver}.' : null);
     final lines = SporingCopy.lines(
       hent,
       kode: hent && t.deliveryCode != null,
