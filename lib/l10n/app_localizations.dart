@@ -16873,6 +16873,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You have not been charged.'**
   String get ops_dispatch_not_charged;
+
+  /// No description provided for @ops_kasse_lev_sub_butikk.
+  ///
+  /// In en, this message translates to:
+  /// **'{butikk} delivers to your door.'**
+  String ops_kasse_lev_sub_butikk(Object? butikk);
+
+  /// No description provided for @ops_kasse_lev_middag_line_butikk.
+  ///
+  /// In en, this message translates to:
+  /// **'The food is made fresh for {kl}'**
+  String ops_kasse_lev_middag_line_butikk(Object? kl);
+
+  /// No description provided for @ops_kasse_beskjed_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'A note for the driver'**
+  String get ops_kasse_beskjed_sjafor;
+
+  /// No description provided for @ops_kasse_dor_del_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the door note with the driver'**
+  String get ops_kasse_dor_del_sjafor;
+
+  /// No description provided for @ops_kasse_dor_felt_label_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'A note for the driver about the door'**
+  String get ops_kasse_dor_felt_label_sjafor;
+
+  /// No description provided for @ops_kasse_dor_lagret_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · the driver sees your note'**
+  String get ops_kasse_dor_lagret_sjafor;
+
+  /// No description provided for @ops_kasse_dor_ingen_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'No note for the driver'**
+  String get ops_kasse_dor_ingen_sjafor;
+
+  /// No description provided for @ops_kasse_dor_delt_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'The door note is shared with the driver · can be turned off'**
+  String get ops_kasse_dor_delt_sjafor;
+
+  /// No description provided for @ops_kasse_dor_ikke_delt_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'The door note is not shared with the driver'**
+  String get ops_kasse_dor_ikke_delt_sjafor;
+
+  /// No description provided for @ops_kasse_kode_over_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'Required for orders over {kr} kr · the driver must see your code'**
+  String ops_kasse_kode_over_sjafor(Object? kr);
+
+  /// No description provided for @ops_kasse_kode_under_sjafor.
+  ///
+  /// In en, this message translates to:
+  /// **'The driver hands it to you only · never at the door'**
+  String get ops_kasse_kode_under_sjafor;
+
+  /// No description provided for @ops_kasse_tips_title_butikk.
+  ///
+  /// In en, this message translates to:
+  /// **'Give {butikk} a little extra?'**
+  String ops_kasse_tips_title_butikk(Object? butikk);
+
+  /// No description provided for @ops_kasse_tips_line_butikk.
+  ///
+  /// In en, this message translates to:
+  /// **'Every krone goes to {butikk}.'**
+  String ops_kasse_tips_line_butikk(Object? butikk);
+
+  /// No description provided for @ops_kasse_tips_rad_butikk.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip for {butikk}'**
+  String ops_kasse_tips_rad_butikk(Object? butikk);
+
+  /// No description provided for @ops_sporing_bud_tar_over.
+  ///
+  /// In en, this message translates to:
+  /// **'An Ærend courier delivers the order'**
+  String get ops_sporing_bud_tar_over;
 }
 
 class _AppLocalizationsDelegate

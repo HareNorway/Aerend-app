@@ -28,6 +28,9 @@ abstract final class SporingCopy {
   static String get a1_sporing_butikken_paa_vei => languages.ops_sporing_butikken_paa_vei;
   static String a1_sporing_levert_av(String s) => languages.ops_sporing_levert_av(s);
   static String a1_sporing_leveres_av(String s) => languages.ops_sporing_leveres_av(s);
+
+  /// Partner Self-Delivery v2.1 §9: an Ærend courier took over the store's delivery; said once for the order.
+  static String get budTarOver => languages.ops_sporing_bud_tar_over;
   static String get a1_sporing_levert_for_tiden => languages.ops_sporing_levert_for_tiden;
   static String a1_sporing_levert_min_for(int m) => _t('Levert · ${minutterOrd(m)} før tiden', 'Delivered · ${minutterOrd(m)} early');
   static String get a1_sporing_avbestilt => languages.ops_sporing_avbestilt;

@@ -9631,4 +9631,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ops_dispatch_not_charged => 'You have not been charged.';
+
+  @override
+  String ops_kasse_lev_sub_butikk(Object? butikk) {
+    return '$butikk delivers to your door.';
+  }
+
+  @override
+  String ops_kasse_lev_middag_line_butikk(Object? kl) {
+    return 'The food is made fresh for $kl';
+  }
+
+  @override
+  String get ops_kasse_beskjed_sjafor => 'A note for the driver';
+
+  @override
+  String get ops_kasse_dor_del_sjafor => 'Share the door note with the driver';
+
+  @override
+  String get ops_kasse_dor_felt_label_sjafor =>
+      'A note for the driver about the door';
+
+  @override
+  String get ops_kasse_dor_lagret_sjafor => 'Saved · the driver sees your note';
+
+  @override
+  String get ops_kasse_dor_ingen_sjafor => 'No note for the driver';
+
+  @override
+  String get ops_kasse_dor_delt_sjafor =>
+      'The door note is shared with the driver · can be turned off';
+
+  @override
+  String get ops_kasse_dor_ikke_delt_sjafor =>
+      'The door note is not shared with the driver';
+
+  @override
+  String ops_kasse_kode_over_sjafor(Object? kr) {
+    return 'Required for orders over $kr kr · the driver must see your code';
+  }
+
+  @override
+  String get ops_kasse_kode_under_sjafor =>
+      'The driver hands it to you only · never at the door';
+
+  @override
+  String ops_kasse_tips_title_butikk(Object? butikk) {
+    return 'Give $butikk a little extra?';
+  }
+
+  @override
+  String ops_kasse_tips_line_butikk(Object? butikk) {
+    return 'Every krone goes to $butikk.';
+  }
+
+  @override
+  String ops_kasse_tips_rad_butikk(Object? butikk) {
+    return 'Tip for $butikk';
+  }
+
+  @override
+  String get ops_sporing_bud_tar_over => 'An Ærend courier delivers the order';
 }

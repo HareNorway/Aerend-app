@@ -1500,7 +1500,10 @@ class KurvEndreRad extends StatelessWidget {
 /// and the dark track whose white thumb springs between 0 / 15 / 25 / 40 kr
 /// (`.45s cubic-bezier(.34,1.56,.64,1)`); it rises in on `stigOpp`.
 class KurvTips extends StatelessWidget {
-  const KurvTips({super.key, required this.tip, required this.onTip, this.egetController, this.onEget});
+  const KurvTips({super.key, required this.tip, required this.onTip, this.egetController, this.onEget, this.butikk});
+
+  /// Partner Self-Delivery v2.1: the store that delivers, and gets the tip; null = an Ærend courier.
+  final String? butikk;
 
   final int tip;
   final ValueChanged<int> onTip;
@@ -1548,11 +1551,11 @@ class KurvTips extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        KasseCopy.a1_kasse_tips_title,
+                        KasseCopy.tips_title(butikk),
                         style: bText(context, 13, weight: FontWeight.w800, letterSpacingEm: -.01, color: context.aeM(Colors.white, LysPalett.tittel)),
                       ),
                       Text(
-                        KasseCopy.a1_kasse_tips_line,
+                        KasseCopy.tips_line(butikk),
                         style: bText(context, 11, weight: FontWeight.w600, color: context.aeM(rgba(255, 255, 255, .62), LysPalett.sekundar)),
                       ),
                     ],

@@ -3074,5 +3074,20 @@
   "ops_dispatch_store_closing_line": "Den stenger før maten ville vært klar",
   "ops_dispatch_store_opens": "Åpner {time}",
   "ops_dispatch_store_opens_tomorrow": "Åpner {time} i morgen",
-  "ops_dispatch_not_charged": "Du er ikke belastet."
+  "ops_dispatch_not_charged": "Du er ikke belastet.",
+  "ops_kasse_lev_sub_butikk": "{butikk} leverer på døra.",
+  "ops_kasse_lev_middag_line_butikk": "Maten lages så den er fersk til {kl}",
+  "ops_kasse_beskjed_sjafor": "Beskjed til sjåføren",
+  "ops_kasse_dor_del_sjafor": "Del dørnotatet med sjåføren",
+  "ops_kasse_dor_felt_label_sjafor": "Beskjed til sjåføren om døren",
+  "ops_kasse_dor_lagret_sjafor": "Lagret · sjåføren ser beskjeden din",
+  "ops_kasse_dor_ingen_sjafor": "Ingen beskjed til sjåføren",
+  "ops_kasse_dor_delt_sjafor": "Dørnotatet deles med sjåføren · kan skrus av",
+  "ops_kasse_dor_ikke_delt_sjafor": "Dørnotatet deles ikke med sjåføren",
+  "ops_kasse_kode_over_sjafor": "Kreves for bestillinger over {kr} kr · sjåføren må se koden din",
+  "ops_kasse_kode_under_sjafor": "Sjåføren leverer bare til deg · ikke ved døren",
+  "ops_kasse_tips_title_butikk": "Gi litt ekstra til {butikk}?",
+  "ops_kasse_tips_line_butikk": "Alt går uavkortet til {butikk}.",
+  "ops_kasse_tips_rad_butikk": "Tips til {butikk}",
+  "ops_sporing_bud_tar_over": "Et Ærend-bud leverer bestillingen"
 }

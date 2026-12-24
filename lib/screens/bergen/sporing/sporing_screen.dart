@@ -555,6 +555,7 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
         if (_fase(next) != null) _harFase = true;
       });
       if (changed) _onStageChange(next);
+      if (next.budTokOver && !next.isDelivered && !next.isCancelled) _meldBudTarOver();
       unawaited(_hentKart(next));
       if (_lastStage == null && next.stage == 3) _etterLevert(next);
       // Design 21 Nov plan Step 6 (D4): «Poeng kreditert», once per order, when the delivered order's runs earned
@@ -578,6 +579,15 @@ class _SporingScreenState extends State<SporingScreen> with WidgetsBindingObserv
       }
       _lastStage = next.stage;
     }
+  }
+
+  /// Partner Self-Delivery v2.1 §9: «Et Ærend-bud leverer bestillingen», once for the order (also after a restart). While
+  /// another screen is on top it waits for the next update.
+  void _meldBudTarOver() {
+    final key = 'pd_bud_tar_over_$_id';
+    if (prefGetBool(key) || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    prefSetBool(key, true);
+    showBergenToast(context, SporingCopy.budTarOver);
   }
 
   /// The order's lines, total and address, and the store's logo.

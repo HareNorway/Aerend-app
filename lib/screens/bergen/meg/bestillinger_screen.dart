@@ -66,6 +66,9 @@ class _Ordre {
   Map get store => raw['store'] is Map ? raw['store'] as Map : const {};
   int get storeId => (store['id'] as num?)?.toInt() ?? 0;
   String get butikk => '${store['name'] ?? ''}';
+
+  /// Partner Self-Delivery v2.1 §12: the store that delivered it itself, and got the tip (`actor_reason` only then).
+  String? get egenButikk => raw['actor_reason'] != null && raw['delivery_actor'] == 'partner' && butikk.isNotEmpty ? butikk : null;
   DateTime get naar => DateTime.tryParse('${raw['ordered_at'] ?? ''}')?.toLocal() ?? DateTime.now();
   num get sum => (raw['total_pay'] as num?) ?? 0;
   num get levering => (raw['delivery_cost'] as num?) ?? 0;
@@ -1355,7 +1358,7 @@ class _Kvittering extends StatelessWidget {
             final avgift = o.avgift(linjesum);
             return [
               if (avgift >= 0.5) _ekstraRad(KasseCopy.a1_kasse_avgifter, avgift, lys),
-              if (o.tips > 0) _ekstraRad(KasseCopy.a1_kasse_tips_rad, o.tips, lys),
+              if (o.tips > 0) _ekstraRad(KasseCopy.tips_rad(o.egenButikk), o.tips, lys),
             ];
           }(),
           const SizedBox(height: 12),

@@ -297,6 +297,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   Timer? _gateTimer;
   int _dspRetry = 0;
 
+  /// v2.1: [_slot] was picked for delivery (not a pickup time still there after the switch).
+  bool _slotForLevering = false;
+
   /// 03 test pass (CUS-A12, decided 2026-11-03): the delivery fee (øre) the customer last saw — on the first load and
   /// after their own changes. A silent refresh (the quote ran out, the app came back) does not move it, so a higher fee
   /// at payment shows «Ny total» first.
@@ -656,6 +659,26 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   /// Courier delivery is chosen and the gate decides its time (Dispatch v1.1: asked of [BudForKjokken], DP-3).
   bool get _gateLevering => BudForKjokken.portenGjelder(henting: _pickup, quote: _gate);
 
+  /// Partner Self-Delivery v2.1 §9: the quote names who delivers (the store's flag is on), so it decides the times of a
+  /// delivery in both orders of things — with or without the gate.
+  bool get _aktorKjent => !_pickup && _gate?.hasActor == true;
+
+  /// The delivery's times come from the quote ([_slotsFor]); else today's fixed ones.
+  bool get _tidFraQuote => _gateLevering || _aktorKjent;
+
+  /// The store delivers the chosen time: now by its answer now, a time later today by its default (SD14).
+  bool get _egenLevering => _aktorKjent && (_valgtSlot.at == null ? _gate!.isOwn : _gate!.scheduledOwn);
+
+  /// The store delivers, and as soon as possible: its window is promised, so the pay call names the quote (§9).
+  bool get _egenSnarest => _egenLevering && _valgtSlot.at == null;
+
+  /// The store that delivers, as the texts name it; null = an Ærend courier.
+  String? get _egenNavn => _egenLevering ? _butikkNavn : null;
+  String get _butikkNavn => (_store?.name ?? '').ifEmpty((_preview?.storeName ?? '').ifEmpty(KasseCopy.egen_butikken));
+
+  /// The quote the pay call and Vipps' start name (CONTRACT §1.2; v2.1 §9: an own delivery's too).
+  int? get _quoteTilBetaling => _gateLevering || _egenSnarest ? _gate?.quoteId : null;
+
   /// Dispatch v1.1 (DP-3, customer guide §1): this order finds a courier before the kitchen — courier delivery, «Så
   /// fort som mulig», the store courier_first. Only then do the pay-time sheets open and the closed gate lock the
   /// slider.
@@ -696,7 +719,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _gate = q);
     _meldKurv();
-    if (q?.isCourierFirst == true) {
+    // v2.1: who delivers can change while Kassen is open («Levering nå»), in a store-first store too.
+    if (q != null && (q.isCourierFirst || q.hasActor)) {
       _gateTimer ??= Timer.periodic(const Duration(seconds: 60), (_) {
         if (!mounted || _placing || _pickup) return;
         // The Kurv tab stays up behind the others: only while it is the one shown.
@@ -759,7 +783,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   /// For «Så fort som mulig» (guide §4) the sheet «Ingen ledige bud akkurat nå» opens — «Lukk» stays in Kassen,
   /// «Hent selv» switches to pickup; for any other time v1's toast.
   Future<void> _leveringOpptatt(DispatchQuote? quote) async {
-    final ark = _budForKjokken;
+    final ark = _budForKjokken || _egenSnarest;
     AeHaptikk.feil();
     setState(() {
       _gate = quote != null && quote.isClosed ? quote : const DispatchQuote(commitMode: DispatchQuote.courierFirst, status: DispatchQuote.closed);
@@ -790,7 +814,11 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   /// first.
   KasseSlot get _valgtSlot {
     final slots = _slots;
-    if (!_gateLevering) return _slot ?? slots.first;
+    if (!_tidFraQuote) return _slot ?? slots.first;
+    // «Til middag» / «Utpå kvelden» follow the clock: the time the customer chose stays the time they get.
+    if (_slot case final v? when v.at != null && !v.id.startsWith('dsp:') && slots.any((x) => x.id == v.id)) {
+      return KasseSlot(id: v.id, label: v.label, line: v.id == 'slot1' ? _middagLinje(v.label) : v.line, at: v.at);
+    }
     return slots.where((x) => x.id == _slot?.id).firstOrNull ?? slots.first;
   }
 
@@ -799,7 +827,39 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   /// the quote says can be sold («18:30» · «Hos deg 18:30–19:00»); pickup keeps every slot.
   List<KasseSlot> _slotsFor({required bool pickup}) {
     final g = _gate;
-    if (pickup || g == null || !g.isCourierFirst || _stengt || (!g.isClosed && !g.hasWindow)) return _slots0;
+    if (pickup || g == null || _stengt) return _slots0;
+    if (g.hasActor) return _slotsAktor(g);
+    if (!g.isCourierFirst || (!g.isClosed && !g.hasWindow)) return _slots0;
+    return _slotsPort(g);
+  }
+
+  /// Partner Self-Delivery v2.1 §9: «Så fort som mulig» of the one who delivers now (the store's window or the
+  /// courier's), then the times for later of the one who delivers those — today's times for the store and in a
+  /// store-first store, the slots that can be sold for the couriers of a courier-first store.
+  List<KasseSlot> _slotsAktor(DispatchQuote g) {
+    final faste = _slots0;
+    final KasseSlot naa;
+    if (g.isClosed) {
+      naa = g.outsideRadius
+          ? KasseSlot(id: 'asap', label: KasseCopy.a1_kasse_utenfor, line: KasseCopy.a1_kasse_utenfor_line)
+          : KasseSlot(id: 'asap', label: KasseCopy.dsp_stengt_tittel(g), line: KasseCopy.dsp_stengt_linje(g));
+    } else {
+      naa = g.hasWindow ? KasseSlot(id: 'asap', label: KasseCopy.a1_kasse_tid_asap, line: KasseCopy.dsp_hos_deg(g.vindu!)) : faste.first;
+    }
+    if (g.outsideRadius) return [naa];
+    final port = g.isCourierFirst && !g.scheduledOwn ? _slotsPort(g) : null;
+    return [
+      naa,
+      for (final x in port ?? faste)
+        if (x.id != 'asap' && !(x.id == 'flex' && g.isClosed)) x.id == 'slot1' ? KasseSlot(id: x.id, label: x.label, line: _middagLinje(x.label), at: x.at) : x,
+    ];
+  }
+
+  /// The line of «Til middag»: the courier waits, or the store makes the food for that time.
+  String _middagLinje(String kl) => _aktorKjent && _gate!.scheduledOwn ? KasseCopy.egen_middag_line(kl) : KasseCopy.a1_kasse_lev_middag_line;
+
+  /// The gate's own times (courier-first, an Ærend courier).
+  List<KasseSlot> _slotsPort(DispatchQuote g) {
     final now = DateTime.now();
     String hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     return [
@@ -809,7 +869,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         // Dispatch v1.1: the prototype's closed line «Velg et senere tidspunkt, eller hent selv.» is not used — the
         // server's gate refuses every courier delivery of the store while closed (flex too; scheduled is v3, D6/D37),
         // so v1's «Prøv igjen om litt, eller hent selv.» stays (see the step report).
-        line: g.isClosed ? KasseCopy.dsp_stengt_linje(g) : KasseCopy.dsp_hos_deg(g.vindu!),
+        line: g.isClosed ? KasseCopy.dsp_stengt_linje(g) : KasseCopy.dsp_hos_deg(g.vindu ?? ''),
       ),
       if (ClientFlags.on('pricing.flex_window') && !g.isClosed)
         KasseSlot(
@@ -841,7 +901,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     ];
   }
 
-  List<KasseSlot> get _slots => _gateLevering ? _slotsFor(pickup: false) : _slots0;
+  List<KasseSlot> get _slots => _tidFraQuote ? _slotsFor(pickup: false) : _slots0;
 
   /// Today's slots (the fixed 30 min) — the fallback whenever the gate is off, and pickup's times.
   List<KasseSlot> get _slots0 {
@@ -1005,7 +1065,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       showBergenToast(context, BergenRoutes.ikkeSendt);
       return;
     }
-    showBergenToast(context, paa ? KasseCopy.a1_kasse_dor_delt : KasseCopy.a1_kasse_dor_ikke_delt);
+    showBergenToast(context, paa ? KasseCopy.dor_delt(_egenLevering) : KasseCopy.dor_ikke_delt(_egenLevering));
   }
 
   bool get _flexOn => ClientFlags.on('pricing.flex_window') && !_pickup;
@@ -1063,7 +1123,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     final tx = _door.text.trim();
     if (tx != _door.text) _door.text = tx;
     _settDorAapen(false);
-    showBergenToast(context, tx.isNotEmpty ? KasseCopy.a1_kasse_dor_lagret : KasseCopy.a1_kasse_dor_ingen);
+    showBergenToast(context, tx.isNotEmpty ? KasseCopy.dor_lagret(_egenLevering) : KasseCopy.dor_ingen(_egenLevering));
   }
 
   /// Enter or the chevron on the store row: trim, close, say it (`hentLagre`).
@@ -1088,10 +1148,12 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     // Dispatch v1: with the gate on, delivery offers «Så fort som mulig» (the quote's window) and the flex window
     // only, pickup every time; the busy or the closed line stands at the top of the sheet.
     final gate = _courierFirst;
+    final g = _gate;
+    final fraQuote = gate || g?.hasActor == true;
     final chosen = await showLeveringSheet(
       context,
-      slots: gate ? _slotsFor(pickup: false) : _slots,
-      hentSlots: gate ? _slots0 : null,
+      slots: fraQuote ? _slotsFor(pickup: false) : _slots,
+      hentSlots: fraQuote ? _slots0 : null,
       selected: _valgtSlot,
       pickup: _pickup,
       onModeChanged: _settModus,
@@ -1100,8 +1162,14 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       leveringMerknad: gate && _gateSenere ? KasseCopy.dsp_busy : null,
       leveringStengt: gate && _gateStengt,
       stengtLinje: gate && _gateStengt ? KasseCopy.dsp_stengt_linje(_gate, ark: true) : null,
+      leveringLinje: g?.hasActor == true
+          ? (valgt) => (valgt?.at == null ? g!.isOwn : g!.scheduledOwn)
+                ? (g.outsideRadius ? KasseCopy.a1_kasse_utenfor_line : KasseCopy.egen_lev_sub(_butikkNavn))
+                : null
+          : null,
     );
     if (chosen != null && mounted) {
+      _slotForLevering = !_pickup;
       aegilGuideFerdig(const [kAeTipKurvEndre]);
       final flex = chosen.id == 'flex';
       setState(() => _slot = chosen);
@@ -1292,6 +1360,18 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       await _utenforDekning();
       return false;
     }
+    // Partner Self-Delivery v2.1: a store with own delivery only does not deliver to this address, at any time.
+    if (!_pickup && _gate?.outsideRadius == true) {
+      _blokkert('zone_closed', cart);
+      await _utenforRadius();
+      return false;
+    }
+    // v2.1: the store delivers, and takes no orders right now.
+    if (_egenSnarest && _gateStengt) {
+      _blokkert('store_closed', cart);
+      await _stengtArk();
+      return false;
+    }
     // Dispatch v1: delivery the gate has closed is not offered — nothing is placed (v1.1: the slider is locked then;
     // this guards a tap that comes through anyway). v3 Step 9 (review K1): a chosen scheduled slot is sold while
     // «Så fort som mulig» is closed — only ASAP is refused here.
@@ -1302,7 +1382,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     }
     // Review K4: the chosen scheduled slot is no longer sold (a refresh dropped it) — never pay «Så fort som mulig» in
     // its place without the customer choosing it.
-    if (_gateLevering && (_slot?.id.startsWith('dsp:') ?? false) && _valgtSlot.id != _slot!.id) {
+    // v2.1: the same for any later time picked for delivery, when who delivers changed meanwhile.
+    if ((_tidFraQuote && (_slot?.id.startsWith('dsp:') ?? false) || _aktorKjent && _slotForLevering && _slot?.at != null) && _valgtSlot.id != _slot!.id) {
       await _tidBorte();
       return false;
     }
@@ -1336,7 +1417,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       pickup: _pickup,
       cartIds: [for (final l in cart.lines) l.cartId],
       note: _fullNote,
-      scheduleDateTime: _gateLevering ? _valgtSlot.scheduleDateTime : _slot?.scheduleDateTime,
+      scheduleDateTime: _tidFraQuote ? _valgtSlot.scheduleDateTime : _slot?.scheduleDateTime,
       tip: _tipNaa.toDouble(),
       quoteId: _pickup ? null : _preview?.feeQuote?.quoteId,
       flex: !_pickup && _flex,
@@ -1344,8 +1425,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       companyOrgNr: _harFirma ? _orgnr : null,
       useFreeDelivery: _pickup ? null : _brukPremie,
       premieLineClaimId: _medKodePremie ? _kodePremie?.id : null,
-      // Dispatch v1 (CONTRACT §1.2): the gate's quote, only for courier delivery in a courier_first region.
-      dispatchQuoteId: _gateLevering ? _gate?.quoteId : null,
+      // Dispatch v1 (CONTRACT §1.2): the gate's quote for courier delivery in a courier_first region; v2.1: and the
+      // store's own.
+      dispatchQuoteId: _quoteTilBetaling,
     );
     if (!mounted) return false;
     if (response == null || response['status'] != 1) {
@@ -1371,7 +1453,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         if (ny != null && ny.hasWindow) {
           // Review R-K K5: the sheet «Tiden er oppdatert» only for «Så fort som mulig» (guide §4); any other time takes
           // the new window and payment goes on.
-          final bool ark = _budForKjokken;
+          final bool ark = _budForKjokken || _egenSnarest;
           setState(() => _gate = ny);
           if (ark && !await _bekreftNyTid(ny)) return false;
           if (!mounted) return false;
@@ -1420,19 +1502,10 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
       }
       if (code == 'PD_OUTSIDE_RADIUS') {
         _blokkert('zone_closed', cart);
-        // Spec §8.2: the store does not deliver here — offer pickup.
-        await showBergenArk<void>(
-          context,
-          title: KasseCopy.a1_kasse_utenfor,
-          subtitle: KasseCopy.a1_kasse_utenfor_line,
-          primary: BergenArkAction(
-            label: KasseCopy.a1_kasse_velg_henting,
-            onTap: () {
-              Navigator.of(context).pop();
-              setState(() => _pickup = true);
-            },
-          ),
-        );
+        // v2.1: the answer carries the fresh quote, so the time row says it too.
+        final ny = DispatchQuote.fromJson(response?['quote']);
+        if (ny != null) setState(() => _gate = ny);
+        await _utenforRadius();
         return false;
       }
       // V1-KAS-09: the server's own sentence when it sent one, else «Prøv igjen» — never an empty toast.
@@ -1455,7 +1528,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     if (apiPaymentType != 3) {
       return _payWithStripe(response, orderId, apiPaymentType, cart);
     }
-    final vipps = orderId > 0 ? await _api.vippsInitiate(orderId, dispatchQuoteId: _gateLevering ? _gate?.quoteId : null) : null;
+    final vipps = orderId > 0 ? await _api.vippsInitiate(orderId, dispatchQuoteId: _quoteTilBetaling) : null;
     final url = vipps?.url;
     if (!mounted) return false;
     setState(() => _placing = false);
@@ -1485,6 +1558,22 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
     // the slider goes back here — a payment left in Vipps used to leave it stuck on «Slipp for å betale».
     return false;
   }
+
+  /// Spec §8.2: the store does not deliver here — offer pickup, where the store has it.
+  Future<void> _utenforRadius() => showBergenArk<void>(
+    context,
+    title: KasseCopy.a1_kasse_utenfor,
+    subtitle: _hentMulig ? KasseCopy.a1_kasse_utenfor_line : null,
+    primary: _hentMulig
+        ? BergenArkAction(
+            label: KasseCopy.a1_kasse_velg_henting,
+            onTap: () {
+              Navigator.of(context).pop();
+              setState(() => _pickup = true);
+            },
+          )
+        : null,
+  );
 
   /// Card / Google Pay: Stripe's sheet here, then the API's re-check marks
   /// the order paid, then Bekreftet. Closing the sheet leaves it unpaid and
@@ -1992,8 +2081,13 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 // Dispatch v1: later — the busy line, in the time row's text column (V1-KAS-05, design `mk33`). Dispatch
                 // v1.1 (guide §3): closed has no «Hent selv» pill any more — the row says «… eller hent selv», the
                 // slider is locked, the toggle switches.
-                merknad: _gateLevering && _gateSenere ? KasseCopy.dsp_busy : null,
-                merknadKey: const Key('dsp_kasse_travelt'),
+                // Partner Self-Delivery v2.1 §9: «Leveres av {butikk}» in the same place, when the store delivers.
+                merknad: _egenLevering && !_gateStengt
+                    ? KasseCopy.egen_leveres_av(_butikkNavn)
+                    : _gateLevering && _gateSenere
+                    ? KasseCopy.dsp_busy
+                    : null,
+                merknadKey: Key(_egenLevering ? 'pd_kasse_leveres_av' : 'dsp_kasse_travelt'),
                 action: KasseCopy.a1_kasse_endre,
                 onTap: _openLevering,
               )),
@@ -2022,7 +2116,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                   kode: _codeAtDoor,
                   onKode: () => setState(() => _codeAtDoor = !_codeAtDoor),
                   // v3 §11.4.6 (Customer Step 11): a code order is never left at the door — without a receiver it goes back to the store.
-                  kodeLinje: _codeAtDoor ? KasseCopy.cus_kasse_kode_retur : (total >= 300 ? KasseCopy.a1_kasse_kode_over('300') : KasseCopy.a1_kasse_kode_under),
+                  kodeLinje: _codeAtDoor ? KasseCopy.cus_kasse_kode_retur : (total >= 300 ? KasseCopy.kode_over('300', _egenLevering) : KasseCopy.kode_under(_egenLevering)),
+                  egen: _egenLevering,
                 )),
               // Customer Step 9 (C1): the gift picked with Ægil rides with this store's order.
               if (GiftPending.current case final g? when g.storeId == cart.storeId)
@@ -2039,6 +2134,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
               _tip = t;
               _tipEget.clear();
             }),
+            butikk: _egenNavn,
             egetController: _tipEget,
             onEget: (v) => setState(() => _tip = int.tryParse(v) ?? 0),
           ),
@@ -2059,7 +2155,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
               GestureDetector(
                 key: const Key('a1_kasse_frakt'),
                 behavior: HitTestBehavior.opaque,
-                onTap: () => visLeveringsprisArk(context, _preview!.feeQuote!, premieKr: premieDekker),
+                onTap: () => visLeveringsprisArk(context, _preview!.feeQuote!, premieKr: premieDekker, selfDeliveryStore: _egenNavn),
                 // V1-KAS-13: with the engine's quote too, the premie's row is the design's — fee struck, «0 kr» stamp.
                 child: premieDekker != null
                     ? KvRad(label: KasseCopy.a1_kasse_premie_frakt, trailing: KvStempel(tekst: KasseCopy.kr(0), foer: KasseCopy.kr(premieDekker)))
@@ -2140,7 +2236,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
             if (_tipNaa > 0)
               KvRad(
                 key: const Key('a1_kasse_tips_rad'),
-                label: KasseCopy.a1_kasse_tips_rad,
+                label: KasseCopy.tips_rad(_egenNavn),
                 value: KasseCopy.kr(_tipNaa.toDouble()),
               ),
           ],
@@ -2223,6 +2319,7 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
         if (v) _naarApnet(_butikkKey);
       },
       hent: hent,
+      egen: _egenLevering,
       butikk: navn,
       chips: chips,
       valgte: valgte,

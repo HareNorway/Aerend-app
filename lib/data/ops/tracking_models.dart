@@ -74,6 +74,12 @@ class OpsTracking {
 
   bool get isPickup => mode == modePickup;
   bool get isPartner => deliveryActor == actorPartner;
+
+  /// Partner Self-Delivery v2.1 §9: an Ærend courier took over an order the store was to deliver.
+  bool get budTokOver => !isPartner && !isPickup && raw['actor_reason'] == 'store_request';
+
+  /// v2.1 §12: the store whose driver gets the tip; null for a courier's order, and for every order from before v2.1.
+  String? get egenButikk => isPartner && raw['actor_reason'] != null ? store?.name : null;
   bool get isDelivered => state == 'delivered';
   bool get isCancelled => state == 'cancelled';
   bool get hasWindow => promisedStart != null && promisedEnd != null;

@@ -1750,7 +1750,7 @@ class SpDetaljerArk extends StatelessWidget {
                       Builder(builder: (context) => GestureDetector(
                         key: const Key('a1_sporing_levering'),
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => visLeveringsprisArk(context, fb),
+                        onTap: () => visLeveringsprisArk(context, fb, selfDeliveryStore: t.egenButikk),
                         child: Padding(
                           padding: const EdgeInsets.only(top: 9),
                           child: Row(
@@ -1782,7 +1782,7 @@ class SpDetaljerArk extends StatelessWidget {
                       return [
                         if (t.raw['fee_breakdown'] == null && o.levering > 0) _SumRad(KasseCopy.a1_kasse_frakt, o.levering),
                         if (o.linjer.isNotEmpty && avgifter >= 0.5) _SumRad(KasseCopy.a1_kasse_avgifter, avgifter),
-                        if (o.tips > 0) _SumRad(KasseCopy.a1_kasse_tips_rad, o.tips),
+                        if (o.tips > 0) _SumRad(KasseCopy.tips_rad(t.egenButikk), o.tips),
                       ];
                     }(),
                     Container(

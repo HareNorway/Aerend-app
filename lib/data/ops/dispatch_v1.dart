@@ -65,7 +65,13 @@ class DispatchQuote {
     this.validUntil,
     this.courierDelivered = true,
     this.scheduledSlots,
+    this.deliveryActor,
+    this.actorReason,
+    this.scheduledActor,
   });
+
+  static const String actorPartner = 'partner';
+  static const String reasonOutsideRadius = 'outside_radius';
 
   static const String courierFirst = 'courier_first';
   static const String open = 'open';
@@ -105,12 +111,31 @@ class DispatchQuote {
   /// not sold here (ASAP only, UD3), empty = none free now.
   final List<DispatchSlot>? scheduledSlots;
 
+  /// Partner Self-Delivery v2.1 §9: who delivers an order placed now (`aerend_courier` | `partner`) and why. Null: the
+  /// store's flag is off — everything as before v2.1.
+  final String? deliveryActor, actorReason;
+
+  /// v2.1 (SD14): who would deliver an order for later (the store's default, never the live choice).
+  final String? scheduledActor;
+
+  /// The server decides who delivers when the customer orders.
+  bool get hasActor => deliveryActor != null;
+
+  /// The store delivers an order placed now.
+  bool get isOwn => deliveryActor == actorPartner;
+
+  /// The store delivers an order for later.
+  bool get scheduledOwn => hasActor && (scheduledActor ?? deliveryActor) == actorPartner;
+
+  /// A store with own delivery only, and the address is outside its radius: no delivery at any time.
+  bool get outsideRadius => isClosed && reason == reasonOutsideRadius;
+
   /// The gate is on for this store and address.
   bool get isCourierFirst => commitMode == courierFirst;
   bool get isOpen => isCourierFirst && status == open;
   bool get isLater => isCourierFirst && status == later;
-  bool get isClosed => isCourierFirst && status == closed;
-  bool get hasWindow => isCourierFirst && !isClosed && windowFrom != null && windowTo != null;
+  bool get isClosed => (isCourierFirst || isOwn) && status == closed;
+  bool get hasWindow => (isCourierFirst || isOwn) && !isClosed && windowFrom != null && windowTo != null;
 
   /// «18:12–18:22» (Oslo), or null without a window.
   String? get vindu => hasWindow ? DispatchTid.vindu(windowFrom!, windowTo!) : null;
@@ -136,6 +161,9 @@ class DispatchQuote {
       validUntil: DispatchTid.parse(j['valid_until']),
       courierDelivered: j['courier_delivered'] != false,
       scheduledSlots: slots is List ? [for (final s in slots) ?DispatchSlot.fromJson(s)] : null,
+      deliveryActor: j['delivery_actor']?.toString(),
+      actorReason: j['actor_reason']?.toString(),
+      scheduledActor: j['scheduled_actor']?.toString(),
     );
   }
 }

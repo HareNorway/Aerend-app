@@ -23,6 +23,8 @@ import 'package:aerend_customer/screens/common/manageAddress/manage_address_dl.d
 import 'package:aerend_customer/screens/deliveryService/checkout/checkout_dl.dart';
 import 'package:aerend_customer/services/ntf/ntf_live_card.dart';
 
+import 'package:aerend_customer/utils/shared_pref_utill.dart';
+
 import '../layout/reduced_motion_harness.dart';
 
 /// Dispatch v1 Step 8 (customer app): the quote and its fallback, Kassen's three gate states, the pay errors (422
@@ -846,6 +848,143 @@ void main() {
       expect(utenKl['sub'], 'Budet er booket.');
       for (final v in [booking, booked, utenKl]) {
         expect('${v['sub']}', isNot(contains('har fått bestillingen')));
+      }
+    });
+  });
+
+  // Partner Self-Delivery v2.1 §9 and §12.1: the store delivers.
+  group('own delivery (pd.actor_at_quote)', () {
+    Map<String, dynamic> egen({String? mode, String status = 'open', String? reason, String actor = 'partner', String? later = 'partner', int? id = 91, DateTime? fra, DateTime? til}) => {
+      ..._quoteJson(status, id: id, fra: fra, til: til, reason: reason),
+      'commit_mode': mode,
+      'courier_delivered': actor != 'partner',
+      'kitchen_start_at': null,
+      'delivery_actor': actor,
+      'actor_reason': 'default',
+      'scheduled_actor': later,
+      'scheduled_slots': null,
+    };
+    Future<void> kasse(WidgetTester tester, _Kasse api) async {
+      _frame(tester);
+      await _last(tester, KurvScreen(embedded: false, api: api, customerApi: _Customer([_booking()])));
+    }
+
+    test('the quote: a window in both orders of things; without the two fields nothing changes', () {
+      for (final m in [null, 'courier_first']) {
+        final q = DispatchQuote.fromJson(egen(mode: m))!;
+        expect([q.isOwn, q.scheduledOwn, q.hasWindow, q.vindu, q.quoteId], [true, true, true, '18:12–18:22', 91]);
+        expect(BudForKjokken.portenGjelder(henting: false, quote: q), isFalse, reason: 'no gate, no «Finner bud»');
+      }
+      final foer = DispatchQuote.fromJson({..._quoteJson('open'), 'commit_mode': null})!;
+      expect([foer.hasActor, foer.isOwn, foer.scheduledOwn, foer.hasWindow], [false, false, false, false]);
+      final ute = DispatchQuote.fromJson(egen(status: 'closed', reason: 'outside_radius'))!;
+      expect([ute.isClosed, ute.outsideRadius, ute.storeIsReason], [true, true, false]);
+    });
+
+    testWidgets('«Hos deg …» with «Leveres av {butikk}», the texts say «sjåføren», the tip goes to the store', (tester) async {
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen())));
+      expect(find.text(KasseCopy.dsp_hos_deg('18:12–18:22')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('a1_kasse_rad_tid')), matching: find.text('Leveres av Burger King')), findsOneWidget);
+      expect(find.text('Beskjed til sjåføren', skipOffstage: false), findsOneWidget);
+      expect(find.text('Gi litt ekstra til Burger King?', skipOffstage: false), findsOneWidget);
+      expect(find.text('Alt går uavkortet til Burger King.', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining(RegExp('[Bb]udet'), skipOffstage: false), findsNothing);
+      await _openTid(tester);
+      expect(find.text('Burger King leverer på døra.'), findsOneWidget);
+      expect(find.byKey(const Key('a1_kasse_slot_slot1')), findsOneWidget);
+      expect(find.byKey(const Key('a1_kasse_slot_slot2')), findsOneWidget);
+      expect(find.textContaining('Maten lages så den er fersk til '), findsOneWidget);
+      await tester.tap(find.byKey(const Key('a1_kasse_ark_henting')));
+      await tester.pump();
+      expect(find.text(KasseCopy.a1_kasse_lev_sub_hent), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the pay call names the quote; 409 opens «Tiden er oppdatert» and pays with the new one', (tester) async {
+      final api = _Kasse(
+        gate: DispatchQuote.fromJson(egen()),
+        placeResponses: [
+          {'status': 0, 'error': 'QUOTE_CHANGED', 'http_status': 409, 'quote': egen(id: 92, fra: _fra.add(const Duration(minutes: 10)), til: _til.add(const Duration(minutes: 10)))},
+          {'status': 0, 'message': 'stop here'},
+        ],
+      );
+      await kasse(tester, api);
+      await _dragToPay(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Tiden er oppdatert'), findsOneWidget);
+      await tester.tap(find.text(KasseCopy.dsp_bekreft));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(api.places.map((p) => p['dispatchQuoteId']).toList(), [91, 92]);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a time for later: sent as chosen, without the quote, and it stays the time that was picked', (tester) async {
+      final api = _Kasse(gate: DispatchQuote.fromJson(egen(mode: 'courier_first')));
+      await kasse(tester, api);
+      await _openTid(tester);
+      await tester.tap(find.byKey(const Key('a1_kasse_slot_slot1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_kasse_bruk_dette')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Leveres av Burger King'), findsOneWidget);
+      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+      await tester.pump();
+      await _dragToPay(tester);
+      expect(api.places.single['scheduleDateTime'], isNotNull);
+      expect(api.places.single['dispatchQuoteId'], isNull);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a courier now, the store by default: «budet» for now, the store for later', (tester) async {
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen(mode: 'courier_first', actor: 'aerend_courier'))));
+      expect(find.text('Leveres av Burger King'), findsNothing);
+      expect(find.text('Beskjed til budet', skipOffstage: false), findsOneWidget);
+      await _openTid(tester);
+      expect(find.text(KasseCopy.a1_kasse_lev_sub_lev), findsOneWidget);
+      await tester.tap(find.byKey(const Key('a1_kasse_slot_slot1')));
+      await tester.pump();
+      expect(find.text('Burger King leverer på døra.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the store now, couriers by default (courier first, no slots sold): only «Så fort som mulig»', (tester) async {
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen(mode: 'courier_first', later: 'aerend_courier'))));
+      expect(find.text('Leveres av Burger King'), findsOneWidget);
+      await _openTid(tester);
+      expect(find.byKey(const Key('a1_kasse_slot_asap')), findsOneWidget);
+      expect(find.byKey(const Key('a1_kasse_slot_slot1')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('outside the radius: said before paying, nothing is placed', (tester) async {
+      final api = _Kasse(gate: DispatchQuote.fromJson(egen(status: 'closed', reason: 'outside_radius')));
+      await kasse(tester, api);
+      expect(find.text(KasseCopy.a1_kasse_utenfor), findsOneWidget);
+      await _dragToPay(tester);
+      expect(api.places, isEmpty);
+      expect(find.text(KasseCopy.a1_kasse_velg_henting), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('tracking after a request: the courier variant, said once for the order', (tester) async {
+      _frame(tester);
+      final p = {'order_id': 42, 'state': 'ready', 'stage': 1, 'mode': 'delivery', 'delivery_actor': 'aerend_courier', 'actor_reason': 'store_request', 'delivered_by_label': 'Bud', 'store': {'name': 'Bryggeloftet'}};
+      expect(OpsTracking.fromJson(p).budTokOver, isTrue);
+      expect(OpsTracking.fromJson({...p, 'actor_reason': 'default'}).budTokOver, isFalse);
+      expect(OpsTracking.fromJson({...p, 'delivery_actor': 'partner', 'actor_reason': 'mode'}).egenButikk, 'Bryggeloftet');
+      expect(OpsTracking.fromJson({...p, 'delivery_actor': 'partner', 'actor_reason': null}).egenButikk, isNull);
+      prefSetBool('pd_bud_tar_over_42', false);
+      for (final ganger in [1, 0]) {
+        await tester.pumpWidget(_app(SporingScreen(key: UniqueKey(), orderId: 42, api: _Customer([p]), poll: false, showMap: false)));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Et Ærend-bud leverer bestillingen'), findsNWidgets(ganger));
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpWidget(const SizedBox());
       }
     });
   });

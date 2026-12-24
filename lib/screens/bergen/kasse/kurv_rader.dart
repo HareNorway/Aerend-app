@@ -47,8 +47,11 @@ class KurvDorRad extends StatelessWidget {
     required this.kode,
     required this.onKode,
     required this.kodeLinje,
+    this.egen = false,
   });
 
+  /// Partner Self-Delivery v2.1: the store delivers — «sjåføren», not «budet».
+  final bool egen;
   final bool aapen;
   final ValueChanged<bool> onAapen;
   final TextEditingController controller;
@@ -78,7 +81,7 @@ class KurvDorRad extends StatelessWidget {
         Semantics(
           button: true,
           expanded: aapen,
-          label: KasseCopy.a1_kasse_beskjed_bud,
+          label: KasseCopy.beskjed(egen),
           child: GestureDetector(
             key: const Key('a1_kasse_rad_beskjed'),
             behavior: HitTestBehavior.opaque,
@@ -94,7 +97,7 @@ class KurvDorRad extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(KasseCopy.a1_kasse_beskjed_bud, style: bText(context, 13, weight: FontWeight.w800, letterSpacingEm: -.01, height: 1.3, color: hvit)),
+                        Text(KasseCopy.beskjed(egen), style: bText(context, 13, weight: FontWeight.w800, letterSpacingEm: -.01, height: 1.3, color: hvit)),
                         Text(
                           har ? tekst : KasseCopy.a1_kasse_dor_under,
                           key: const Key('a1_kasse_dor_under'),
@@ -135,7 +138,7 @@ class KurvDorRad extends StatelessWidget {
                     tomKey: const Key('a1_kasse_dor_tom'),
                     controller: controller,
                     hint: KasseCopy.a1_kasse_dor_hint,
-                    semantikk: KasseCopy.a1_kasse_dor_felt_label,
+                    semantikk: KasseCopy.dor_felt_label(egen),
                     onEndret: onEndret,
                     onSubmit: onLagre,
                     lagre: onLagre,
@@ -162,7 +165,7 @@ class KurvDorRad extends StatelessWidget {
                 SizedBox(height: 8 * s),
                 _BryterRad(
                   nokkel: const Key('a1_kasse_dor_del'),
-                  tittel: KasseCopy.a1_kasse_dor_del,
+                  tittel: KasseCopy.dor_del(egen),
                   paa: delt,
                   onTap: onDelt,
                   hoyde: 48,
@@ -201,6 +204,7 @@ class KurvButikkRad extends StatelessWidget {
     required this.allergiPaa,
     required this.kvittering,
     required this.tidLabel,
+    this.egen = false,
     this.tider = const [],
     this.tidId,
     this.onTid,
@@ -225,6 +229,8 @@ class KurvButikkRad extends StatelessWidget {
   final String? kvittering;
 
   /// The chosen slot's label («18:20») for the pickup sub-line.
+  /// Partner Self-Delivery v2.1: the store delivers — «{butikk} ser dette når de pakker.»
+  final bool egen;
   final String tidLabel;
   final List<KurvHentetid> tider;
   final String? tidId;
@@ -299,7 +305,7 @@ class KurvButikkRad extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(hent ? KasseCopy.a1_kasse_bk_under_hent(butikk) : KasseCopy.a1_kasse_bk_under_lev(butikk), style: bText(context, 11, weight: FontWeight.w600, height: 1.4, color: dus)),
+                Text(hent || egen ? KasseCopy.a1_kasse_bk_under_hent(butikk) : KasseCopy.a1_kasse_bk_under_lev(butikk), style: bText(context, 11, weight: FontWeight.w600, height: 1.4, color: dus)),
                 SizedBox(height: 10 * s),
                 Wrap(
                   spacing: 6 * s,

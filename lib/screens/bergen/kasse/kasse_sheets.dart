@@ -255,6 +255,9 @@ Future<KasseSlot?> showLeveringSheet(
   String? leveringMerknad,
   bool leveringStengt = false,
   String? stengtLinje,
+  // Partner Self-Delivery v2.1 §9: the delivery sub-line for the marked time («{butikk} leverer på døra.»); null = the
+  // courier's.
+  String? Function(KasseSlot? valgt)? leveringLinje,
 }) {
   var mode = pickup;
   final snarest = slots.where((x) => x.id == 'asap').firstOrNull;
@@ -290,7 +293,7 @@ Future<KasseSlot?> showLeveringSheet(
                   ? KasseCopy.a1_kasse_lev_sub_hent
                   : leveringStengt
                   ? (stengtLinje ?? KasseCopy.dsp_closed_sheet_line)
-                  : KasseCopy.a1_kasse_lev_sub_lev,
+                  : leveringLinje?.call(valgt) ?? KasseCopy.a1_kasse_lev_sub_lev,
               // V1-KAS-05: under the sub-line in its style, as the design's `mk1p` line.
               merknad: mode ? null : leveringMerknad,
               merknadKey: const Key('dsp_kasse_ark_merknad'),

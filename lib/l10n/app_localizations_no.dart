@@ -9641,4 +9641,65 @@ class AppLocalizationsNo extends AppLocalizations {
 
   @override
   String get ops_dispatch_not_charged => 'Du er ikke belastet.';
+
+  @override
+  String ops_kasse_lev_sub_butikk(Object? butikk) {
+    return '$butikk leverer på døra.';
+  }
+
+  @override
+  String ops_kasse_lev_middag_line_butikk(Object? kl) {
+    return 'Maten lages så den er fersk til $kl';
+  }
+
+  @override
+  String get ops_kasse_beskjed_sjafor => 'Beskjed til sjåføren';
+
+  @override
+  String get ops_kasse_dor_del_sjafor => 'Del dørnotatet med sjåføren';
+
+  @override
+  String get ops_kasse_dor_felt_label_sjafor => 'Beskjed til sjåføren om døren';
+
+  @override
+  String get ops_kasse_dor_lagret_sjafor =>
+      'Lagret · sjåføren ser beskjeden din';
+
+  @override
+  String get ops_kasse_dor_ingen_sjafor => 'Ingen beskjed til sjåføren';
+
+  @override
+  String get ops_kasse_dor_delt_sjafor =>
+      'Dørnotatet deles med sjåføren · kan skrus av';
+
+  @override
+  String get ops_kasse_dor_ikke_delt_sjafor =>
+      'Dørnotatet deles ikke med sjåføren';
+
+  @override
+  String ops_kasse_kode_over_sjafor(Object? kr) {
+    return 'Kreves for bestillinger over $kr kr · sjåføren må se koden din';
+  }
+
+  @override
+  String get ops_kasse_kode_under_sjafor =>
+      'Sjåføren leverer bare til deg · ikke ved døren';
+
+  @override
+  String ops_kasse_tips_title_butikk(Object? butikk) {
+    return 'Gi litt ekstra til $butikk?';
+  }
+
+  @override
+  String ops_kasse_tips_line_butikk(Object? butikk) {
+    return 'Alt går uavkortet til $butikk.';
+  }
+
+  @override
+  String ops_kasse_tips_rad_butikk(Object? butikk) {
+    return 'Tips til $butikk';
+  }
+
+  @override
+  String get ops_sporing_bud_tar_over => 'Et Ærend-bud leverer bestillingen';
 }

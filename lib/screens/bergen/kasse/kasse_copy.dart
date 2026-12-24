@@ -121,6 +121,26 @@ abstract final class KasseCopy {
   static String get a1_kasse_tips_line => languages.ops_kasse_tips_line;
   static String get a1_kasse_tips_rad => languages.ops_kasse_tips_rad;
 
+  // ── Partner Self-Delivery v2.1 §12.1: the store delivers — «sjåføren», and the tip goes to the store ──
+  static String egen_leveres_av(String butikk) => languages.ops_sporing_leveres_av(butikk);
+  static String egen_lev_sub(String butikk) => languages.ops_kasse_lev_sub_butikk(butikk);
+  static String egen_middag_line(String kl) => languages.ops_kasse_lev_middag_line_butikk(kl);
+  static String beskjed(bool egen) => egen ? languages.ops_kasse_beskjed_sjafor : a1_kasse_beskjed_bud;
+  static String dor_del(bool egen) => egen ? languages.ops_kasse_dor_del_sjafor : a1_kasse_dor_del;
+  static String dor_felt_label(bool egen) => egen ? languages.ops_kasse_dor_felt_label_sjafor : a1_kasse_dor_felt_label;
+  static String dor_lagret(bool egen) => egen ? languages.ops_kasse_dor_lagret_sjafor : a1_kasse_dor_lagret;
+  static String dor_ingen(bool egen) => egen ? languages.ops_kasse_dor_ingen_sjafor : a1_kasse_dor_ingen;
+  static String dor_delt(bool egen) => egen ? languages.ops_kasse_dor_delt_sjafor : a1_kasse_dor_delt;
+  static String dor_ikke_delt(bool egen) => egen ? languages.ops_kasse_dor_ikke_delt_sjafor : a1_kasse_dor_ikke_delt;
+  static String kode_over(String kr, bool egen) => egen ? languages.ops_kasse_kode_over_sjafor(kr) : a1_kasse_kode_over(kr);
+  static String kode_under(bool egen) => egen ? languages.ops_kasse_kode_under_sjafor : a1_kasse_kode_under;
+
+  /// [butikk]: the store that delivers; null = an Ærend courier.
+  static String tips_title(String? butikk) => butikk == null ? a1_kasse_tips_title : languages.ops_kasse_tips_title_butikk(butikk);
+  static String tips_line(String? butikk) => butikk == null ? a1_kasse_tips_line : languages.ops_kasse_tips_line_butikk(butikk);
+  static String tips_rad(String? butikk) => butikk == null ? a1_kasse_tips_rad : languages.ops_kasse_tips_rad_butikk(butikk);
+  static String get egen_butikken => languages.ops_sporing_Butikken;
+
   // ── summary ─────────────────────────────────────────────────────────────
   static String get a1_kasse_sammendrag => languages.ops_kasse_sammendrag;
   static String get a1_kasse_varer => languages.ops_kasse_varer;
