@@ -578,7 +578,7 @@ abstract final class SporingCopy {
   static String cus_varsel_venter(String vindu) => _t('Vi venter · ny tid $vindu', 'We wait · new time $vindu');
 
   // ── Customer Step 11: partner-delivered tracking (self-delivery spec §5) ──
-  static String get cus_sporing_butikken_regner => _t('Butikkens tid', "The store's time");
+  static String get cus_sporing_butikken_regner => _t('Butikkens tid', "Store's time");
   static String get cus_sporing_butikkens_tid => _t('butikkens eget anslag', "the store's own estimate");
 
   // ── Live Tracking (step plan §7, ARB `ops_sporing_live_*`) ─────────────────────────────────────────────────
