@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aerend_customer/data/ops/bud_for_kjokken.dart';
 import 'package:aerend_customer/data/ops/dispatch_v1.dart';
+import 'package:aerend_customer/data/ops/fee_quote.dart';
 import 'package:aerend_customer/data/ops/kasse_models.dart';
 import 'package:aerend_customer/data/ops/tracking_models.dart';
 import 'package:aerend_customer/data/ops/tracking_snapshot.dart';
@@ -49,7 +50,10 @@ Map<String, dynamic> _quoteJson(String status, {int? id = 77, DateTime? fra, Dat
 };
 
 class _Kasse extends OpsKasseApi {
-  _Kasse({this.gate, this.placeResponses = const [], this.vipps});
+  _Kasse({this.gate, this.placeResponses = const [], this.vipps, this.fee});
+
+  /// Egen levering (guide §7.4): the fee engine's quote, so the receipt's delivery row opens the fee sheet.
+  final FeeQuoteView? fee;
 
   DispatchQuote? gate;
   final List<Map<String, dynamic>?> placeResponses;
@@ -65,7 +69,7 @@ class _Kasse extends OpsKasseApi {
 
   @override
   Future<OrderPreviewPojo?> preview({bool flex = false, bool? useFreeDelivery}) async =>
-      OrderPreviewPojo(status: 1, storeId: 7, storeName: 'Burger King', deliveryCost: 39, minOrderAmount: 0);
+      OrderPreviewPojo(status: 1, storeId: 7, storeName: 'Burger King', deliveryCost: 39, minOrderAmount: 0)..feeQuote = fee;
 
   @override
   Future<List<AddressListItem>> addresses() async => [
@@ -897,6 +901,37 @@ void main() {
       await tester.tap(find.byKey(const Key('a1_kasse_ark_henting')));
       await tester.pump();
       expect(find.text(KasseCopy.a1_kasse_lev_sub_hent), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    // Guide §7.4: the fee sheet names the store when it delivers; the fee and its lines are the quoted ones either way.
+    testWidgets('the fee sheet says «Leveres av {butikk}» when the store delivers, and nothing of it for a courier', (tester) async {
+      FeeQuoteView fee() => FeeQuoteView(
+        quoteId: 'fq_a',
+        totalOre: 3900,
+        flex: false,
+        expiresAt: DateTime.now().add(const Duration(minutes: 10)),
+        lines: const [FeeLine(key: 'base', label: 'Grunnpris', amountOre: 3900, detail: 'inkl. 2,0 km')],
+      );
+      final Finder linje = find.text('Leveres av Burger King', skipOffstage: false);
+      Future<void> aapne() async {
+        await tester.dragUntilVisible(find.byKey(const Key('a1_kasse_frakt')), find.byType(ListView).first, const Offset(0, -200));
+        await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('a1_kasse_frakt')));
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.byKey(const Key('fee_breakdown_sheet')), findsOneWidget);
+        expect(find.text('Grunnpris'), findsOneWidget);
+      }
+
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen()), fee: fee()));
+      final int paaRaden = linje.evaluate().length;
+      await aapne();
+      expect(linje.evaluate().length, paaRaden + 1, reason: 'the sheet says it too');
+      await tester.pumpWidget(const SizedBox());
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen(actor: 'aerend_courier', later: 'aerend_courier')), fee: fee()));
+      await aapne();
+      expect(find.textContaining('Leveres av', skipOffstage: false), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 
