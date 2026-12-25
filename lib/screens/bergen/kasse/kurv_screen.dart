@@ -856,7 +856,8 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
   }
 
   /// The line of «Til middag»: the courier waits, or the store makes the food for that time.
-  String _middagLinje(String kl) => _aktorKjent && _gate!.scheduledOwn ? KasseCopy.egen_middag_line(kl) : KasseCopy.a1_kasse_lev_middag_line;
+  /// The quote's answer, not [_aktorKjent]: the sheet builds its delivery list while Kassen is on «Henting» too.
+  String _middagLinje(String kl) => _gate?.hasActor == true && _gate!.scheduledOwn ? KasseCopy.egen_middag_line(kl) : KasseCopy.a1_kasse_lev_middag_line;
 
   /// The gate's own times (courier-first, an Ærend courier).
   List<KasseSlot> _slotsPort(DispatchQuote g) {

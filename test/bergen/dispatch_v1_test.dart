@@ -994,6 +994,20 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    // Review EL-R: the sheet's delivery list is built while Kassen is on «Henting» too; the store still delivers it.
+    testWidgets('the time sheet opened from «Henting»: the delivery tab says the store makes the food fresh, not that a courier waits', (tester) async {
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen())));
+      await tester.tap(find.byKey(const Key('a1_kasse_henting')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await _openTid(tester);
+      await tester.tap(find.byKey(const Key('a1_kasse_ark_levering')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Burger King leverer på døra.'), findsOneWidget);
+      expect(find.textContaining('Maten lages så den er fersk til '), findsOneWidget);
+      expect(find.text(KasseCopy.a1_kasse_lev_middag_line), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('outside the radius: said before paying, nothing is placed', (tester) async {
       final api = _Kasse(gate: DispatchQuote.fromJson(egen(status: 'closed', reason: 'outside_radius')));
       await kasse(tester, api);
