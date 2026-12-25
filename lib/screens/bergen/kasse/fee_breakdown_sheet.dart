@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../data/ops/fee_quote.dart';
 import '../../../main.dart' show languages;
+import '../../../theme/bergen_tokens.dart';
+import '../../../theme/lys/modus_scope.dart';
 import '../../../utils/utils.dart';
 import '../kit/bergen_ark.dart';
 import 'kasse_copy.dart';
@@ -18,8 +20,14 @@ Future<void> visLeveringsprisArk(BuildContext context, FeeQuoteView quote, {Stri
   final betales = premie == null ? quote.totalKr : (quote.totalKr - premie).clamp(0, double.infinity);
   final held = quote.expiresAt;
   final heldText = held == null || held.isBefore(now ?? DateTime.now()) ? null : languages.fee_breakdown_held_until(_hhmm(held.toLocal()));
+  // Dark or light by the app's own mode; every text has a Bergen style, so none falls back to Material's lavender.
+  final dark = !context.lys;
+  final ink = dark ? Colors.white : BergenTokens.ink;
+  final muted = dark ? const Color(0xFFDCE9EC) : BergenTokens.inkSecondary;
+  final small = BergenTokens.text(BergenTokens.textSmall, weight: FontWeight.w500, color: muted);
   return showBergenArk<void>(
     context,
+    onDark: dark,
     title: languages.fee_breakdown_title(KasseCopy.kr(betales)),
     subtitle: languages.fee_breakdown_subtitle,
     rows: [
@@ -34,10 +42,10 @@ Future<void> visLeveringsprisArk(BuildContext context, FeeQuoteView quote, {Stri
         if (selfDeliveryStore != null && selfDeliveryStore.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(languages.fee_breakdown_self_delivery(selfDeliveryStore), style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(languages.fee_breakdown_self_delivery(selfDeliveryStore), style: BergenTokens.text(BergenTokens.textBody, weight: FontWeight.w700, color: ink)),
           ),
-        Text(languages.fee_breakdown_no_hidden),
-        if (heldText != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(heldText)),
+        Text(languages.fee_breakdown_no_hidden, style: small),
+        if (heldText != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(heldText, style: small)),
       ],
     ),
   );

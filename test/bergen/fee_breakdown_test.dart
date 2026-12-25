@@ -5,7 +5,10 @@ import 'package:aerend_customer/data/ops/tracking_models.dart';
 import 'package:aerend_customer/networking/ops/cus_api.dart';
 import 'package:aerend_customer/networking/ops/ops_customer_api.dart';
 import 'package:aerend_customer/screens/bergen/ai/ai_tilbud.dart';
+import 'package:aerend_customer/screens/bergen/kasse/fee_breakdown_sheet.dart';
 import 'package:aerend_customer/screens/bergen/sporing/sporing_panel.dart';
+import 'package:aerend_customer/theme/bergen_tokens.dart';
+import 'package:aerend_customer/theme/lys/modus_scope.dart';
 
 import '../layout/reduced_motion_harness.dart';
 
@@ -147,4 +150,30 @@ void main() {
     expect(find.byKey(const Key('fee_breakdown_sheet')), findsOneWidget);
     expect(find.text('−10 kr'), findsOneWidget);
   });
+
+  // Owner 2026-12-25: «Delivered by {store}» was Material's lavender, and the sheet was light in dark mode.
+  for (final lys in [false, true]) {
+    testWidgets('the price sheet has the Bergen colours (lys: $lys)', (tester) async {
+      _frame(tester);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => BergenModusScope(lys: lys, child: child!),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => visLeveringsprisArk(context, FeeQuoteView.fromBreakdown(_breakdown())!, selfDeliveryStore: 'Torgboden'),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final ok = lys ? {BergenTokens.ink, BergenTokens.inkSecondary} : {Colors.white, const Color(0xFFDCE9EC)};
+      final texts = find.descendant(of: find.byKey(const Key('fee_breakdown_sheet')), matching: find.byType(RichText));
+      expect(texts, findsAtLeastNWidgets(2));
+      for (final w in tester.widgetList<RichText>(texts)) {
+        expect(ok, contains(w.text.style?.color), reason: w.text.toPlainText());
+      }
+    });
+  }
 }

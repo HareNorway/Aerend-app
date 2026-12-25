@@ -164,7 +164,8 @@ class BergenArk extends StatelessWidget {
             for (final row in rows)
               _ArkRowTile(row: row, ink: ink, muted: muted, divider: soft),
           ],
-          if (body != null) ...[const SizedBox(height: 12), body!],
+          // A text in [body] without its own colour takes the sheet's ink, never Material's default (lavender).
+          if (body != null) ...[const SizedBox(height: 12), DefaultTextStyle.merge(style: TextStyle(color: ink), child: body!)],
           if (primary != null || secondary != null) const SizedBox(height: 16),
           // V1-KAS-06: with both, the design's generic Ark (`kArkSek` / `kArkCta`) sets them side by side — the white
           // pill (flex 1) left of the orange one (flex 1.6), 8 apart.
