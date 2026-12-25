@@ -2083,7 +2083,9 @@ class KurvScreenState extends State<KurvScreen> with WidgetsBindingObserver {
                 // v1.1 (guide §3): closed has no «Hent selv» pill any more — the row says «… eller hent selv», the
                 // slider is locked, the toggle switches.
                 // Partner Self-Delivery v2.1 §9: «Leveres av {butikk}» in the same place, when the store delivers.
-                merknad: _egenLevering && !_gateStengt
+                // «Så fort som mulig» closed says nothing of it; a chosen time the store delivers does (the quote can be
+                // closed for a courier now while the store delivers later today).
+                merknad: _egenLevering && (!_gateStengt || _valgtSlot.at != null)
                     ? KasseCopy.egen_leveres_av(_butikkNavn)
                     : _gateLevering && _gateSenere
                     ? KasseCopy.dsp_busy

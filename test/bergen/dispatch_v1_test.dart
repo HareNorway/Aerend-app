@@ -1008,6 +1008,19 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    // Review EL-R (spec Example 1, row 6): no courier now, but the store delivers a time for later.
+    testWidgets('couriers closed now, the store delivers later: a chosen time says «Leveres av {butikk}»', (tester) async {
+      await kasse(tester, _Kasse(gate: DispatchQuote.fromJson(egen(mode: 'courier_first', status: 'closed', reason: 'no_couriers', actor: 'aerend_courier'))));
+      expect(find.text('Leveres av Burger King'), findsNothing, reason: 'as soon as possible is a courier, and closed');
+      await _openTid(tester);
+      await tester.tap(find.byKey(const Key('a1_kasse_slot_slot1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('a1_kasse_bruk_dette')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.descendant(of: find.byKey(const Key('a1_kasse_rad_tid')), matching: find.text('Leveres av Burger King')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('outside the radius: said before paying, nothing is placed', (tester) async {
       final api = _Kasse(gate: DispatchQuote.fromJson(egen(status: 'closed', reason: 'outside_radius')));
       await kasse(tester, api);
